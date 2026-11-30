@@ -1,6 +1,6 @@
 # prefetchguard
 
-Governance and observability layer for predictive prefetching across RAG, MCP, and LLM pipelines. Policy-driven, provenance-tracked, Open Core.
+Governance and observability layer for predictive prefetching across RAG, MCP, and LLM pipelines. Policy-driven, provenance-tracked, MIT-licensed.
 
 ## Contributing
 
@@ -17,11 +17,26 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md) before making
 - [Commit message policy](docs/commit-message-policy.md)
 - [Branch naming policy](docs/governance/branch-naming.md)
 
-Install local checks:
+## Development quickstart
+
+Requirements: Python 3.10+, Node.js 22+, and npm.
 
 ```bash
-./scripts/install-agent-hooks.sh
-./scripts/install-commit-msg-hook.sh
+python -m pip install -r requirements-dev.txt build
+make check
+sh scripts/install-agent-hooks.sh
+sh scripts/install-commit-msg-hook.sh
 ```
 
-Local hooks provide early feedback. Pull-request CI and repository protection are authoritative.
+`make check` runs lint/format checks, Python tests, local Markdown-link validation, the Python core package build, and the TypeScript core compilation. The dedicated schema workflow validates positive and negative decision fixtures. Local hooks provide early feedback; GitHub Actions and repository protection are authoritative.
+
+## Repository layout
+
+- `schemas/`: versioned language-neutral contracts and synthetic fixtures.
+- `packages/python/` and `packages/typescript/`: framework-neutral SDKs.
+- `packages/adapters/`: optional framework integrations.
+- `services/collector/` and `apps/dashboard/`: optional service and UI.
+- `benchmarks/` and `examples/`: reproducible workloads and synthetic walkthroughs.
+- `docs/`: product, architecture, security, privacy, and operations guidance.
+
+The repository is distributed under the MIT License; see [LICENSE](LICENSE).
