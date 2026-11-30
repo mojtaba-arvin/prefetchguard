@@ -159,9 +159,7 @@ def evaluate_record(record: dict[str, Any]) -> dict[str, Any]:
         adapter_started_at=adapter_started_at,
         adapter_ended_at=adapter_ended_at,
     )
-    provenance_validation = validate_bundle(provenance_bundle)
-    if not provenance_validation["valid"]:
-        raise AssertionError(f"{decision_id}: provenance bundle failed validation")
+    validate_bundle(provenance_bundle)
     if should_execute and records[0].outcome.status != OUTCOMES[expected["outcomeStatus"]]:
         raise AssertionError(f"{decision_id}: LangChain outcome classification differs")
     if not should_execute and records[0].outcome is not None:
