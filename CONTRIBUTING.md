@@ -36,6 +36,17 @@ The installers refuse to overwrite unrelated existing hooks. Hooks are advisory 
 ## Commit messages and pull requests
 Follow [Commit message policy](docs/commit-message-policy.md). PR CI validates the PR title and every commit message. Keep PRs focused on one issue, state owned paths, list tests and exact commands, report the exact head SHA, and disclose limitations and follow-up work.
 
+## Repository validation
+
+Install development dependencies and run the complete local validation set:
+
+```bash
+python -m pip install -r requirements-dev.txt build
+make check
+```
+
+CI separates lint, Python tests/build, TypeScript compilation, schema validation, documentation links, and secret scanning. The aggregate `required` job fails closed if any component does not succeed. A workflow job is not a required branch-protection check unless repository settings explicitly configure it.
+
 ## Evidence integrity
 Follow [Evidence integrity](docs/engineering/evidence-integrity.md). Never fabricate test or benchmark results. Label measured, tested, estimated, simulated, fixture-derived, target, and unverified claims distinctly. Retain raw outputs and environment metadata for empirical results. Include negative and inconclusive results and state limitations.
 
