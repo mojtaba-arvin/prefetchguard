@@ -13,6 +13,14 @@ SCHEMA_PATH = ROOT / "schemas" / "policy" / "policy-document.schema.json"
 FIXTURES = ROOT / "schemas" / "policy" / "fixtures"
 
 
+def semantic_errors(policy):
+    errors = []
+    priorities = [rule["priority"] for rule in policy["rules"]]
+    if len(priorities) != len(set(priorities)):
+        errors.append("duplicate rule priority")
+    return errors
+
+
 @unittest.skipIf(Draft202012Validator is None, "Install jsonschema==4.25.1 to validate policy fixtures")
 class PolicySchemaTests(unittest.TestCase):
     @classmethod
@@ -41,8 +49,7 @@ class PolicySchemaTests(unittest.TestCase):
         data = json.loads((FIXTURES / "valid" / "default-policy.json").read_text(encoding="utf-8"))
         data["rules"][1]["priority"] = data["rules"][0]["priority"]
         self.assertEqual(list(self.validator.iter_errors(data)), [])
-        priorities = [rule["priority"] for rule in data["rules"]]
-        self.assertNotEqual(len(priorities), len(set(priorities)))
+        self.assertIn("duplicate rule priority", semantic_errors(data))
 
     def test_yaml_example_is_present_and_documents_same_rule_ids(self):
         yaml_path = ROOT / "examples" / "policies" / "default-policy.yaml"
