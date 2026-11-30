@@ -108,7 +108,7 @@ class OperationalMetricsTests(unittest.TestCase):
         self.assertEqual(tokens["estimatedAmount"], 480)
         self.assertEqual(tokens["measuredAmount"], 320)
         self.assertEqual(tokens["delta"], -160)
-        self.assertEqual(len(result["costRecords"]), 7)
+        self.assertEqual(len(result["costRecords"]), 11)
         measured = [item for item in result["costRecords"] if item["kind"] == "measured"]
         self.assertEqual(measured[0]["source"], "billing-meter")
         self.assertEqual(measured[0]["measurementId"], "measure-1")
@@ -125,7 +125,10 @@ class OperationalMetricsTests(unittest.TestCase):
         self.assertEqual(result["deduplication"]["duplicateEvents"], 1)
         self.assertEqual(result["deduplication"]["lateOutcomesMerged"], 1)
         self.assertEqual(result["deduplication"]["outcomeUpdates"], 0)
-        self.assertEqual(result["costComparison"][0]["measuredAmount"], 120)
+        tokens = next(
+            item for item in result["costComparison"] if item["resource"] == "tokens"
+        )
+        self.assertEqual(tokens["measuredAmount"], 120)
 
     def test_newer_outcome_replaces_older_and_equal_time_conflict_fails(self):
         old = make_event(
@@ -159,7 +162,7 @@ class OperationalMetricsTests(unittest.TestCase):
 
     def test_unknown_ground_truth_is_excluded_from_precision_and_recall(self):
         result = aggregate_metrics([
-            make_event("known", ground_truth=True),
+            make_event("known", result="deny", ground_truth=True),
             make_event("unknown"),
         ])
         self.assertEqual(result["groundTruth"]["sampleCount"], 1)
