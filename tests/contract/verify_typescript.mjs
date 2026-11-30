@@ -51,5 +51,5 @@ const record = createDecisionRecord(candidate, policyContext, decision, {
   occurredAt: "2026-11-30T12:00:00Z",
   idProvider: () => "decision-42",
 });
-assert.deepEqual(record.toJSON(), expected);
+assert.deepEqual(JSON.parse(JSON.stringify(record)), expected);
 console.log("TypeScript SDK matches shared golden fixture");
