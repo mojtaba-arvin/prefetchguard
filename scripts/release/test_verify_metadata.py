@@ -15,19 +15,20 @@ class ReleaseMetadataTests(unittest.TestCase):
         root = Path(temporary)
         (root / "release").mkdir()
         (root / "release" / "versions.json").write_text(
-            json.dumps({
-                "releaseStatus": "pre-1.0",
-                "packageVersion": "0.1.0",
-                "contractVersion": "1.0.0",
-                "license": "MIT",
-            }),
+            json.dumps(
+                {
+                    "releaseStatus": "pre-1.0",
+                    "packageVersion": "0.1.0",
+                    "contractVersion": "1.0.0",
+                    "license": "MIT",
+                }
+            ),
             encoding="utf-8",
         )
         python = root / "packages" / "python" / "core"
         python.mkdir(parents=True)
         (python / "pyproject.toml").write_text(
-            "[project]\nname='prefetchguard-core'\n"
-            f"version='{package_version}'\nlicense='MIT'\n",
+            f"[project]\nname='prefetchguard-core'\nversion='{package_version}'\nlicense='MIT'\n",
             encoding="utf-8",
         )
         npm = root / "packages" / "typescript" / "core"
@@ -88,11 +89,17 @@ class ReleaseMetadataTests(unittest.TestCase):
             root = self._root(temporary)
             lock = root / "packages" / "typescript" / "core" / "package-lock.json"
             lock.write_text(
-                json.dumps({"packages": {"": {
-                    "name": "@prefetchguard/core",
-                    "version": "0.2.0",
-                    "license": "MIT",
-                }}}),
+                json.dumps(
+                    {
+                        "packages": {
+                            "": {
+                                "name": "@prefetchguard/core",
+                                "version": "0.2.0",
+                                "license": "MIT",
+                            }
+                        }
+                    }
+                ),
                 encoding="utf-8",
             )
             with self.assertRaisesRegex(ValueError, "npm package or lockfile version mismatch"):
