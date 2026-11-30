@@ -1,0 +1,32 @@
+name: Provenance Builder Tests
+
+on:
+  pull_request:
+    paths:
+      - "packages/python/prefetchguard_provenance/**"
+      - "schemas/provenance/**"
+      - ".github/workflows/provenance-builder-tests.yml"
+  push:
+    branches: [main]
+    paths:
+      - "packages/python/prefetchguard_provenance/**"
+      - "schemas/provenance/**"
+      - ".github/workflows/provenance-builder-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  provenance-builder-tests:
+    name: provenance-builder-tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install package
+        run: python -m pip install -e packages/python/prefetchguard_provenance
+      - name: Run provenance contract tests
+        working-directory: packages/python/prefetchguard_provenance
+        run: python -m unittest discover -s tests -v
