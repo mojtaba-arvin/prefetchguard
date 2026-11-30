@@ -18,11 +18,11 @@ class ResultBundleValidationTests(unittest.TestCase):
         (self.root / "raw").mkdir()
         (self.root / "analysis").mkdir()
         self.observations = [
-            {"sampleId": "warmup-1", "phase": "warmup", "status": "success", "repetition": 0, "latencyMs": 0.5},
-            {"sampleId": "sample-1", "phase": "measured", "status": "success", "repetition": 0, "latencyMs": 1.0},
-            {"sampleId": "sample-2", "phase": "measured", "status": "failed", "repetition": 0, "latencyMs": 2.0},
-            {"sampleId": "sample-3", "phase": "measured", "status": "missing", "repetition": 1, "latencyMs": None},
-            {"sampleId": "sample-4", "phase": "measured", "status": "success", "repetition": 1, "latencyMs": 3.0},
+            {"sampleId": "warmup-1", "metric": "latencyMs", "phase": "warmup", "status": "success", "repetition": 0, "latencyMs": 0.5},
+            {"sampleId": "sample-1", "metric": "latencyMs", "phase": "measured", "status": "success", "repetition": 0, "latencyMs": 1.0},
+            {"sampleId": "sample-2", "metric": "latencyMs", "phase": "measured", "status": "failed", "repetition": 0, "latencyMs": 2.0},
+            {"sampleId": "sample-3", "metric": "latencyMs", "phase": "measured", "status": "missing", "repetition": 1, "latencyMs": None},
+            {"sampleId": "sample-4", "metric": "latencyMs", "phase": "measured", "status": "success", "repetition": 1, "latencyMs": 3.0},
         ]
         self._write_jsonl("raw/observations.jsonl", self.observations)
         self._write_json("summary.json", {
