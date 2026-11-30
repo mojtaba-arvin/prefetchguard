@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 
 import {
   Candidate,
+  CostEstimate,
   Decision,
   DecisionResult,
   PolicyContext,
@@ -20,7 +21,10 @@ assert.ok(decisions.length > 0, "Python policy/LangChain stage must produce deci
 let allowed = 0;
 let denied = 0;
 for (const item of decisions) {
-  const candidate = new Candidate(item.candidate);
+  const candidate = new Candidate({
+    ...item.candidate,
+    estimatedCosts: (item.candidate.estimatedCosts ?? []).map((cost) => new CostEstimate(cost)),
+  });
   const policyContext = new PolicyContext(item.policyContext);
   const result = item.decisionResult === "allow" ? DecisionResult.ALLOW : DecisionResult.DENY;
   const decision = new Decision({
