@@ -46,8 +46,10 @@ class EvaluationContext:
 
     def __post_init__(self) -> None:
         if self.confidence is not None and (
-            isinstance(self.confidence, bool) or not isinstance(self.confidence, (int, float))
-            or not math.isfinite(self.confidence) or not 0 <= self.confidence <= 1
+            isinstance(self.confidence, bool)
+            or not isinstance(self.confidence, (int, float))
+            or not math.isfinite(self.confidence)
+            or not 0 <= self.confidence <= 1
         ):
             raise PolicyValidationError("confidence must be between 0 and 1")
         if self.resource_category is not None and (
@@ -265,8 +267,11 @@ def canonical_policy_sha256(policy: Mapping[str, Any]) -> str:
     """Hash normalized JSON, independent of YAML formatting or object key order."""
     normalized = validate_policy(dict(policy))
     encoded = json.dumps(
-        normalized, sort_keys=True, separators=(",", ":"),
-        ensure_ascii=False, allow_nan=False,
+        normalized,
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=False,
+        allow_nan=False,
     )
     return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
 
@@ -287,13 +292,11 @@ def _matches(when: Mapping[str, Any], context: EvaluationContext) -> bool:
     if "dataSaverMode" in when and context.data_saver_mode is not when["dataSaverMode"]:
         return False
     if "maxCandidateAgeMs" in when and (
-        context.candidate_age_ms is None
-        or context.candidate_age_ms > when["maxCandidateAgeMs"]
+        context.candidate_age_ms is None or context.candidate_age_ms > when["maxCandidateAgeMs"]
     ):
         return False
     if "minRemainingTtlMs" in when and (
-        context.remaining_ttl_ms is None
-        or context.remaining_ttl_ms < when["minRemainingTtlMs"]
+        context.remaining_ttl_ms is None or context.remaining_ttl_ms < when["minRemainingTtlMs"]
     ):
         return False
     return True
@@ -306,9 +309,8 @@ def evaluate_policy(policy: Mapping[str, Any] | str, context: EvaluationContext)
         raise PolicyValidationError("context must be an EvaluationContext")
     digest = canonical_policy_sha256(normalized)
     common = (normalized["policyId"], normalized["version"], digest)
-    if (
-        context.resource_category is not None
-        and context.resource_category in normalized.get("denyList", [])
+    if context.resource_category is not None and context.resource_category in normalized.get(
+        "denyList", []
     ):
         return PolicyDecision("deny", "resource_category_denied", (), *common)
     for rule in sorted(normalized["rules"], key=lambda item: item["priority"]):
@@ -320,8 +322,6 @@ def evaluate_policy(policy: Mapping[str, Any] | str, context: EvaluationContext)
 
 
 
-def evaluate_policy_core(
-    policy: Mapping[str, Any] | str, context: EvaluationContext
-):
+def evaluate_policy_core(policy: Mapping[str, Any] | str, context: EvaluationContext):
     """Evaluate a policy and return the shared core Decision and PolicyContext."""
     return evaluate_policy(policy, context).to_core_types()
