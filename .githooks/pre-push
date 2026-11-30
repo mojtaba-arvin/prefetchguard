@@ -1,0 +1,12 @@
+#!/bin/sh
+# prefetchguard managed pre-push hook
+set -eu
+repo_root=$(git rev-parse --show-toplevel)
+branch=$(git symbolic-ref --quiet --short HEAD || true)
+
+if [ -z "$branch" ]; then
+  echo "refusing push from detached HEAD" >&2
+  exit 1
+fi
+
+python3 "$repo_root/scripts/validate_branch_name.py" --branch "$branch"
