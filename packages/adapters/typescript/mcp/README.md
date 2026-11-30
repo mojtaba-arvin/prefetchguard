@@ -1,20 +1,16 @@
 # PrefetchGuard MCP Middleware
 
-Framework-neutral TypeScript middleware for explicitly marked speculative MCP tool calls. The package uses the shared `@prefetchguard/core` decision-record primitives and does not require a live MCP server or vendor SDK.
+Framework-neutral TypeScript middleware for explicitly marked speculative MCP tool calls. The published package bundles the shared `@prefetchguard/core` runtime and declarations under its `./core` export. Consumers install one tarball; no monorepo-relative import or separate core package installation is required.
 
 ## Build and test
 
 ```sh
-cd packages/typescript/prefetchguard-core
-npm ci
-npm run build
-
-cd ../../adapters/typescript/mcp
+cd packages/adapters/typescript/mcp
 npm ci
 npm test
 ```
 
-The adapter imports the built core package from the monorepo. The CI workflow builds core first.
+The build script compiles the shared core sources, compiles the middleware, and stages the core runtime and type declarations inside `dist/core`. The package-install test packs the middleware and installs it into a clean temporary npm project with network access disabled.
 
 ## Integration model
 
@@ -22,7 +18,7 @@ Wrap the MCP tool handler:
 
 ```ts
 import { createMcpPrefetchMiddleware } from "@prefetchguard/mcp-middleware";
-import { Decision, DecisionResult } from "@prefetchguard/core";
+import { Decision, DecisionResult } from "@prefetchguard/mcp-middleware/core";
 
 const middleware = createMcpPrefetchMiddleware({
   evaluate: async (candidate, policyContext) => {
@@ -45,7 +41,7 @@ const result = await middleware(mcpRequest, (request, { signal }) =>
 );
 ```
 
-Only requests explicitly marked with `_meta.prefetchguard.speculative === true` are evaluated. Non-speculative calls pass through unchanged. Candidate and policy context metadata are validated with the shared core classes. The policy evaluator is injected; this adapter does not invent policy semantics.
+Only requests explicitly marked with `_meta.prefetchguard.speculative === true` are evaluated. Non-speculative calls pass through unchanged. Candidate and policy context metadata are validated with the bundled core classes. The policy evaluator is injected; this adapter does not invent policy semantics.
 
 A deny or defer decision emits a decision record and throws `PolicyBlockedError` without invoking the tool handler. Allowed calls receive an adapter action and one final outcome record. Success is `hit`; returned MCP error results are recorded as `failed/protocol_error`; timeouts, cancellation and thrown errors have distinct outcomes.
 
@@ -59,4 +55,4 @@ A deny or defer decision emits a decision record and throws `PolicyBlockedError`
 - Retries default to zero and require `idempotent: true`. Only transient transport codes are retried by default; policy blocks, protocol errors and cancellations are not retried.
 - Record callback failures are isolated from the tool result.
 
-This is middleware, not a policy engine, transport server, or guarantee that arbitrary side-effecting tools are safe to retry.
+This is middleware, not a policy engine, transport server, or guarantee that arbitrary side-effecting tools are safe to retry. The core runtime is bundled for standalone distribution; its source remains shared with the monorepo core package.
