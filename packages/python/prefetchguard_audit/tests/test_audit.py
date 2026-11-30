@@ -11,7 +11,6 @@ from pathlib import Path
 from prefetchguard_audit import (
     AuditError,
     AuditRecord,
-    AuditVerificationError,
     SQLiteEventRetentionStore,
     export_before_delete,
     export_jsonl,
