@@ -1,0 +1,203 @@
+openapi: 3.1.0
+info:
+  title: PrefetchGuard Collector API
+  version: 1.0.0
+  description: Optional bounded ingestion and query API for privacy-filtered decision records.
+servers:
+  - url: http://127.0.0.1:8000
+paths:
+  /healthz:
+    get:
+      operationId: health
+      summary: Liveness probe
+      responses:
+        "200":
+          description: Process is alive
+  /readyz:
+    get:
+      operationId: readiness
+      summary: Storage readiness probe
+      responses:
+        "200":
+          description: Storage is ready
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /v1/events:batch:
+    post:
+      operationId: ingestEventBatch
+      summary: Ingest a bounded batch of decision records
+      description: |
+        Requires the deployment's authentication hook. Batch size is 1..100
+        events and request body is at most 1 MiB by default. Each event has a
+        caller-supplied opaque eventId and a decisionRecord conforming to the
+        canonical decision-record schema. eventId is idempotent: a repeated ID
+        is reported as a duplicate and is not stored twice. Invalid events are
+        rejected individually; accepted events remain committed and can safely
+        be retried after a partial response.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BatchEnvelope"
+      responses:
+        "200":
+          description: All events accepted or duplicates
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BatchResult"
+        "207":
+          description: Partial batch acceptance
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BatchResult"
+        "400":
+          $ref: "#/components/responses/ClientError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "413":
+          $ref: "#/components/responses/ClientError"
+        "415":
+          $ref: "#/components/responses/ClientError"
+        "422":
+          $ref: "#/components/responses/ClientError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /v1/events:
+    get:
+      operationId: queryEvents
+      summary: Query stored decision events
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 1000
+            default: 100
+        - in: query
+          name: offset
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+        - in: query
+          name: policy_id
+          schema:
+            type: string
+            maxLength: 128
+        - in: query
+          name: decision_result
+          schema:
+            type: string
+            enum: [allow, deny, defer]
+      responses:
+        "200":
+          description: Bounded page of stored decision events
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventPage"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/ClientError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  schemas:
+    BatchEnvelope:
+      type: object
+      additionalProperties: false
+      required: [schemaVersion, events]
+      properties:
+        schemaVersion:
+          const: "1.0.0"
+        events:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            type: object
+            additionalProperties: false
+            required: [eventId, decisionRecord]
+            properties:
+              eventId:
+                type: string
+                minLength: 1
+                maxLength: 128
+                pattern: "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+              decisionRecord:
+                type: object
+                description: Canonical decision-record schema 1.0.0
+    BatchResult:
+      type: object
+      required: [accepted, duplicates, rejected, partial]
+      properties:
+        accepted:
+          type: array
+          items: {type: string}
+        duplicates:
+          type: array
+          items: {type: string}
+        rejected:
+          type: array
+          items:
+            type: object
+            required: [index, code]
+            properties:
+              index: {type: integer, minimum: 0}
+              eventId: {type: string}
+              code: {type: string}
+        partial:
+          type: boolean
+    EventPage:
+      type: object
+      required: [items, total, limit, offset]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [eventId, decisionRecord]
+            properties:
+              eventId: {type: string}
+              decisionRecord: {type: object}
+        total: {type: integer, minimum: 0}
+        limit: {type: integer, minimum: 1}
+        offset: {type: integer, minimum: 0}
+    Error:
+      type: object
+      required: [detail]
+      properties:
+        detail:
+          type: object
+          required: [code]
+          properties:
+            code: {type: string}
+  responses:
+    ClientError:
+      description: Request body, content type or query is invalid or exceeds limits
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+    Unauthorized:
+      description: Caller did not satisfy the configured authentication hook
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+    ServiceUnavailable:
+      description: Authentication or storage dependency is unavailable
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
