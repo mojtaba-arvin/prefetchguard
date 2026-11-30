@@ -90,6 +90,7 @@ class EvidenceBundleEmitterTests(unittest.TestCase):
                     details=details,
                     configuration=configuration,
                     workload_bytes=workload_bytes,
+                    generator_bytes=b"# synthetic fixture generator",
                     source_commit="a" * 40,
                     experiment_name=name,
                     hypothesis="No overwrite",
