@@ -1,6 +1,6 @@
 """Operational alert rules, privacy, bounded delivery and sink failure tests."""
 
-from datetime import datetime, timezone
+import datetime
 import threading
 import time
 import unittest
@@ -15,7 +15,7 @@ from prefetchguard_alerts import (
 
 
 def fixed_clock():
-    return datetime(2026, 11, 30, 12, 0, tzinfo=timezone.utc)
+    return datetime.datetime(2026, 11, 30, 12, 0, tzinfo=datetime.timezone.utc)
 
 
 def denied_record():
