@@ -72,12 +72,14 @@
     "artifacts": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["rawObservations", "summary", "configuration", "analysisScript"],
+      "required": ["rawObservations", "summary", "configuration", "analysisScript", "dependencyLock", "workload"],
       "properties": {
         "rawObservations": {"$ref": "#/$defs/artifact"},
         "summary": {"$ref": "#/$defs/artifact"},
         "configuration": {"$ref": "#/$defs/artifact"},
-        "analysisScript": {"$ref": "#/$defs/artifact"}
+        "analysisScript": {"$ref": "#/$defs/artifact"},
+        "dependencyLock": {"$ref": "#/$defs/artifact"},
+        "workload": {"$ref": "#/$defs/artifact"}
       }
     },
     "sampleAccounting": {
