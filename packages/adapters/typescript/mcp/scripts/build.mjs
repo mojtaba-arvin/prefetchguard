@@ -3,7 +3,8 @@ import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const packageDir = path.dirname(fileURLToPath(import.meta.url));
+const scriptDir = path.dirname(fileURLToPath(import.meta.url));
+const packageDir = path.resolve(scriptDir, "..");
 const repositoryRoot = path.resolve(packageDir, "../../../..");
 const coreDir = path.join(repositoryRoot, "packages/typescript/prefetchguard-core");
 const coreDist = path.join(coreDir, "dist");
