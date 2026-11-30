@@ -74,6 +74,8 @@ def create_bundle(
         raise ValueError("evidence bundles require an exact 40- or 64-character source commit SHA")
     if not raw_observations:
         raise ValueError("evidence bundles require retained raw observations")
+    if Path(workload_filename).name != workload_filename or workload_filename in {"", ".", ".."}:
+        raise ValueError("workload filename must be a safe bundle-relative filename")
 
     root = Path(bundle_dir)
     if root.exists() and any(root.iterdir()):
