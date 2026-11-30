@@ -153,7 +153,11 @@ def validate_policy(document: Any) -> dict[str, Any]:
             raise PolicyValidationError("rule IDs must be unique")
         ids.add(rule["id"])
         priority = rule["priority"]
-        if isinstance(priority, bool) or not isinstance(priority, int) or not 0 <= priority <= 65535:
+        if (
+            isinstance(priority, bool)
+            or not isinstance(priority, int)
+            or not 0 <= priority <= 65535
+        ):
             raise PolicyValidationError("rule priority must be an integer from 0 to 65535")
         if priority in priorities:
             raise PolicyValidationError("rule priorities must be unique")
@@ -165,7 +169,12 @@ def validate_policy(document: Any) -> dict[str, Any]:
             raise PolicyValidationError("rule when must contain supported predicates")
         if "minConfidence" in conditions:
             value = conditions["minConfidence"]
-            if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or not 0 <= value <= 1:
+            if (
+                isinstance(value, bool)
+                or not isinstance(value, (int, float))
+                or not math.isfinite(value)
+                or not 0 <= value <= 1
+            ):
                 raise PolicyValidationError("minConfidence must be between 0 and 1")
         if "resourceCategories" in conditions:
             values = conditions["resourceCategories"]
@@ -219,12 +228,17 @@ def parse_policy(source: str, *, format: str = "auto") -> dict[str, Any]:
 def canonical_policy_sha256(policy: Mapping[str, Any]) -> str:
     """Hash normalized JSON, independent of YAML formatting or object key order."""
     normalized = validate_policy(dict(policy))
-    encoded = json.dumps(normalized, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
+    encoded = json.dumps(
+        normalized, sort_keys=True, separators=(",", ":"),
+        ensure_ascii=False, allow_nan=False,
+    )
     return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
 
 
 def _matches(when: Mapping[str, Any], context: EvaluationContext) -> bool:
-    if "minConfidence" in when and (context.confidence is None or context.confidence < when["minConfidence"]):
+    if "minConfidence" in when and (
+        context.confidence is None or context.confidence < when["minConfidence"]
+    ):
         return False
     if "resourceCategories" in when and context.resource_category not in when["resourceCategories"]:
         return False
