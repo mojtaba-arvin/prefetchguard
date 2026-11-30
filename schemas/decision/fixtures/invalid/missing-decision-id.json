@@ -1,0 +1,22 @@
+{
+  "schemaVersion": "1.0.0",
+  "occurredAt": "2026-01-15T10:00:00Z",
+  "candidate": {
+    "candidateId": "cand-x",
+    "predictor": {
+      "name": "synthetic-ranker",
+      "version": "0.1.0"
+    },
+    "resourceCategory": "public_catalog"
+  },
+  "policyContext": {
+    "policyId": "default-policy",
+    "version": "1",
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "decision": {
+    "result": "allow",
+    "reasonCode": "ok",
+    "matchedRuleIds": []
+  }
+}
