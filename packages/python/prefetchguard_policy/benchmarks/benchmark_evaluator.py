@@ -1,6 +1,6 @@
 """Microbenchmark the pure policy evaluator; this is not end-to-end latency."""
 
-from __future__ import annotations
+from __future__ import annotations  # noqa: I001
 
 import argparse
 import json
