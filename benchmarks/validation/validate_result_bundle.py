@@ -12,6 +12,7 @@ from typing import Any
 from jsonschema import Draft202012Validator, FormatChecker
 
 SCHEMA_PATH = Path(__file__).with_name("result-bundle.schema.json")
+SUMMARY_SCHEMA_PATH = Path(__file__).with_name("summary-report.schema.json")
 
 
 def _sha256(path: Path) -> str:
@@ -162,6 +163,43 @@ def _validate_observations(path: Path, accounting: dict[str, int]) -> dict[str, 
     return counts
 
 
+def _validate_summary(path: Path, accounting: dict[str, int]) -> dict[str, Any]:
+    summary = _load_json_object(path, "summary artifact")
+    schema = _load_json_object(SUMMARY_SCHEMA_PATH, "summary report schema")
+    errors = sorted(
+        Draft202012Validator(schema, format_checker=FormatChecker()).iter_errors(summary),
+        key=lambda error: list(error.absolute_path),
+    )
+    if errors:
+        detail = "; ".join(
+            f"{list(error.absolute_path)}: {error.message}" for error in errors
+        )
+        raise ValueError(f"summary schema validation failed: {detail}")
+
+    expected = {
+        "measuredSamples": accounting["measuredSamples"],
+        "successfulSamples": accounting["successfulSamples"],
+        "failedSamples": accounting["failedSamples"],
+        "missingObservations": accounting["missingObservations"],
+    }
+    if summary["sampleAccounting"] != expected:
+        raise ValueError("summary sample accounting does not match raw observations")
+    for name, metric in summary["metrics"].items():
+        if metric["sampleCount"] + metric["failedCount"] + metric["missingCount"] != accounting["measuredSamples"]:
+            raise ValueError(f"metric sample accounting is incomplete: {name}")
+        distribution = [metric[key] for key in ("p50", "p95", "p99", "mean", "variance")]
+        if metric["sampleCount"] == 0:
+            if any(value is not None for value in distribution):
+                raise ValueError(f"metric without successful samples must use null statistics: {name}")
+        elif any(value is None for value in distribution):
+            raise ValueError(f"metric with successful samples must report distribution and variance: {name}")
+        if metric["p50"] is not None and not (
+            metric["p50"] <= metric["p95"] <= metric["p99"]
+        ):
+            raise ValueError(f"metric percentiles are not ordered: {name}")
+    return summary
+
+
 def validate_bundle(root: str | Path, manifest_name: str = "manifest.json") -> dict[str, Any]:
     root_path = Path(root).resolve(strict=True)
     manifest_path = _artifact_path(root_path, manifest_name)
@@ -179,9 +217,9 @@ def validate_bundle(root: str | Path, manifest_name: str = "manifest.json") -> d
         raise ValueError(f"bundle schema validation failed: {detail}")
 
     artifacts = _verify_artifacts(root_path, manifest)
-    _load_json_object(artifacts["summary"], "summary artifact")
     _load_json_object(artifacts["configuration"], "configuration artifact")
     counts = _validate_observations(artifacts["rawObservations"], manifest["sampleAccounting"])
+    _validate_summary(artifacts["summary"], manifest["sampleAccounting"])
     return {
         "valid": True,
         "bundleId": manifest["bundleId"],
