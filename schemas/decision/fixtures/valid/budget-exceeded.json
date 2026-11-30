@@ -1,0 +1,33 @@
+{
+  "schemaVersion": "1.0.0",
+  "decisionId": "dec-budget-001",
+  "occurredAt": "2026-01-15T10:00:00Z",
+  "candidate": {
+    "candidateId": "cand-004",
+    "predictor": {
+      "name": "synthetic-ranker",
+      "version": "0.1.0"
+    },
+    "resourceCategory": "public_catalog",
+    "confidence": 0.99,
+    "estimatedCosts": [
+      {
+        "resource": "tokens",
+        "amount": 5000,
+        "unit": "token"
+      }
+    ]
+  },
+  "policyContext": {
+    "policyId": "data-saver",
+    "version": "2",
+    "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+  },
+  "decision": {
+    "result": "deny",
+    "reasonCode": "budget_exceeded",
+    "matchedRuleIds": [
+      "token_budget_cap"
+    ]
+  }
+}
