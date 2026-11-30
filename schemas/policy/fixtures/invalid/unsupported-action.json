@@ -1,0 +1,26 @@
+{
+  "schemaVersion": "1.0.0",
+  "policyId": "default-policy",
+  "version": "1",
+  "defaultAction": "deny",
+  "denyList": [
+    "restricted_record"
+  ],
+  "rules": [
+    {
+      "id": "allow-high-confidence",
+      "priority": 10,
+      "enabled": true,
+      "when": {
+        "minConfidence": 0.85,
+        "resourceCategories": [
+          "public_catalog"
+        ]
+      },
+      "then": {
+        "result": "execute",
+        "reasonCode": "unsafe_action"
+      }
+    }
+  ]
+}
