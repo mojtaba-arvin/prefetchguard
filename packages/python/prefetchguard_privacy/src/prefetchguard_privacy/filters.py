@@ -121,9 +121,27 @@ def _json_size(value: Any) -> int:
     return len(encoded)
 
 
+def _validate_bounds(value: Any, config: PrivacyConfig, depth: int = 0) -> None:
+    if depth > config.max_depth:
+        raise PrivacyError("input nesting exceeds configured depth")
+    if isinstance(value, dict):
+        if len(value) > config.max_attributes:
+            raise PrivacyError("input object exceeds configured attribute count")
+        for key, nested in value.items():
+            if not isinstance(key, str):
+                raise PrivacyError("object keys must be strings")
+            _validate_bounds(nested, config, depth + 1)
+    elif isinstance(value, list):
+        if len(value) > config.max_items:
+            raise PrivacyError("input list exceeds configured item count")
+        for nested in value:
+            _validate_bounds(nested, config, depth + 1)
+
+
 def _check_input(value: Any, config: PrivacyConfig) -> None:
     if _json_size(value) > config.max_payload_bytes:
         raise PrivacyError("input payload exceeds configured size limit")
+    _validate_bounds(value, config)
 
 
 def _safe_string(value: str, config: PrivacyConfig) -> str:
@@ -195,7 +213,7 @@ def _costs(value: Any, config: PrivacyConfig) -> list[dict[str, Any]]:
     if not isinstance(value, list) or len(value) > config.max_items:
         raise PrivacyError("estimatedCosts must be a bounded list")
     result = []
-    allowed = {"resource", "amount", "unit"}
+    allowed = ("resource", "amount", "unit")
     for item in value:
         source = _object(item, "estimated cost", config)
         cost = {}
@@ -297,7 +315,7 @@ def sanitize_decision_record(
         result["adapter"] = _sanitize_adapter(source["adapter"], config)
     if "outcome" in source:
         result["outcome"] = _sanitize_outcome(source["outcome"], config)
-    for field_name in config.extra_allowed_fields:
+    for field_name in sorted(config.extra_allowed_fields):
         if field_name in source and normalize_key(field_name) not in {
             normalize_key(item) for item in config.denied_fields
         }:
