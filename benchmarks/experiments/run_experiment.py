@@ -236,7 +236,7 @@ def run_experiment(
         name: _summarize(records, data["attempts"], data["blocked"], data["elapsed"])
         for name, data in arms.items()
     }
-    return {
+    report = {
         "schemaVersion": "1.0.0",
         "experimentId": f"prefetchguard-ab-{seed}-{workload_digest.hexdigest()[:12]}",
         "seed": seed,
@@ -263,6 +263,9 @@ def run_experiment(
             "Results do not establish causal effects or production performance guarantees.",
         ],
     }
+    if include_raw_observations:
+        report["rawObservations"] = raw_observations
+    return report
 
 
 def main(argv: list[str] | None = None) -> int:
