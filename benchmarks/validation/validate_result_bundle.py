@@ -219,7 +219,11 @@ def validate_bundle(root: str | Path, manifest_name: str = "manifest.json") -> d
     artifacts = _verify_artifacts(root_path, manifest)
     _load_json_object(artifacts["configuration"], "configuration artifact")
     counts = _validate_observations(artifacts["rawObservations"], manifest["sampleAccounting"])
-    _validate_summary(artifacts["summary"], manifest["sampleAccounting"])
+    summary = _validate_summary(artifacts["summary"], manifest["sampleAccounting"])
+    declared_classes = manifest["evidenceClassification"]["metrics"]
+    for name, metric in summary["metrics"].items():
+        if declared_classes.get(name) != metric["evidenceClass"]:
+            raise ValueError("metric evidence classification mismatch: " + name)
     return {
         "valid": True,
         "bundleId": manifest["bundleId"],
