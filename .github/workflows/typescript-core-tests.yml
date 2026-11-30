@@ -1,0 +1,35 @@
+name: TypeScript Core SDK Tests
+
+on:
+  pull_request:
+    paths:
+      - "packages/typescript/prefetchguard-core/**"
+      - "schemas/decision/**"
+      - ".github/workflows/typescript-core-tests.yml"
+  push:
+    branches: [main]
+    paths:
+      - "packages/typescript/prefetchguard-core/**"
+      - "schemas/decision/**"
+      - ".github/workflows/typescript-core-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  typescript-core-tests:
+    name: typescript-core-tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: packages/typescript/prefetchguard-core/package-lock.json
+      - name: Install locked dependencies
+        working-directory: packages/typescript/prefetchguard-core
+        run: npm ci
+      - name: Compile and run SDK contract tests
+        working-directory: packages/typescript/prefetchguard-core
+        run: npm test
