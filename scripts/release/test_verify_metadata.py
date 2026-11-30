@@ -41,7 +41,13 @@ class ReleaseMetadataTests(unittest.TestCase):
             path = root / relative
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text('SCHEMA_VERSION = "1.0.0"\n', encoding="utf-8")
-        (root / "LICENSE").write_text("MIT License\n", encoding="utf-8")
+        offline_installer = root / "scripts" / "offline" / "install_and_test.sh"
+        offline_installer.parent.mkdir(parents=True, exist_ok=True)
+        offline_installer.write_text(
+            'CORE_TARBALL="$(find "$BUNDLE/npm" -name \'prefetchguard-core-*.tgz\')"\\n',
+            encoding="utf-8",
+        )
+        (root / "LICENSE").write_text("MIT License\\n", encoding="utf-8")
         return root
 
     def test_accepts_consistent_python_npm_and_lock_metadata(self):
