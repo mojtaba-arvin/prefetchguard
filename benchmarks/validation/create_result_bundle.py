@@ -68,6 +68,7 @@ def create_bundle(
     metric_evidence_classes: dict[str, str],
     metric_units: dict[str, str],
     limitations: list[str],
+    workload_filename: str = "workload.jsonl",
 ) -> dict[str, Any]:
     if not VALID_SHA.fullmatch(source_commit):
         raise ValueError("evidence bundles require an exact 40- or 64-character source commit SHA")
@@ -84,7 +85,7 @@ def create_bundle(
         "".join(json.dumps(row, sort_keys=True, ensure_ascii=False, allow_nan=False) + "\n" for row in raw_observations),
         encoding="utf-8",
     )
-    (root / "workload.jsonl").write_bytes(workload_bytes)
+    (root / workload_filename).write_bytes(workload_bytes)
     (root / "dependency-lock.txt").write_text(dependency_snapshot(), encoding="utf-8")
     analysis_source = Path(__file__).with_name("analyze_observations.py")
     (root / "analysis" / "analyze_observations.py").write_bytes(analysis_source.read_bytes())
@@ -114,7 +115,7 @@ def create_bundle(
         "configuration": _artifact(root, "configuration.json"),
         "analysisScript": _artifact(root, "analysis/analyze_observations.py"),
         "dependencyLock": _artifact(root, "dependency-lock.txt"),
-        "workload": _artifact(root, "workload.jsonl"),
+        "workload": _artifact(root, workload_filename),
     }
     measured_success = sum(row.get("status") == "success" for row in measured)
     measured_failed = sum(row.get("status") == "failed" for row in measured)
