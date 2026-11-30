@@ -32,10 +32,6 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Show Ruff import normalization
-        run: |
-          python -m pip install "ruff==0.14.6"
-          ruff check --fix --diff scripts/release/verify_metadata.py || true
       - name: Verify package metadata
         run: python scripts/release/verify_metadata.py
       - name: Test release metadata validator
