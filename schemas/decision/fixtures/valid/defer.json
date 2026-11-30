@@ -1,0 +1,26 @@
+{
+  "schemaVersion": "1.0.0",
+  "decisionId": "dec-defer-001",
+  "occurredAt": "2026-01-15T10:00:00Z",
+  "candidate": {
+    "candidateId": "cand-003",
+    "predictor": {
+      "name": "synthetic-ranker",
+      "version": "0.1.0"
+    },
+    "resourceCategory": "public_catalog",
+    "confidence": 0.78
+  },
+  "policyContext": {
+    "policyId": "default-policy",
+    "version": "1",
+    "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+  },
+  "decision": {
+    "result": "defer",
+    "reasonCode": "budget_state_unknown",
+    "matchedRuleIds": [
+      "defer_unknown_budget"
+    ]
+  }
+}
