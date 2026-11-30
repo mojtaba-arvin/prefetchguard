@@ -1,4 +1,5 @@
 """Bounded, provenance-aware aggregation of PrefetchGuard lifecycle events."""
+
 from __future__ import annotations
 
 import copy
@@ -51,7 +52,12 @@ def _validate_actual_costs(costs: Any) -> list[dict[str, Any]]:
     measurement_ids = set()
     for item in costs:
         if not isinstance(item, dict) or set(item) != {
-            "measurementId", "resource", "amount", "unit", "source", "observedAt"
+            "measurementId",
+            "resource",
+            "amount",
+            "unit",
+            "source",
+            "observedAt",
         }:
             raise MetricValidationError("actual cost measurement has unsupported fields")
         measurement_id = item["measurementId"]
@@ -80,9 +86,11 @@ def _validate_actual_costs(costs: Any) -> list[dict[str, Any]]:
 
 
 def _validate_event(event: Any) -> dict[str, Any]:
-    if not isinstance(event, Mapping) or set(event) - {
-        "decisionRecord", "groundTruthPrefetchUseful", "actualCosts"
-    } or "decisionRecord" not in event:
+    if (
+        not isinstance(event, Mapping)
+        or set(event) - {"decisionRecord", "groundTruthPrefetchUseful", "actualCosts"}
+        or "decisionRecord" not in event
+    ):
         raise MetricValidationError("metric event has missing or unsupported fields")
     record = event["decisionRecord"]
     if not isinstance(record, dict):
@@ -199,8 +207,13 @@ def aggregate_metrics(
     result_counts = {"allow": 0, "deny": 0, "defer": 0}
     reason_counts: dict[str, int] = {}
     outcomes = {
-        "hit": 0, "miss": 0, "unused": 0, "failed": 0,
-        "cancelled": 0, "unknown": 0, "missing": 0,
+        "hit": 0,
+        "miss": 0,
+        "unused": 0,
+        "failed": 0,
+        "cancelled": 0,
+        "unknown": 0,
+        "missing": 0,
     }
     latencies: list[float] = []
     tp = fp = fn = tn = 0
@@ -247,27 +260,32 @@ def aggregate_metrics(
             key = (estimate["resource"], estimate["unit"])
             estimated_totals[key] = estimated_totals.get(key, 0.0) + estimate["amount"]
             estimated_counts[key] = estimated_counts.get(key, 0) + 1
-            cost_records.append({
-                "kind": "estimated",
-                "decisionId": decision_id,
-                "resource": estimate["resource"],
-                "amount": estimate["amount"],
-                "unit": estimate["unit"],
-                "source": (
-                    record["candidate"]["predictor"]["name"] + "@"
-                    + record["candidate"]["predictor"]["version"]
-                ),
-                "observedAt": record["occurredAt"],
-            })
+            cost_records.append(
+                {
+                    "kind": "estimated",
+                    "decisionId": decision_id,
+                    "resource": estimate["resource"],
+                    "amount": estimate["amount"],
+                    "unit": estimate["unit"],
+                    "source": (
+                        record["candidate"]["predictor"]["name"]
+                        + "@"
+                        + record["candidate"]["predictor"]["version"]
+                    ),
+                    "observedAt": record["occurredAt"],
+                }
+            )
         for measured in event["actualCosts"]:
             key = (measured["resource"], measured["unit"])
             measured_totals[key] = measured_totals.get(key, 0.0) + measured["amount"]
             measured_counts[key] = measured_counts.get(key, 0) + 1
-            cost_records.append({
-                "kind": "measured",
-                "decisionId": decision_id,
-                **measured,
-            })
+            cost_records.append(
+                {
+                    "kind": "measured",
+                    "decisionId": decision_id,
+                    **measured,
+                }
+            )
 
         if group_by:
             key = tuple(_GROUP_FIELDS[field](record) for field in group_by)
@@ -292,16 +310,18 @@ def aggregate_metrics(
             if delta is not None and estimated is not None and estimated > 0
             else None
         )
-        cost_comparison.append({
-            "resource": resource,
-            "unit": unit,
-            "estimatedAmount": estimated,
-            "measuredAmount": measured,
-            "delta": delta,
-            "relativeError": relative_error,
-            "estimatedSamples": estimated_counts.get((resource, unit), 0),
-            "measuredSamples": measured_counts.get((resource, unit), 0),
-        })
+        cost_comparison.append(
+            {
+                "resource": resource,
+                "unit": unit,
+                "estimatedAmount": estimated,
+                "measuredAmount": measured,
+                "delta": delta,
+                "relativeError": relative_error,
+                "estimatedSamples": estimated_counts.get((resource, unit), 0),
+                "measuredSamples": measured_counts.get((resource, unit), 0),
+            }
+        )
 
     groups = [
         {"dimensions": dict(zip(group_by, key)), "decisionCount": count}
@@ -319,9 +339,7 @@ def aggregate_metrics(
         "unusedPrefetchRate": (
             outcomes["unused"] / denominator_unused if denominator_unused else None
         ),
-        "outcomeObservedRate": (
-            (total - outcomes["missing"]) / total if total else None
-        ),
+        "outcomeObservedRate": ((total - outcomes["missing"]) / total if total else None),
         "groundTruth": {
             "sampleCount": ground_truth_count,
             "truePositive": tp,
