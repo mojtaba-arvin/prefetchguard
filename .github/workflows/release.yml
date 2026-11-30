@@ -46,7 +46,7 @@ jobs:
           PY
       - name: Install Python build and audit tools
         run: |
-          python -m pip install build pip-audit pip-licenses
+          python -m pip install build pip-audit pip-licenses "ruff==0.14.6" "jsonschema==4.25.1"
           python -m pip install -e packages/python/prefetchguard_core
           python -m pip install -e packages/python/prefetchguard_policy
           python -m pip install -e packages/python/prefetchguard_provenance
@@ -57,6 +57,19 @@ jobs:
           python -m pip install -e packages/python/prefetchguard_alerts
           python -m pip install -e packages/adapters/python/langchain
           python -m pip install -e "services/collector[test]"
+      - name: Re-run static, documentation, schema and release-metadata checks
+        run: |
+          ruff check packages/python tests scripts
+          ruff format --check packages/python tests scripts
+          python scripts/check_doc_links.py
+          python -m unittest discover -s scripts/release -p "test_*.py" -v
+          if compgen -G "tests/test_*_schema.py" > /dev/null; then
+            python -m unittest discover -s tests -p "test_*_schema.py" -v
+          fi
+      - name: Re-scan repository for secrets
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Re-run Python tests and package builds
         run: |
           python -m unittest discover -s tests -p "test_*.py" -v
