@@ -99,6 +99,7 @@ def evaluate_record(record: dict[str, Any]) -> dict[str, Any]:
         except PolicyBlockedError:
             blocked = True
     elif outcome == "cancelled":
+
         async def run_cancelled():
             async def callback():
                 retriever.calls += 1
@@ -114,6 +115,7 @@ def evaluate_record(record: dict[str, Any]) -> dict[str, Any]:
 
         asyncio.run(run_cancelled())
     elif outcome == "failed":
+
         def fail_callback():
             retriever.calls += 1
             raise RuntimeError("synthetic retriever failure")
