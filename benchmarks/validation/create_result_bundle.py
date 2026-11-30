@@ -40,7 +40,7 @@ def _artifact(root: Path, relative: str) -> dict[str, Any]:
 
 def dependency_snapshot() -> str:
     result = subprocess.run(
-        [sys.executable, "-m", "pip", "freeze", "--all"],
+        [sys.executable, "-m", "pip", "freeze", "--exclude-editable"],
         check=True,
         capture_output=True,
         text=True,
