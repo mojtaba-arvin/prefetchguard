@@ -4,8 +4,20 @@ Governance and observability layer for predictive prefetching across RAG, MCP, a
 
 ## Contributing
 
-All new commits and pull-request titles must follow the [commit message policy](docs/commit-message-policy.md). Install the local hook with `./scripts/install-commit-msg-hook.sh`; pull requests are also validated in CI.
+Read [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md) before making changes.
 
-## Branch naming
+- [Product boundaries](docs/product/product-boundaries.md)
+- [Architecture decisions](docs/architecture/architecture-decisions.md)
+- [Parallel development policy](docs/engineering/parallel-development.md)
+- [Evidence integrity](docs/engineering/evidence-integrity.md)
+- [Commit message policy](docs/commit-message-policy.md)
+- [Branch naming policy](docs/governance/branch-naming.md)
 
-Use issue-linked branch names and follow the [branch naming policy](docs/governance/branch-naming.md). See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
+Install local checks:
+
+```bash
+./scripts/install-agent-hooks.sh
+./scripts/install-commit-msg-hook.sh
+```
+
+Local hooks provide early feedback. Pull-request CI and repository protection are authoritative.
