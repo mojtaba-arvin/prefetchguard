@@ -43,6 +43,7 @@ jobs:
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
               output.write(f"package_version={version}\n")
               output.write(f"contract_version={metadata['contractVersion']}\n")
+              output.write(f"release_status={metadata['releaseStatus']}\n")
           PY
       - name: Install Python build and audit tools
         run: |
