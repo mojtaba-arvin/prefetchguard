@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>PrefetchGuard · Operations Dashboard</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./app.mjs"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div>
+      <p class="eyebrow">PREFETCHGUARD</p>
+      <h1>Decision operations</h1>
+      <p class="subtitle">Read-only view of policy decisions and observed outcomes</p>
+    </div>
+    <span class="read-only">Read only</span>
+  </header>
+
+  <main>
+    <section class="panel connection-panel" aria-labelledby="connection-title">
+      <h2 id="connection-title">Collector connection</h2>
+      <form id="connection-form">
+        <label>
+          Collector URL
+          <input id="api-url" type="url" value="" placeholder="http://127.0.0.1:8080" required>
+        </label>
+        <label>
+          Bearer token
+          <input id="api-token" type="password" autocomplete="off" placeholder="Local collector token" required>
+        </label>
+        <button type="submit">Connect and load</button>
+      </form>
+      <p class="hint">The token is held in memory only and is never saved in browser storage.</p>
+    </section>
+
+    <section class="panel filters-panel" aria-labelledby="filters-title">
+      <h2 id="filters-title">Filters</h2>
+      <form id="filter-form">
+        <label>
+          Decision result
+          <select id="decision-result">
+            <option value="">All decisions</option>
+            <option value="allow">Allow</option>
+            <option value="deny">Deny</option>
+            <option value="defer">Defer</option>
+          </select>
+        </label>
+        <label>
+          Policy ID
+          <input id="policy-id" type="text" maxlength="128" placeholder="Any policy">
+        </label>
+        <button type="submit">Apply filters</button>
+      </form>
+    </section>
+
+    <div id="status" class="status" role="status" aria-live="polite">Connect to a local collector to inspect decision records.</div>
+    <div id="error" class="error" role="alert" hidden></div>
+
+    <section class="metrics-section" aria-labelledby="metrics-title">
+      <div class="section-heading">
+        <div>
+          <h2 id="metrics-title">Operational summary</h2>
+          <p id="metrics-window" class="hint">No data loaded</p>
+        </div>
+        <span id="sample-label" class="sample-label">No sample</span>
+      </div>
+      <div id="metrics" class="metrics-grid">
+        <article class="metric-card"><h3>Decision count</h3><p>—</p><small>Unique decisions</small></article>
+        <article class="metric-card"><h3>Denial rate</h3><p>—</p><small>Denied / all decisions</small></article>
+        <article class="metric-card"><h3>Cache hit rate</h3><p>—</p><small>Hit / (hit + miss)</small></article>
+        <article class="metric-card"><h3>Unused prefetch</h3><p>—</p><small>Unused / (hit + miss + unused)</small></article>
+        <article class="metric-card"><h3>Latency p95</h3><p>—</p><small>Observed outcomes only</small></article>
+        <article class="metric-card"><h3>Precision / recall</h3><p>—</p><small>Requires ground-truth labels</small></article>
+      </div>
+    </section>
+
+    <section class="content-grid">
+      <section class="panel timeline-panel" aria-labelledby="timeline-title">
+        <div class="section-heading">
+          <div>
+            <h2 id="timeline-title">Decision timeline</h2>
+            <p class="hint">Newest records first</p>
+          </div>
+          <button id="load-more" class="secondary" type="button" disabled>Load more</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Decision</th>
+                <th scope="col">Time</th>
+                <th scope="col">Result</th>
+                <th scope="col">Reason</th>
+                <th scope="col">Outcome</th>
+              </tr>
+            </thead>
+            <tbody id="decision-rows">
+              <tr><td colspan="5" class="empty">No records loaded.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <aside class="panel detail-panel" aria-labelledby="detail-title">
+        <h2 id="detail-title">Decision detail</h2>
+        <p id="detail-empty" class="empty">Select a decision to inspect its redacted metadata.</p>
+        <dl id="detail-fields" hidden></dl>
+      </aside>
+    </section>
+  </main>
+  <footer>
+    <p>PrefetchGuard dashboard · Read-only · Metrics describe the loaded sample, not the entire system unless all records are loaded.</p>
+  </footer>
+</body>
+</html>
