@@ -63,8 +63,12 @@ class DecisionSdkTests(unittest.TestCase):
             "id_provider": lambda: "decision-001",
             "trace_id": "trace-001",
         }
-        first = create_decision_record(self.candidate, self.policy, self.decision, **kwargs)
-        second = create_decision_record(self.candidate, self.policy, self.decision, **kwargs)
+        first = create_decision_record(
+            self.candidate, self.policy, self.decision, **kwargs
+        )
+        second = create_decision_record(
+            self.candidate, self.policy, self.decision, **kwargs
+        )
         self.assertEqual(first.to_dict(), second.to_dict())
         self.assertEqual(first.decision_id, "decision-001")
         self.assertEqual(first.occurred_at, "2026-01-15T10:00:00.000000Z")
@@ -85,8 +89,14 @@ class DecisionSdkTests(unittest.TestCase):
         )
         value = record.to_dict()
         fixture = json.loads(
-            (REPOSITORY_ROOT / "schemas" / "decision" / "fixtures" / "valid" / "allow.json")
-            .read_text(encoding="utf-8")
+            (
+                REPOSITORY_ROOT
+                / "schemas"
+                / "decision"
+                / "fixtures"
+                / "valid"
+                / "allow.json"
+            ).read_text(encoding="utf-8")
         )
         fixture["decisionId"] = "decision-001"
         fixture["candidate"]["candidateId"] = "candidate-001"
@@ -100,8 +110,9 @@ class DecisionSdkTests(unittest.TestCase):
             "token_budget",
         ]
         schema = json.loads(
-            (REPOSITORY_ROOT / "schemas" / "decision" / "decision-record.schema.json")
-            .read_text(encoding="utf-8")
+            (
+                REPOSITORY_ROOT / "schemas" / "decision" / "decision-record.schema.json"
+            ).read_text(encoding="utf-8")
         )
         validator = Draft202012Validator(schema, format_checker=FormatChecker())
         validator.validate(value)
@@ -127,9 +138,13 @@ class DecisionSdkTests(unittest.TestCase):
             "clock": lambda: self.clock_value,
             "id_provider": lambda: "decision-001",
         }
-        sync_value = create_decision_record(self.candidate, self.policy, self.decision, **kwargs)
+        sync_value = create_decision_record(
+            self.candidate, self.policy, self.decision, **kwargs
+        )
         async_value = asyncio.run(
-            create_decision_record_async(self.candidate, self.policy, self.decision, **kwargs)
+            create_decision_record_async(
+                self.candidate, self.policy, self.decision, **kwargs
+            )
         )
         self.assertEqual(sync_value.to_dict(), async_value.to_dict())
 
@@ -182,7 +197,13 @@ class DecisionSdkTests(unittest.TestCase):
             id_provider=lambda: "decision-001",
         )
         serialized = json.dumps(record.to_dict())
-        for field in ("prompt", "documentText", "embedding", "toolArguments", "headers"):
+        for field in (
+            "prompt",
+            "documentText",
+            "embedding",
+            "toolArguments",
+            "headers",
+        ):
             self.assertNotIn(field, serialized)
 
 
