@@ -100,6 +100,7 @@ def evaluate_record(record: dict[str, Any]) -> dict[str, Any]:
 
     blocked = False
     outcome = expected.get("outcomeStatus")
+    adapter_started_at = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
     if expected["result"] != "allow":
         try:
             adapter.invoke(candidate, policy_context, retriever.invoke)
@@ -144,6 +145,22 @@ def evaluate_record(record: dict[str, Any]) -> dict[str, Any]:
         raise AssertionError(f"{decision_id}: LangChain adapter execution gate was violated")
     if len(records) != 1 or records[0].decision.result != expected_result:
         raise AssertionError(f"{decision_id}: missing or inconsistent LangChain decision record")
+    langchain_record = records[0]
+    adapter_ended_at = (
+        langchain_record.outcome.observed_at
+        if langchain_record.adapter is not None and langchain_record.outcome is not None
+        else datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+    )
+    provenance_bundle = create_decision_bundle(
+        langchain_record,
+        evaluation_started_at=evaluation_started_at,
+        evaluation_ended_at=evaluation_ended_at,
+        adapter_started_at=adapter_started_at,
+        adapter_ended_at=adapter_ended_at,
+    )
+    provenance_validation = validate_bundle(provenance_bundle)
+    if not provenance_validation["valid"]:
+        raise AssertionError(f"{decision_id}: provenance bundle failed validation")
     if should_execute and records[0].outcome.status != OUTCOMES[expected["outcomeStatus"]]:
         raise AssertionError(f"{decision_id}: LangChain outcome classification differs")
     if not should_execute and records[0].outcome is not None:
