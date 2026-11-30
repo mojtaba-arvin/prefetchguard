@@ -208,9 +208,7 @@ rules:
                     "priority": 1,
                     "enabled": True,
                     "when": {
-                        "maxEstimatedCosts": [
-                            {"resource": "tokens", "amount": 10, "unit": "byte"}
-                        ]
+                        "maxEstimatedCosts": [{"resource": "tokens", "amount": 10, "unit": "byte"}]
                     },
                     "then": {"result": "allow", "reasonCode": "budget_ok"},
                 }
@@ -224,9 +222,7 @@ rules:
     def test_embedded_schema_matches_canonical_repository_contract(self):
         root = Path(__file__).resolve().parents[4]
         canonical = json.loads(
-            (root / "schemas/policy/policy-document.schema.json").read_text(
-                encoding="utf-8"
-            )
+            (root / "schemas/policy/policy-document.schema.json").read_text(encoding="utf-8")
         )
         self.assertEqual(POLICY_SCHEMA, canonical)
 
