@@ -55,20 +55,25 @@ def generate_sbom(
             if re.fullmatch(r"[A-Za-z0-9.+-]+", license_name)
             else {"license": {"name": license_name}}
         )
-        components.append({
-            "type": "library",
-            "bom-ref": f"urn:prefetchguard:artifact:{digest}",
-            "name": name,
-            "version": version,
-            "licenses": [license_entry],
-            "purl": purl,
-            "hashes": [{"alg": "SHA-256", "content": digest}],
-            "properties": [
-                {"name": "prefetchguard:artifact:path", "value": relative},
-                {"name": "prefetchguard:artifact:kind", "value": kind},
-                {"name": "prefetchguard:artifact:sizeBytes", "value": str(item["sizeBytes"])},
-            ],
-        })
+        components.append(
+            {
+                "type": "library",
+                "bom-ref": f"urn:prefetchguard:artifact:{digest}",
+                "name": name,
+                "version": version,
+                "licenses": [license_entry],
+                "purl": purl,
+                "hashes": [{"alg": "SHA-256", "content": digest}],
+                "properties": [
+                    {"name": "prefetchguard:artifact:path", "value": relative},
+                    {"name": "prefetchguard:artifact:kind", "value": kind},
+                    {
+                        "name": "prefetchguard:artifact:sizeBytes",
+                        "value": str(item["sizeBytes"]),
+                    },
+                ],
+            }
+        )
     if not components:
         raise ValueError("release SBOM must contain at least one distribution component")
     source_commit = manifest.get("sourceCommit")
@@ -95,7 +100,10 @@ def generate_sbom(
             "properties": [
                 {"name": "prefetchguard:sourceCommit", "value": source_commit},
                 {"name": "prefetchguard:contractVersion", "value": contract_version},
-                {"name": "prefetchguard:sbomScope", "value": "staged distribution artifact inventory"},
+                {
+                    "name": "prefetchguard:sbomScope",
+                    "value": "staged distribution artifact inventory",
+                },
             ],
         },
         "components": components,
