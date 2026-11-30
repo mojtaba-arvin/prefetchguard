@@ -262,6 +262,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--source-commit", default=os.environ.get("GITHUB_SHA", "unspecified"))
     parser.add_argument("--bundle-dir", type=Path)
+    parser.add_argument("--supersedes-manifest", type=Path)
+    parser.add_argument("--correction-reason")
     parser.add_argument("--hypothesis", default="Policy evaluator overhead remains bounded as synthetic policy complexity increases.")
     parser.add_argument("--baseline", default="local no-op branch")
     parser.add_argument("--workload-id", default="synthetic-policy-complexity")
