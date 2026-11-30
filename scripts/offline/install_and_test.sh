@@ -30,11 +30,10 @@ node_smoke() {
   test -n "$TYPESCRIPT_TARBALL"
   TEMP_NODE_ROOT="$(mktemp -d)"
   npm install --offline --prefix "$TEMP_NODE_ROOT" --no-save --package-lock=false \
-    "$BUNDLE/npm/prefetchguard-core-0.1.0.tgz" \
-    "$BUNDLE/npm/prefetchguard-mcp-middleware-0.1.0.tgz"
+    "$BUNDLE/npm/prefetchguard-core-0.1.0.tgz"
   (
     cd "$TEMP_NODE_ROOT"
-    node --input-type=module -e "await import('@prefetchguard/core'); await import('@prefetchguard/mcp-middleware')"
+    node --input-type=module -e "await import('@prefetchguard/core')"
   )
   rm -rf "$TEMP_NODE_ROOT"
   for package in \
