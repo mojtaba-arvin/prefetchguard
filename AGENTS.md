@@ -65,13 +65,13 @@ Follow [parallel development policy](docs/engineering/parallel-development.md):
 Install the local pre-commit and pre-push checks with:
 
 ```bash
-./scripts/install-agent-hooks.sh
+sh scripts/install-agent-hooks.sh
 ```
 
 Install the commit-message hook separately with:
 
 ```bash
-./scripts/install-commit-msg-hook.sh
+sh scripts/install-commit-msg-hook.sh
 ```
 
 Hooks are early feedback and can be bypassed or absent. CI and repository protection remain authoritative. Installers must refuse to overwrite unrelated existing hooks.
