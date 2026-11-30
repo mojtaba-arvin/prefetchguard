@@ -20,6 +20,13 @@ Include, where safe:
 
 Do not include real customer payloads, production secrets, private keys or personal data. Avoid public disclosure until a fix or coordinated disclosure plan is agreed. There is no guaranteed response or remediation SLA for this OSS project.
 
+
+## Scope and limitations
+
+The project welcomes reports covering the Python/TypeScript SDKs, policy evaluator, provenance/privacy packages, adapters, collector, dashboard, build workflows and published artifacts. The collector and dashboard are optional OSS components; deployment security depends on operator configuration.
+
+A successful CI scan is not a penetration test, security certification or proof of regulatory compliance. Security findings are triaged by severity, reachability and affected deployment. Any accepted temporary exception must identify an owner, rationale, mitigation and expiry date in a tracked issue.
+
 ## Security boundaries
 
 A passing CI workflow or dependency scan is not a penetration test, security certification or guarantee that a deployment is secure. Operators remain responsible for TLS, authentication configuration, secret storage and rotation, network controls, backups, host hardening, monitoring and retention. See the [threat model](docs/security/threat-model.md), [security checklist](docs/security/security-checklist.md) and [operations guide](docs/operations.md).
