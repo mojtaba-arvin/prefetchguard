@@ -1,0 +1,47 @@
+{
+  "schemaVersion": "1.0.0",
+  "decisionId": "decision-raw-123",
+  "traceId": "trace-raw-456",
+  "occurredAt": "2026-01-15T10:00:00Z",
+  "prompt": "synthetic sensitive prompt",
+  "headers": {
+    "Authorization": "Bearer synthetic-secret"
+  },
+  "candidate": {
+    "candidateId": "candidate-raw-789",
+    "resourceCategory": "public_catalog",
+    "confidence": 0.91,
+    "predictor": {
+      "name": "synthetic-ranker",
+      "version": "0.1.0"
+    },
+    "documentText": "synthetic document content",
+    "documentId": "customer-document-999"
+  },
+  "policyContext": {
+    "policyId": "default-policy",
+    "version": "1",
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "decision": {
+    "result": "allow",
+    "reasonCode": "confidence_ok",
+    "matchedRuleIds": [
+      "confidence_rule"
+    ]
+  },
+  "adapter": {
+    "name": "fixture-adapter",
+    "version": "1.0.0",
+    "actionId": "action-raw-abc",
+    "toolArguments": {
+      "customer": "synthetic"
+    }
+  },
+  "outcome": {
+    "status": "failed",
+    "observedAt": "2026-01-15T10:00:01Z",
+    "errorCode": "adapter_timeout",
+    "exception": "Authorization: Bearer synthetic-secret"
+  }
+}
