@@ -129,9 +129,9 @@ def measure(
         "samples": attempted,
         "errors": errors,
         "latencyMs": {
-            "p50": percentile(successful_samples) if successful_samples else 0.0,
-            "p95": percentile(successful_samples) if successful_samples else 0.0,
-            "p99": percentile(successful_samples) if successful_samples else 0.0,
+            "p50": percentile(successful_samples, 0.50) if successful_samples else 0.0,
+            "p95": percentile(successful_samples, 0.95) if successful_samples else 0.0,
+            "p99": percentile(successful_samples, 0.99) if successful_samples else 0.0,
             "mean": round(mean, 6),
         },
         "throughputPerSecond": (
