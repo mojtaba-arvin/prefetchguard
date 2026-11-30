@@ -78,6 +78,18 @@ def _validate_record(record_type: str, record: Mapping[str, Any]) -> None:
         )
 
 
+def _parse_timestamp(value: str, field: str) -> datetime:
+    if not isinstance(value, str):
+        raise AuditError(f"{field} must be an RFC 3339 timestamp")
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise AuditError(f"{field} must be an RFC 3339 timestamp") from exc
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        raise AuditError(f"{field} must include a timezone")
+    return parsed
+
+
 def _iso(clock: Callable[[], datetime]) -> str:
     value = clock()
     if not isinstance(value, datetime) or value.tzinfo is None or value.utcoffset() is None:
@@ -136,13 +148,14 @@ def export_jsonl(
         "finalHash": previous_hash,
         "createdAt": _iso(clock or (lambda: datetime.now(timezone.utc))),
     }
+    if signer is not None:
+        manifest_core["keyId"] = key_id
     manifest_hash = _hash(manifest_core)
     manifest = {**manifest_core, "manifestHash": manifest_hash}
     if signer is not None:
         signature = signer(bytes.fromhex(manifest_hash))
         if not isinstance(signature, bytes) or not signature:
             raise AuditError("signer must return non-empty signature bytes")
-        manifest["keyId"] = key_id
         manifest["signature"] = base64.b64encode(signature).decode("ascii")
     return ("\n".join(lines) + ("\n" if lines else "")), manifest
 
@@ -221,15 +234,27 @@ def verify_jsonl(
     manifest_fields = {
         "auditVersion", "entryCount", "firstHash", "finalHash", "createdAt"
     }
+    allowed_manifest_fields = manifest_fields | {"manifestHash", "keyId", "signature"}
+    if set(manifest) - allowed_manifest_fields:
+        errors.append("unsupported_manifest_fields")
     manifest_core = {key: manifest.get(key) for key in manifest_fields}
+    if "keyId" in manifest:
+        manifest_core["keyId"] = manifest.get("keyId")
     if manifest.get("auditVersion") != AUDIT_VERSION:
         errors.append("unsupported_manifest_version")
-    if manifest.get("entryCount") != len(lines):
+    entry_count = manifest.get("entryCount")
+    if isinstance(entry_count, bool) or not isinstance(entry_count, int) or entry_count < 0:
+        errors.append("invalid_manifest_entry_count")
+    elif entry_count != len(lines):
         errors.append("manifest_entry_count_mismatch")
     if manifest.get("firstHash") != first_hash:
         errors.append("manifest_first_hash_mismatch")
     if manifest.get("finalHash") != previous_hash:
         errors.append("manifest_final_hash_mismatch")
+    try:
+        _parse_timestamp(manifest.get("createdAt"), "manifest createdAt")
+    except AuditError:
+        errors.append("invalid_manifest_created_at")
     if manifest.get("manifestHash") != _hash(manifest_core):
         errors.append("manifest_hash_mismatch")
 
@@ -237,6 +262,8 @@ def verify_jsonl(
     signature = manifest.get("signature")
     if signature is not None:
         if not isinstance(signature, str) or not isinstance(manifest.get("keyId"), str):
+            errors.append("invalid_signature_metadata")
+        elif not _IDENTIFIER.fullmatch(manifest["keyId"]):
             errors.append("invalid_signature_metadata")
         elif verifier is None:
             signature_verified = None
@@ -327,12 +354,15 @@ def export_before_delete(
     """Export, verify on disk, then delete exactly the exported IDs."""
     if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1:
         raise AuditError("limit must be a positive integer")
+    _parse_timestamp(cutoff, "cutoff")
     if signer is not None and verifier is None:
         raise AuditError("a verifier is required to verify a signed export before deletion")
     jsonl_target = Path(jsonl_path)
     manifest_target = Path(manifest_path)
     if jsonl_target.resolve() == manifest_target.resolve():
         raise AuditError("JSONL and manifest paths must be different")
+    if not overwrite and (jsonl_target.exists() or manifest_target.exists()):
+        raise AuditError("refusing to overwrite an existing export or manifest")
     records = store.list_before(cutoff, limit)
     if len(records) > limit:
         raise AuditError("retention store returned more records than the requested bound")
@@ -407,15 +437,19 @@ class SQLiteEventRetentionStore:
         ]
 
     def delete_ids(self, record_ids: Sequence[str]) -> int:
-        if not record_ids:
-            return 0
-        placeholders = ",".join("?" for _ in record_ids)
-        cursor = self.connection.execute(
-            f"DELETE FROM events WHERE event_id IN ({placeholders})",
-            list(record_ids),
-        )
+        deleted = 0
+        for offset in range(0, len(record_ids), 500):
+            batch = list(record_ids[offset : offset + 500])
+            if not batch:
+                continue
+            placeholders = ",".join("?" for _ in batch)
+            cursor = self.connection.execute(
+                f"DELETE FROM events WHERE event_id IN ({placeholders})",
+                batch,
+            )
+            deleted += cursor.rowcount
         self.connection.commit()
-        return cursor.rowcount
+        return deleted
 
     def close(self) -> None:
         self.connection.close()
