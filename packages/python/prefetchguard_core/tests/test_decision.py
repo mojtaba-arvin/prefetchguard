@@ -15,7 +15,7 @@ PACKAGE_SRC = Path(__file__).resolve().parents[1] / "src"
 REPOSITORY_ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(PACKAGE_SRC))
 
-from prefetchguard_core.decision import (
+from prefetchguard_core.decision import (  # noqa: E402
     AdapterAction,
     Candidate,
     CostEstimate,
