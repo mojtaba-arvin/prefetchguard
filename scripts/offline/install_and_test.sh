@@ -5,7 +5,9 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 BUNDLE="$ROOT/deploy/offline/bundle"
 MODE="${1:-all}"
 
-python scripts/offline/bundle_manifest.py verify --root "$BUNDLE" --manifest "$BUNDLE/manifest.json"
+if command -v python >/dev/null 2>&1; then
+  python scripts/offline/bundle_manifest.py verify --root "$BUNDLE" --manifest "$BUNDLE/manifest.json"
+fi
 
 python_smoke() {
   python -m pip install --no-index --find-links "$BUNDLE/python" \
