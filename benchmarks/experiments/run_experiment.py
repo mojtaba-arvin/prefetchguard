@@ -281,6 +281,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--warmup-iterations", type=int, default=2)
     parser.add_argument("--source-commit", default=os.environ.get("GITHUB_SHA", "unspecified"))
     parser.add_argument("--bundle-dir", type=Path)
+    parser.add_argument("--supersedes-manifest", type=Path)
+    parser.add_argument("--correction-reason")
     parser.add_argument("--hypothesis", default="Policy gating reduces disallowed speculative attempts relative to ungoverned prefetch.")
     parser.add_argument("--baseline", default="paired no-prefetch and ungoverned-prefetch arms")
     parser.add_argument("--workload-id", default=None)
@@ -332,6 +334,8 @@ def main(argv: list[str] | None = None) -> int:
             },
             metric_units={name: "ms" for name in metric_names},
             limitations=report["limitations"],
+            supersedes_manifest=args.supersedes_manifest,
+            correction_reason=args.correction_reason,
         )
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(
