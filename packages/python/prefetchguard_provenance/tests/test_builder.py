@@ -2,9 +2,18 @@
 
 import unittest
 
+from prefetchguard_core.decision import (
+    AdapterAction,
+    Candidate,
+    Decision,
+    Outcome,
+    PolicyContext,
+    create_decision_record,
+)
 from prefetchguard_provenance import (
     ProvenanceValidationError,
     create_bundle,
+    create_decision_bundle,
     export_json,
     parse_bundle,
     validate_bundle,
@@ -198,6 +207,106 @@ class ProvenanceBuilderTests(unittest.TestCase):
         # The graph validator still requires the semantic policy-engine relation.
         with self.assertRaises(ProvenanceValidationError):
             validate_bundle(bundle)
+
+    def test_shared_core_record_builds_complete_allow_lineage(self):
+        record = create_decision_record(
+            Candidate(
+                candidate_id="candidate-core-1",
+                predictor_name="ranker",
+                predictor_version="1",
+                resource_category="public_catalog",
+                confidence=0.95,
+            ),
+            PolicyContext("policy-core-1", "2", "a" * 64),
+            Decision("allow", "safe_prefetch", ("allow-safe",)),
+            adapter=AdapterAction("cache_lookup", "1", "action-core-1"),
+            outcome=Outcome("hit", "2026-01-15T10:00:04Z", latency_ms=8),
+            occurred_at="2026-01-15T10:00:01Z",
+            id_provider=lambda: "decision-core-1",
+        )
+        bundle = create_decision_bundle(
+            record,
+            evaluation_started_at="2026-01-15T10:00:00Z",
+            evaluation_ended_at="2026-01-15T10:00:01Z",
+            adapter_started_at="2026-01-15T10:00:01Z",
+            adapter_ended_at="2026-01-15T10:00:03Z",
+            generated_at="2026-01-15T10:00:05Z",
+        )
+        self.assertEqual(bundle["completeness"]["state"], "complete")
+        self.assertTrue(any(item["type"] == "outcome" for item in bundle["entities"]))
+        self.assertEqual(
+            parse_bundle(export_json(bundle)),
+            bundle,
+        )
+
+    def test_shared_core_denial_is_complete_without_adapter_execution(self):
+        record = create_decision_record(
+            Candidate(
+                candidate_id="candidate-denied-1",
+                predictor_name="ranker",
+                predictor_version="1",
+                resource_category="restricted_record",
+            ),
+            PolicyContext("policy-denied-1", "1", "b" * 64),
+            Decision("deny", "resource_category_denied"),
+            occurred_at="2026-01-15T10:00:01Z",
+            id_provider=lambda: "decision-denied-1",
+        )
+        bundle = create_decision_bundle(
+            record,
+            evaluation_started_at="2026-01-15T10:00:00Z",
+            evaluation_ended_at="2026-01-15T10:00:01Z",
+            generated_at="2026-01-15T10:00:02Z",
+        )
+        self.assertEqual(bundle["completeness"]["state"], "complete")
+        self.assertFalse(any(item["type"] == "adapter_action" for item in bundle["entities"]))
+
+    def test_allow_without_adapter_is_explicitly_partial(self):
+        record = create_decision_record(
+            Candidate(
+                candidate_id="candidate-pending-1",
+                predictor_name="ranker",
+                predictor_version="1",
+                resource_category="public_catalog",
+            ),
+            PolicyContext("policy-pending-1", "1", "c" * 64),
+            Decision("allow", "safe_prefetch"),
+            occurred_at="2026-01-15T10:00:01Z",
+            id_provider=lambda: "decision-pending-1",
+        )
+        bundle = create_decision_bundle(
+            record,
+            evaluation_started_at="2026-01-15T10:00:00Z",
+            evaluation_ended_at="2026-01-15T10:00:01Z",
+            generated_at="2026-01-15T10:00:02Z",
+        )
+        self.assertEqual(bundle["completeness"]["state"], "partial")
+        self.assertEqual(
+            bundle["completeness"]["missingElements"],
+            ["adapter_action", "outcome"],
+        )
+
+    def test_adapter_timestamps_are_required_for_core_adapter_actions(self):
+        record = create_decision_record(
+            Candidate(
+                candidate_id="candidate-adapter-1",
+                predictor_name="ranker",
+                predictor_version="1",
+                resource_category="public_catalog",
+            ),
+            PolicyContext("policy-adapter-1", "1", "d" * 64),
+            Decision("allow", "safe_prefetch"),
+            adapter=AdapterAction("cache_lookup", "1", "action-adapter-1"),
+            occurred_at="2026-01-15T10:00:01Z",
+            id_provider=lambda: "decision-adapter-1",
+        )
+        with self.assertRaises(ProvenanceValidationError):
+            create_decision_bundle(
+                record,
+                evaluation_started_at="2026-01-15T10:00:00Z",
+                evaluation_ended_at="2026-01-15T10:00:01Z",
+                generated_at="2026-01-15T10:00:02Z",
+            )
 
     def test_invalid_json_and_schema_version_are_rejected(self):
         with self.assertRaises(ProvenanceValidationError):
