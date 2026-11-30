@@ -14,6 +14,7 @@ from prefetchguard_core.decision import Candidate, CostEstimate, OutcomeStatus
 from prefetchguard_langchain import LangChainPrefetchAdapter, PolicyBlockedError
 from prefetchguard_policy import EvaluationContext, evaluate_policy, parse_policy
 from prefetchguard_provenance import create_decision_bundle, validate_bundle
+from prefetchguard_provenance import create_decision_bundle, validate_bundle
 
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURE = ROOT / "benchmarks/fixtures/erp/ci.jsonl"
@@ -166,10 +167,18 @@ def evaluate_record(record: dict[str, Any]) -> dict[str, Any]:
     if not should_execute and records[0].outcome is not None:
         raise AssertionError(f"{decision_id}: denied prefetch unexpectedly has an outcome")
 
-    serialized = json.dumps(records[0].to_dict(), sort_keys=True)
+    serialized = json.dumps(langchain_record.to_dict(), sort_keys=True)
+    provenance_serialized = json.dumps(provenance_bundle, sort_keys=True)
     entity = record["entity"]
-    if entity["id"] in serialized or "businessUnit" in serialized or "regionCode" in serialized:
-        raise AssertionError(f"{decision_id}: entity data escaped into the decision record")
+    if (
+        entity["id"] in serialized
+        or entity["id"] in provenance_serialized
+        or "businessUnit" in serialized
+        or "regionCode" in serialized
+        or "businessUnit" in provenance_serialized
+        or "regionCode" in provenance_serialized
+    ):
+        raise AssertionError(f"{decision_id}: entity data escaped into decision/provenance metadata")
 
     policy_digest = hashlib.sha256(policy_text.encode("utf-8")).hexdigest()
     if policy_context.sha256 != policy_digest:
@@ -193,6 +202,8 @@ def evaluate_record(record: dict[str, Any]) -> dict[str, Any]:
         },
         "handlerInvoked": should_execute,
         "fixtureOutcome": expected.get("outcomeStatus"),
+        "langchainRecord": langchain_record.to_dict(),
+        "provenanceBundle": provenance_bundle,
     }
 
 
