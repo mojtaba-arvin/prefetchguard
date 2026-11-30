@@ -9,7 +9,6 @@ from pathlib import Path
 
 import tomllib
 
-
 CONTRACT_VERSION_SOURCES = (
     "schemas/decision/decision-record.schema.json",
     "schemas/provenance/provenance-bundle.schema.json",
