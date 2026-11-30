@@ -11,15 +11,6 @@ import unicodedata
 from dataclasses import dataclass, field
 from typing import Any
 
-_HIGH_CARDINALITY_FIELDS = {
-    "decisionid",
-    "candidateid",
-    "traceid",
-    "parentdecisionid",
-    "actionid",
-    "bundleid",
-    "nodeid",
-}
 _DENIED_FIELDS = {
     "prompt",
     "prompttext",
@@ -72,8 +63,13 @@ class PrivacyConfig:
     max_payload_bytes: int = 16_384
 
     def __post_init__(self) -> None:
-        if self.pseudonym_key is not None and len(self.pseudonym_key) < 16:
-            raise ValueError("pseudonym_key must contain at least 16 bytes")
+        if self.pseudonym_key is not None:
+            if not isinstance(self.pseudonym_key, bytes) or len(self.pseudonym_key) < 16:
+                raise ValueError("pseudonym_key must contain at least 16 bytes")
+        if not all(isinstance(item, str) for item in self.denied_fields):
+            raise ValueError("denied_fields must contain strings")
+        if not all(isinstance(item, str) for item in self.extra_allowed_fields):
+            raise ValueError("extra_allowed_fields must contain strings")
         for name in (
             "max_depth",
             "max_attributes",
@@ -173,8 +169,10 @@ def _identifier(
 ) -> str | None:
     if not isinstance(value, str) or not _IDENTIFIER.fullmatch(value):
         raise PrivacyError(f"invalid identifier in {field_name}")
+    if len(value) > config.max_string_length:
+        raise PrivacyError(f"identifier in {field_name} exceeds configured length")
     if config.include_high_cardinality:
-        return _safe_string(value, config)
+        return value
     if config.pseudonym_key is None:
         return None
     return pseudonymize(value, config.pseudonym_key)
@@ -339,6 +337,18 @@ def sanitize_provenance_bundle(
         raise PrivacyError("provenance export requires pseudonymization or explicit ID opt-in")
     _check_input(bundle, config)
     source = _object(bundle, "provenance bundle", config)
+    required = {
+        "schemaVersion",
+        "bundleId",
+        "generatedAt",
+        "completeness",
+        "entities",
+        "activities",
+        "agents",
+        "relations",
+    }
+    if not required.issubset(source):
+        raise PrivacyError("provenance bundle is missing required fields")
     result = {}
     for key in ("schemaVersion", "generatedAt"):
         _put(result, source, key, config)
@@ -366,6 +376,8 @@ def sanitize_provenance_bundle(
         safe_items = []
         for item in items:
             node = _object(item, collection[:-1], config)
+            if not set(allowed_fields).issubset(node):
+                raise PrivacyError(f"{collection[:-1]} is missing required fields")
             safe_node = {}
             for field_name in allowed_fields:
                 _put(
@@ -398,6 +410,8 @@ def sanitize_provenance_bundle(
     safe_relations = []
     for relation in relations:
         rel = _object(relation, "relation", config)
+        if not {"type", "from", "to"}.issubset(rel):
+            raise PrivacyError("relation is missing required fields")
         safe_relation = {}
         _put(safe_relation, rel, "type", config)
         _put(safe_relation, rel, "from", config, high_cardinality=True)
