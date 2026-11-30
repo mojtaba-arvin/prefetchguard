@@ -29,17 +29,17 @@ make_fixture_repo() {
 
 clean_repo="$tmp/clean"
 make_fixture_repo "$clean_repo"
-"$clean_repo/scripts/install-agent-hooks.sh"
+sh "$clean_repo/scripts/install-agent-hooks.sh"
 [ -x "$clean_repo/.git/hooks/pre-commit" ] || fail "pre-commit hook not installed executable"
 [ -x "$clean_repo/.git/hooks/pre-push" ] || fail "pre-push hook not installed executable"
-"$clean_repo/scripts/install-agent-hooks.sh" >/dev/null || fail "installer must be idempotent"
+sh sh "$clean_repo/scripts/install-agent-hooks.sh" >/dev/null || fail "installer must be idempotent"
 pass "clean install and idempotent reinstall"
 
 # A user-owned hook must be preserved, and preflight must avoid partial writes.
 conflict_repo="$tmp/conflict"
 make_fixture_repo "$conflict_repo"
 printf '%s\n' '#!/bin/sh' 'echo user-owned hook' > "$conflict_repo/.git/hooks/pre-push"
-if "$conflict_repo/scripts/install-agent-hooks.sh" >/dev/null 2>&1; then
+if sh "$conflict_repo/scripts/install-agent-hooks.sh" >/dev/null 2>&1; then
   fail "installer overwrote a pre-existing hook"
 fi
 grep -q 'user-owned hook' "$conflict_repo/.git/hooks/pre-push" || fail "existing hook content changed"
