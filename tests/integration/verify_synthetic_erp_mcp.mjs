@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 
 import {
   Candidate,
@@ -16,6 +16,8 @@ import {
 const input = process.argv[2] ?? "/tmp/prefetchguard-synthetic-erp-decisions.jsonl";
 const lines = (await readFile(input, "utf8")).trim().split("\n");
 const decisions = lines.map((line) => JSON.parse(line));
+const output = process.argv[3] ?? "/tmp/prefetchguard-synthetic-erp-mcp-records.jsonl";
+const mcpRecords = [];
 assert.ok(decisions.length > 0, "Python policy/LangChain stage must produce decisions");
 
 let allowed = 0;
@@ -72,6 +74,7 @@ for (const item of decisions) {
   }
 
   assert.equal(records.length, 1, `${item.decisionId}: exactly one decision record is required`);
+  mcpRecords.push(records[0]);
   assert.equal(records[0].decision.result, result);
   assert.equal(records[0].decision.reasonCode, item.reasonCode);
   const serialized = JSON.stringify(records[0]);
@@ -81,4 +84,5 @@ for (const item of decisions) {
   else assert.equal(records[0].outcome, undefined);
 }
 
-console.log(JSON.stringify({ records: decisions.length, allowed, denied, valid: true }));
+await writeFile(output, mcpRecords.map((record) => JSON.stringify(record)).join("\n") + "\n", "utf8");
+console.log(JSON.stringify({ records: decisions.length, allowed, denied, output, valid: true }));
