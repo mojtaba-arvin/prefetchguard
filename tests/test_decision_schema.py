@@ -2,7 +2,11 @@ import json
 import unittest
 from pathlib import Path
 
-from jsonschema import Draft202012Validator, FormatChecker
+try:
+    from jsonschema import Draft202012Validator, FormatChecker
+except ImportError:  # The dedicated schema workflow installs the pinned extra.
+    Draft202012Validator = None
+    FormatChecker = None
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -10,6 +14,10 @@ SCHEMA_PATH = ROOT / "schemas" / "decision" / "decision-record.schema.json"
 FIXTURES = ROOT / "schemas" / "decision" / "fixtures"
 
 
+@unittest.skipIf(
+    Draft202012Validator is None,
+    "Install jsonschema==4.25.1 to run decision-schema validation",
+)
 class DecisionSchemaTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
