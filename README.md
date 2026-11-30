@@ -9,6 +9,7 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md) before making
 - [Product boundaries](docs/product/product-boundaries.md)
 - [Architecture RFC](docs/architecture/architecture-rfc.md)
 - [Architecture decisions](docs/architecture/architecture-decisions.md)
+- [Security policy and vulnerability disclosure](SECURITY.md)
 - [Threat model](docs/security/threat-model.md)
 - [Data classification and privacy](docs/privacy/data-classification.md)
 - [Security implementation checklist](docs/security/security-checklist.md)
