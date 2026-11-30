@@ -327,7 +327,6 @@ def evaluate_policy(policy: Mapping[str, Any] | str, context: EvaluationContext)
     return PolicyDecision(normalized["defaultAction"], "default_action", (), *common)
 
 
-
 def evaluate_policy_core(policy: Mapping[str, Any] | str, context: EvaluationContext):
     """Evaluate a policy and return the shared core Decision and PolicyContext."""
     return evaluate_policy(policy, context).to_core_types()
