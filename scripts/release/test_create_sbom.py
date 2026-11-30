@@ -22,15 +22,17 @@ class DistributionSbomTests(unittest.TestCase):
                 "sourceCommit": "a" * 40,
                 "runtimes": {"python": "3.12", "node": "22"},
                 "artifactCount": 1,
-                "artifacts": [{
-                    "path": artifact.name,
-                    "sizeBytes": artifact.stat().st_size,
-                    "sha256": digest,
-                    "name": "prefetchguard-core",
-                    "version": "0.1.0",
-                    "license": "MIT",
-                    "kind": "python-wheel",
-                }],
+                "artifacts": [
+                    {
+                        "path": artifact.name,
+                        "sizeBytes": artifact.stat().st_size,
+                        "sha256": digest,
+                        "name": "prefetchguard-core",
+                        "version": "0.1.0",
+                        "license": "MIT",
+                        "kind": "python-wheel",
+                    }
+                ],
             }
             sbom = generate_sbom(
                 root,
@@ -54,15 +56,17 @@ class DistributionSbomTests(unittest.TestCase):
                 "manifestVersion": "1.0.0",
                 "sourceCommit": "b" * 40,
                 "artifactCount": 1,
-                "artifacts": [{
-                    "path": artifact.name,
-                    "sizeBytes": artifact.stat().st_size,
-                    "sha256": "0" * 64,
-                    "name": "prefetchguard-core",
-                    "version": "0.1.0",
-                    "license": "MIT",
-                    "kind": "python-wheel",
-                }],
+                "artifacts": [
+                    {
+                        "path": artifact.name,
+                        "sizeBytes": artifact.stat().st_size,
+                        "sha256": "0" * 64,
+                        "name": "prefetchguard-core",
+                        "version": "0.1.0",
+                        "license": "MIT",
+                        "kind": "python-wheel",
+                    }
+                ],
             }
             with self.assertRaisesRegex(ValueError, "sha256_mismatch"):
                 generate_sbom(
@@ -82,15 +86,17 @@ class DistributionSbomTests(unittest.TestCase):
                 "manifestVersion": "1.0.0",
                 "sourceCommit": "c" * 40,
                 "artifactCount": 1,
-                "artifacts": [{
-                    "path": artifact.name,
-                    "sizeBytes": artifact.stat().st_size,
-                    "sha256": digest,
-                    "name": "artifact",
-                    "version": "1",
-                    "license": "MIT",
-                    "kind": "unknown",
-                }],
+                "artifacts": [
+                    {
+                        "path": artifact.name,
+                        "sizeBytes": artifact.stat().st_size,
+                        "sha256": digest,
+                        "name": "artifact",
+                        "version": "1",
+                        "license": "MIT",
+                        "kind": "unknown",
+                    }
+                ],
             }
             with self.assertRaisesRegex(ValueError, "unsupported release artifact kind"):
                 generate_sbom(
