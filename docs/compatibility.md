@@ -9,7 +9,7 @@ This matrix records the package constraints currently declared and exercised in 
 | Python provenance/privacy/metrics/audit/alerts | Python 3.10+ | Component tests; audit/alerts have dedicated suites |
 | Collector | Python 3.12+ | Collector API tests; optional SQLite storage |
 | TypeScript core SDK | Node.js 22+ for CI; no runtime dependencies | TypeScript build and Node tests |
-| MCP middleware | Node.js 22+ for CI; monorepo core build required | Middleware tests; no live MCP server required |
+| MCP middleware | Node.js 22+ for CI; bundled `@prefetchguard/core` runtime | Middleware tests plus clean offline local-tarball install; no live MCP server required |
 | LangChain adapter | `langchain-core>=0.3,<2` when optional Runnable integration is installed | Framework-neutral tests plus compatibility guards |
 | Dashboard | Node.js 22+ for CI; dependency-free | Node test runner |
 
