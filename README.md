@@ -17,6 +17,15 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md) before making
 - [Commit message policy](docs/commit-message-policy.md)
 - [Branch naming policy](docs/governance/branch-naming.md)
 
+## Adoption and operations
+
+- [Getting started](docs/getting-started.md): install the Python SDK, evaluate policy, and choose an integration.
+- [Operations and deployment](docs/operations.md): collector, dashboard, audit, alerts, offline installation, and security boundaries.
+- [LangChain adapter](packages/adapters/python/langchain/README.md)
+- [MCP middleware](packages/adapters/typescript/mcp/README.md)
+- [Collector API](services/collector/README.md)
+- [Read-only dashboard](apps/dashboard/README.md)
+
 ## Development quickstart
 
 Requirements: Python 3.10+, Node.js 22+, and npm.
