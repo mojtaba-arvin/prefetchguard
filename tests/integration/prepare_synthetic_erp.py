@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import argparse
 import asyncio
-from datetime import datetime, timezone
 import hashlib
 import json
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -180,7 +180,9 @@ def evaluate_record(record: dict[str, Any]) -> dict[str, Any]:
         or "businessUnit" in provenance_serialized
         or "regionCode" in provenance_serialized
     ):
-        raise AssertionError(f"{decision_id}: entity data escaped into decision/provenance metadata")
+        raise AssertionError(
+            f"{decision_id}: entity data escaped into decision/provenance metadata"
+        )
 
     policy_digest = hashlib.sha256(policy_text.encode("utf-8")).hexdigest()
     if policy_context.sha256 != policy_digest:
