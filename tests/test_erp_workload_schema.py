@@ -4,13 +4,15 @@ import json
 import unittest
 from pathlib import Path
 
-from jsonschema import Draft202012Validator, FormatChecker
+try:
+    from jsonschema import Draft202012Validator, FormatChecker
+except ImportError:
+    Draft202012Validator = None
+    FormatChecker = None
 
 ROOT = Path(__file__).resolve().parents[1]
 ERP_SCHEMA = json.loads(
-    (ROOT / "benchmarks/fixtures/erp/workload-record.schema.json").read_text(
-        encoding="utf-8"
-    )
+    (ROOT / "benchmarks/fixtures/erp/workload-record.schema.json").read_text(encoding="utf-8")
 )
 POLICY_SCHEMA = json.loads(
     (ROOT / "schemas/policy/policy-document.schema.json").read_text(encoding="utf-8")
@@ -20,12 +22,10 @@ FIXTURE = ROOT / "benchmarks/fixtures/erp/ci.jsonl"
 
 class SyntheticErpSchemaTests(unittest.TestCase):
     def test_all_ci_records_match_workload_and_policy_schemas(self):
-        workload_validator = Draft202012Validator(
-            ERP_SCHEMA, format_checker=FormatChecker()
-        )
-        policy_validator = Draft202012Validator(
-            POLICY_SCHEMA, format_checker=FormatChecker()
-        )
+        if Draft202012Validator is None:
+            self.skipTest("Install jsonschema==4.25.1 to validate synthetic workload fixtures")
+        workload_validator = Draft202012Validator(ERP_SCHEMA, format_checker=FormatChecker())
+        policy_validator = Draft202012Validator(POLICY_SCHEMA, format_checker=FormatChecker())
         lines = FIXTURE.read_text(encoding="utf-8").splitlines()
         self.assertEqual(len(lines), 9)
         for line in lines:
