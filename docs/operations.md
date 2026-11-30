@@ -24,7 +24,7 @@ The [Python alerts package](../packages/python/prefetchguard_alerts/README.md) p
 
 ## Offline installation
 
-The repository includes an offline bundle manifest generator and network-isolated installation checks. Treat generated bundles as build artifacts for the exact tested source/runtime combination; do not treat them as a signed release, a universal air-gap guarantee or a published v1 distribution. Verify artifact versions, license metadata and SHA-256 values before transfer and installation. See the [offline bundle tooling](../scripts/offline/README.md) when present in the checkout.
+The repository includes an offline bundle manifest generator and network-isolated installation checks. Treat generated bundles as build artifacts for the exact tested source/runtime combination; do not treat them as a signed release, a universal air-gap guarantee or a published v1 distribution. Verify artifact versions, license metadata and SHA-256 values before transfer and installation.
 
 ## Security and privacy
 
