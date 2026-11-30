@@ -1,0 +1,181 @@
+"""Optional FastAPI collector with bounded ingestion and privacy-filtered queries."""
+from __future__ import annotations
+
+import hmac
+import inspect
+import json
+import os
+import re
+from collections.abc import Callable
+from typing import Any
+
+from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.responses import JSONResponse
+
+from .schemas import DECISION_RECORD_VALIDATOR
+from .storage import EventStore, SQLiteEventStore
+
+_EVENT_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
+_ALLOWED_RESULTS = {"allow", "deny", "defer"}
+
+
+def _environment_auth(request: Request) -> bool:
+    configured = os.environ.get("PREFETCHGUARD_API_TOKEN")
+    supplied = request.headers.get("authorization", "")
+    return bool(configured) and hmac.compare_digest(supplied, f"Bearer {configured}")
+
+
+def create_app(
+    storage: EventStore | None = None,
+    *,
+    auth_hook: Callable[[Request], Any] | None = None,
+    max_body_bytes: int = 1_048_576,
+    max_batch_events: int = 100,
+    max_query_limit: int = 1000,
+) -> FastAPI:
+    """Create an isolated app; callers inject storage and an auth hook for tests/deployments."""
+    if max_body_bytes < 1 or max_batch_events < 1 or max_query_limit < 1:
+        raise ValueError("collector limits must be positive")
+    store = storage or SQLiteEventStore(
+        os.environ.get("PREFETCHGUARD_DB", "prefetchguard-events.sqlite3")
+    )
+    app = FastAPI(
+        title="PrefetchGuard Collector API",
+        version="1.0.0",
+        description="Optional ingestion and query service for privacy-filtered decision metadata.",
+    )
+    app.state.storage = store
+
+    async def authorize(request: Request) -> None:
+        if auth_hook is None:
+            raise _api_error(503, "auth_not_configured")
+        try:
+            authorized = auth_hook(request)
+            if inspect.isawaitable(authorized):
+                authorized = await authorized
+        except Exception as exc:
+            raise _api_error(503, "auth_unavailable") from exc
+        if not authorized:
+            raise _api_error(401, "unauthorized")
+
+    async def bounded_body(request: Request) -> bytes:
+        content_length = request.headers.get("content-length")
+        if content_length:
+            try:
+                if int(content_length) > max_body_bytes:
+                    raise _api_error(413, "body_too_large")
+            except ValueError as exc:
+                raise _api_error(400, "invalid_content_length") from exc
+        chunks = []
+        size = 0
+        async for chunk in request.stream():
+            size += len(chunk)
+            if size > max_body_bytes:
+                raise _api_error(413, "body_too_large")
+            chunks.append(chunk)
+        return b"".join(chunks)
+
+    @app.get("/healthz")
+    async def healthz():
+        return {"status": "ok"}
+
+    @app.get("/readyz")
+    async def readyz():
+        try:
+            ready = store.health()
+        except Exception:
+            ready = False
+        if not ready:
+            raise _api_error(503, "storage_unavailable")
+        return {"status": "ready"}
+
+    @app.post("/v1/events:batch")
+    async def ingest_batch(request: Request):
+        await authorize(request)
+        content_type = request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+        if content_type != "application/json":
+            raise _api_error(415, "unsupported_media_type")
+        body = await bounded_body(request)
+        try:
+            envelope = json.loads(body)
+        except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+            raise _api_error(400, "invalid_json") from exc
+        if (
+            not isinstance(envelope, dict)
+            or set(envelope) != {"schemaVersion", "events"}
+            or envelope.get("schemaVersion") != "1.0.0"
+            or not isinstance(envelope.get("events"), list)
+            or not 1 <= len(envelope["events"]) <= max_batch_events
+        ):
+            raise _api_error(422, "invalid_batch_envelope")
+
+        accepted = []
+        duplicates = []
+        rejected = []
+        for index, event in enumerate(envelope["events"]):
+            if (
+                not isinstance(event, dict)
+                or set(event) != {"eventId", "decisionRecord"}
+                or not isinstance(event.get("eventId"), str)
+                or not _EVENT_ID.fullmatch(event["eventId"])
+                or not isinstance(event.get("decisionRecord"), dict)
+            ):
+                rejected.append({"index": index, "code": "invalid_event"})
+                continue
+            errors = list(DECISION_RECORD_VALIDATOR.iter_errors(event["decisionRecord"]))
+            if errors:
+                rejected.append(
+                    {"index": index, "eventId": event["eventId"], "code": "invalid_decision_record"}
+                )
+                continue
+            try:
+                inserted = store.put(event["eventId"], event["decisionRecord"])
+            except Exception as exc:
+                # Earlier inserts are committed and safe to retry by eventId.
+                raise _api_error(503, "storage_unavailable") from exc
+            (accepted if inserted else duplicates).append(event["eventId"])
+
+        result = {
+            "accepted": accepted,
+            "duplicates": duplicates,
+            "rejected": rejected,
+            "partial": bool(rejected),
+        }
+        return JSONResponse(status_code=207 if rejected else 200, content=result)
+
+    @app.get("/v1/events")
+    async def query_events(
+        request: Request,
+        limit: int = Query(default=100, ge=1, le=1000),
+        offset: int = Query(default=0, ge=0),
+        policy_id: str | None = None,
+        decision_result: str | None = None,
+    ):
+        await authorize(request)
+        if limit > max_query_limit:
+            raise _api_error(422, "query_limit_exceeded")
+        if decision_result is not None and decision_result not in _ALLOWED_RESULTS:
+            raise _api_error(422, "invalid_decision_result")
+        if policy_id is not None and not _EVENT_ID.fullmatch(policy_id):
+            raise _api_error(422, "invalid_policy_id")
+        try:
+            items, total = store.query(
+                limit=limit,
+                offset=offset,
+                policy_id=policy_id,
+                decision_result=decision_result,
+            )
+        except Exception as exc:
+            raise _api_error(503, "storage_unavailable") from exc
+        return {
+            "items": items,
+            "total": total,
+            "limit": limit,
+            "offset": offset,
+        }
+
+    return app
+
+
+def _api_error(status_code: int, code: str) -> HTTPException:
+    return HTTPException(status_code=status_code, detail={"code": code})

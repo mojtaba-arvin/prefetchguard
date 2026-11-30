@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=75,<81", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "prefetchguard-collector"
+version = "0.1.0"
+description = "Optional privacy-filtered PrefetchGuard event ingestion and query service"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = [
+  "fastapi>=0.115,<1",
+  "uvicorn>=0.30,<1",
+  "jsonschema>=4.25,<5"
+]
+
+[project.optional-dependencies]
+test = ["httpx>=0.27,<1"]
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
