@@ -24,3 +24,5 @@ jobs:
         run: python scripts/validate_branch_name.py --branch "$PR_HEAD_REF"
       - name: Run branch policy tests
         run: python -m unittest discover -s tests -p 'test_*.py' -v
+      - name: Run local agent hook tests
+        run: sh tests/test-agent-hooks.sh
