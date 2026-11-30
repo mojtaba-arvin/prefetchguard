@@ -7,6 +7,8 @@ Governance and observability layer for predictive prefetching across RAG, MCP, a
 Read [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md) before making changes.
 
 - [Product boundaries](docs/product/product-boundaries.md)
+- [Compatibility matrix](docs/compatibility.md)
+- [Security policy](SECURITY.md)
 - [Architecture RFC](docs/architecture/architecture-rfc.md)
 - [Architecture decisions](docs/architecture/architecture-decisions.md)
 - [Threat model](docs/security/threat-model.md)
@@ -21,6 +23,7 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md) before making
 
 - [Getting started](docs/getting-started.md): install the Python SDK, evaluate policy, and choose an integration.
 - [Operations and deployment](docs/operations.md): collector, dashboard, audit, alerts, offline installation, and security boundaries.
+- [Troubleshooting](docs/troubleshooting.md): installation, policy, adapter, collector, dashboard and benchmark diagnostics.
 - [LangChain adapter](packages/adapters/python/langchain/README.md)
 - [MCP middleware](packages/adapters/typescript/mcp/README.md)
 - [Collector API](services/collector/README.md)
