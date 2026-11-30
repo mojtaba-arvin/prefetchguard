@@ -4,11 +4,21 @@
   "description": "Metadata-only speculative MCP middleware for PrefetchGuard",
   "license": "MIT",
   "type": "module",
-  "main": "./dist/middleware.js",
-  "types": "./dist/middleware.d.ts",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./core": {
+      "types": "./dist/core/index.d.ts",
+      "import": "./dist/core/index.js"
+    }
+  },
   "files": ["dist"],
   "scripts": {
-    "build": "tsc --project tsconfig.json",
+    "build": "node ./scripts/build.mjs",
     "test": "npm run build && node --test"
   },
   "devDependencies": {
