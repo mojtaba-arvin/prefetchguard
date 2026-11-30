@@ -21,7 +21,7 @@ jobs:
             const title = process.env.PR_TITLE;
             const allowedTypes = new Set([
               "feat", "fix", "docs", "test", "refactor",
-              "perf", "ci", "build", "chore", "revert",
+              "perf", "style", "ci", "build", "chore", "revert",
             ]);
 
             function validate(message, label, subjectOnly = false) {
@@ -80,6 +80,7 @@ jobs:
 
             // Exercise the same validator and list loop used for real PR data.
             validate("feat(core): add request prefetch", "valid commit fixture", true);
+validate("style(core): format decision helpers", "valid style commit fixture", true);
             expectFailure("invalid PR title", () => validate("quick fix", "invalid PR title", true));
             expectFailure("invalid non-head commit", () => validateCommitList([
               { sha: "fixture-head", commit: { message: "feat(core): add request prefetch" } },
