@@ -380,9 +380,9 @@ def export_before_delete(
         key_id=key_id,
         max_records=limit,
     )
-    manifest_text = json.dumps(
-        manifest, sort_keys=True, separators=(",", ":"), ensure_ascii=False
-    ) + "\n"
+    manifest_text = (
+        json.dumps(manifest, sort_keys=True, separators=(",", ":"), ensure_ascii=False) + "\n"
+    )
     _atomic_write(jsonl_target, jsonl, overwrite=overwrite)
     _atomic_write(manifest_target, manifest_text, overwrite=overwrite)
 
@@ -439,8 +439,7 @@ class SQLiteEventRetentionStore:
             (cutoff, limit),
         ).fetchall()
         return [
-            AuditRecord("decision", event_id, json.loads(payload))
-            for event_id, payload in rows
+            AuditRecord("decision", event_id, json.loads(payload)) for event_id, payload in rows
         ]
 
     def delete_ids(self, record_ids: Sequence[str]) -> int:
