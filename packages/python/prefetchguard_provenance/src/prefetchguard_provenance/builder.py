@@ -579,11 +579,11 @@ def create_decision_bundle(
             ]
         )
 
-    if record.decision.result.value == "allow" and action_id is None and record.outcome is None:
-        completeness = {
-            "state": "partial",
-            "missingElements": ["adapter_action", "outcome"],
-        }
+    if record.decision.result.value == "allow" and action_id is None:
+        missing = ["adapter_action"]
+        if record.outcome is None:
+            missing.append("outcome")
+        completeness = {"state": "partial", "missingElements": missing}
     elif action_id is not None and record.outcome is None:
         completeness = {"state": "awaiting_outcome", "missingElements": ["outcome"]}
     else:
