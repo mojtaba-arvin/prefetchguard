@@ -9,6 +9,9 @@ from dataclasses import dataclass
 from typing import Any, Mapping
 
 import yaml
+from jsonschema import Draft202012Validator
+
+from .schema import POLICY_SCHEMA
 
 _SCHEMA_VERSION = "1.0.0"
 _ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
@@ -92,6 +95,27 @@ class PolicyDecision:
             },
         }
 
+    def to_core_types(self):
+        """Adapt the result to the shared Python core Decision and PolicyContext."""
+        try:
+            from prefetchguard_core.decision import Decision, PolicyContext
+        except ImportError as exc:
+            raise RuntimeError(
+                "install the prefetchguard-core package to adapt policy results"
+            ) from exc
+        return (
+            Decision(
+                result=self.result,
+                reason_code=self.reason_code,
+                matched_rule_ids=self.matched_rule_ids,
+            ),
+            PolicyContext(
+                policy_id=self.policy_id,
+                version=self.policy_version,
+                sha256=self.policy_sha256,
+            ),
+        )
+
 
 def _nonnegative(value: Any, field: str, *, optional: bool = False) -> None:
     if optional and value is None:
@@ -125,6 +149,12 @@ def validate_policy(document: Any) -> dict[str, Any]:
     """Validate the canonical 1.0.0 policy contract and return a normalized copy."""
     if not isinstance(document, dict):
         raise PolicyValidationError("policy document must be an object")
+    schema_errors = list(Draft202012Validator(POLICY_SCHEMA).iter_errors(document))
+    if schema_errors:
+        location = ".".join(str(part) for part in schema_errors[0].absolute_path)
+        raise PolicyValidationError(
+            f"policy document does not match canonical schema at {location or '<root>'}"
+        )
     allowed = {"schemaVersion", "policyId", "version", "defaultAction", "denyList", "rules"}
     required = {"schemaVersion", "policyId", "version", "defaultAction", "rules"}
     if set(document) - allowed or required - set(document):
@@ -287,3 +317,11 @@ def evaluate_policy(policy: Mapping[str, Any] | str, context: EvaluationContext)
                 rule["then"]["result"], rule["then"]["reasonCode"], (rule["id"],), *common
             )
     return PolicyDecision(normalized["defaultAction"], "default_action", (), *common)
+
+
+
+def evaluate_policy_core(
+    policy: Mapping[str, Any] | str, context: EvaluationContext
+):
+    """Evaluate a policy and return the shared core Decision and PolicyContext."""
+    return evaluate_policy(policy, context).to_core_types()
