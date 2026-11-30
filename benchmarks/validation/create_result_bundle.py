@@ -69,6 +69,8 @@ def create_bundle(
     metric_units: dict[str, str],
     limitations: list[str],
     workload_filename: str = "workload.jsonl",
+    supersedes_manifest: str | Path | None = None,
+    correction_reason: str | None = None,
 ) -> dict[str, Any]:
     if not VALID_SHA.fullmatch(source_commit):
         raise ValueError("evidence bundles require an exact 40- or 64-character source commit SHA")
@@ -76,6 +78,24 @@ def create_bundle(
         raise ValueError("evidence bundles require retained raw observations")
     if Path(workload_filename).name != workload_filename or workload_filename in {"", ".", ".."}:
         raise ValueError("workload filename must be a safe bundle-relative filename")
+
+    if (supersedes_manifest is None) != (correction_reason is None):
+        raise ValueError("supersedes_manifest and correction_reason must be provided together")
+    correction_metadata = None
+    if supersedes_manifest is not None:
+        if not isinstance(correction_reason, str) or not correction_reason.strip() or len(correction_reason) > 1024:
+            raise ValueError("correction reason must contain 1..1024 non-whitespace characters")
+        old_manifest_path = Path(supersedes_manifest)
+        old_validation = validate_bundle(old_manifest_path.parent, old_manifest_path.name)
+        if not old_validation["valid"]:
+            raise ValueError("superseded result bundle is not valid")
+        old_manifest_bytes = old_manifest_path.read_bytes()
+        old_manifest = json.loads(old_manifest_bytes.decode("utf-8"))
+        correction_metadata = {
+            "supersedesBundleId": old_manifest["bundleId"],
+            "supersedesManifestSha256": _sha256(old_manifest_bytes),
+            "reason": correction_reason.strip(),
+        }
 
     root = Path(bundle_dir)
     if root.exists() and any(root.iterdir()):
@@ -175,5 +195,9 @@ def create_bundle(
         },
         "limitations": limitations,
     }
+    if correction_metadata is not None:
+        if correction_metadata["supersedesBundleId"] == manifest["bundleId"]:
+            raise ValueError("a corrected bundle cannot supersede itself")
+        manifest["correction"] = correction_metadata
     (root / "manifest.json").write_bytes(_json_bytes(manifest))
     return validate_bundle(root)
