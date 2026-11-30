@@ -66,6 +66,8 @@ jobs:
           python -m unittest discover -s packages/python/prefetchguard_alerts/tests -v
           python -m unittest discover -s packages/adapters/python/langchain/tests -v
           python -m unittest discover -s services/collector/tests -v
+      - name: Run synthetic ERP through Python policy and LangChain adapter
+        run: python tests/integration/prepare_synthetic_erp.py --output /tmp/prefetchguard-synthetic-erp-decisions.jsonl
       - name: Build and test TypeScript core and MCP adapter
         run: |
           cd packages/typescript/prefetchguard-core
@@ -76,6 +78,8 @@ jobs:
           npm test
       - name: Verify TypeScript contract against shared golden record
         run: node tests/contract/verify_typescript.mjs
+      - name: Run shared synthetic ERP decisions through MCP middleware
+        run: node tests/integration/verify_synthetic_erp_mcp.mjs /tmp/prefetchguard-synthetic-erp-decisions.jsonl
       - name: Run dashboard tests
         working-directory: apps/dashboard
         run: npm test
