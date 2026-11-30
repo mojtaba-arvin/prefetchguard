@@ -59,24 +59,62 @@ def measure(
     iterations: int,
     repetitions: int,
     warmup_iterations: int,
+    metric_name: str = "latencyMs",
+    sample_id_prefix: str = "sample",
+    include_raw_observations: bool = False,
 ) -> dict[str, Any]:
-    for _ in range(warmup_iterations):
-        operation()
+    raw_observations = []
+    warmup_failures = 0
+    for index in range(warmup_iterations):
+        started = time.perf_counter_ns()
+        status = "success"
+        try:
+            operation()
+        except Exception:
+            status = "failed"
+            warmup_failures += 1
+        if include_raw_observations:
+            raw_observations.append({
+                "sampleId": f"{sample_id_prefix}:warmup:{index}",
+                "metric": metric_name,
+                "phase": "warmup",
+                "status": status,
+                "repetition": 0,
+                "latencyMs": (time.perf_counter_ns() - started) / 1_000_000,
+            })
 
-    samples = []
+    successful_samples = []
     errors = 0
+    attempted = 0
     elapsed_total = 0.0
     cpu_total = 0.0
-    for _ in range(repetitions):
+    for repetition in range(repetitions):
         started = time.perf_counter_ns()
         cpu_started = time.process_time_ns()
-        for _ in range(iterations):
+        for iteration in range(iterations):
+            attempted += 1
             one_started = time.perf_counter_ns()
+            one_cpu_started = time.process_time_ns()
+            status = "success"
             try:
                 operation()
             except Exception:
                 errors += 1
-            samples.append((time.perf_counter_ns() - one_started) / 1_000_000)
+                status = "failed"
+            latency_ms = (time.perf_counter_ns() - one_started) / 1_000_000
+            cpu_ms = (time.process_time_ns() - one_cpu_started) / 1_000_000
+            if status == "success":
+                successful_samples.append(latency_ms)
+            if include_raw_observations:
+                raw_observations.append({
+                    "sampleId": f"{sample_id_prefix}:rep-{repetition}:sample-{iteration}",
+                    "metric": metric_name,
+                    "phase": "measured",
+                    "status": status,
+                    "repetition": repetition,
+                    "latencyMs": latency_ms,
+                    "resourceUse": {"cpuMs": cpu_ms},
+                })
         cpu_total += (time.process_time_ns() - cpu_started) / 1_000_000
         elapsed_total += (time.perf_counter_ns() - started) / 1_000_000_000
 
@@ -87,22 +125,31 @@ def measure(
     finally:
         tracemalloc.stop()
 
-    mean = statistics.fmean(samples) if samples else 0.0
-    return {
-        "samples": len(samples),
+    mean = statistics.fmean(successful_samples) if successful_samples else 0.0
+    report = {
+        "samples": attempted,
         "errors": errors,
         "latencyMs": {
-            "p50": percentile(samples, 0.50),
-            "p95": percentile(samples, 0.95),
-            "p99": percentile(samples, 0.99),
+            "p50": percentile(successful_samples) if successful_samples else 0.0,
+            "p95": percentile(successful_samples) if successful_samples else 0.0,
+            "p99": percentile(successful_samples) if successful_samples else 0.0,
             "mean": round(mean, 6),
         },
-        "throughputPerSecond": round(len(samples) / elapsed_total, 3) if elapsed_total else 0.0,
+        "throughputPerSecond": (
+            round(len(successful_samples) / elapsed_total, 3) if elapsed_total else 0.0
+        ),
         "cpuMs": round(cpu_total, 6),
         "peakMemoryBytes": peak_memory,
-        "varianceMs2": round(statistics.pvariance(samples), 9) if len(samples) > 1 else 0.0,
+        "varianceMs2": (
+            round(statistics.pvariance(successful_samples), 9)
+            if len(successful_samples) > 1
+            else 0.0
+        ),
+        "warmupFailures": warmup_failures,
     }
-
+    if include_raw_observations:
+        report["rawObservations"] = raw_observations
+    return report
 
 def run_benchmark(
     *,
