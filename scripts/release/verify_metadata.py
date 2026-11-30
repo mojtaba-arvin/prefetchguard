@@ -9,6 +9,27 @@ import tomllib
 from pathlib import Path
 
 
+CONTRACT_VERSION_SOURCES = (
+    "schemas/decision/decision-record.schema.json",
+    "schemas/provenance/provenance-bundle.schema.json",
+    "benchmarks/validation/result-bundle.schema.json",
+    "benchmarks/validation/summary-report.schema.json",
+    "benchmarks/experiments/experiment-report.schema.json",
+    "benchmarks/performance/performance-report.schema.json",
+    "benchmarks/fixtures/erp/workload-record.schema.json",
+    "packages/python/prefetchguard_core/src/prefetchguard_core/decision.py",
+    "packages/python/prefetchguard_policy/src/prefetchguard_policy/evaluator.py",
+    "packages/python/prefetchguard_audit/src/prefetchguard_audit/schemas.py",
+    "packages/python/prefetchguard_metrics/src/prefetchguard_metrics/schema.py",
+    "packages/typescript/prefetchguard-core/src/decision.ts",
+    "services/collector/src/prefetchguard_collector/app.py",
+    "services/collector/src/prefetchguard_collector/schemas.py",
+    "docs/contracts/decision-record.md",
+    "docs/contracts/policy-language.md",
+    "services/collector/README.md",
+)
+
+
 def _license(value: object) -> str | None:
     if isinstance(value, str):
         return value
@@ -78,6 +99,16 @@ def verify(root: Path) -> dict[str, object]:
             raise ValueError(f"npm package or lockfile license mismatch: {path.relative_to(root)}")
         checked.append(str(path.relative_to(root)))
 
+    for relative in CONTRACT_VERSION_SOURCES:
+        path = root / relative
+        try:
+            content = path.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as exc:
+            raise ValueError(f"missing contract version source: {relative}") from exc
+        if contract_version not in content:
+            raise ValueError(f"contract version mismatch: {relative}")
+        checked.append(relative)
+
     if not (root / "LICENSE").is_file():
         raise ValueError("repository LICENSE file is missing")
 
@@ -87,8 +118,9 @@ def verify(root: Path) -> dict[str, object]:
         "packageVersion": package_version,
         "contractVersion": contract_version,
         "license": expected_license,
-        "packageManifestCount": len(checked),
-        "packages": checked,
+        "packageManifestCount": len(checked) - len(CONTRACT_VERSION_SOURCES),
+        "contractVersionSourceCount": len(CONTRACT_VERSION_SOURCES),
+        "checkedPaths": checked,
     }
 
 
