@@ -8,7 +8,7 @@ version = "0.1.0"
 description = "Deterministic, side-effect-free PrefetchGuard policy evaluation"
 requires-python = ">=3.10"
 license = { text = "MIT" }
-dependencies = ["PyYAML>=6.0,<7"]
+dependencies = ["PyYAML>=6.0,<7", "jsonschema>=4.25,<5"]
 
 [tool.setuptools]
 package-dir = {"" = "src"}
