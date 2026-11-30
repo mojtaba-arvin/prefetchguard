@@ -30,6 +30,7 @@ class BranchNamingTests(unittest.TestCase):
             "chore",
             "audit",
             "quality",
+            "security",
         )
         for prefix in prefixes:
             with self.subTest(prefix=prefix):

@@ -8,7 +8,7 @@ import re
 import sys
 
 BRANCH_PATTERN = re.compile(
-    r"^(main|(feat|fix|test|docs|refactor|perf|ci|build|chore|audit|quality)/"
+    r"^(main|(feat|fix|test|docs|refactor|perf|ci|build|chore|audit|quality|security)/"
     r"issue-[0-9]+-[a-z0-9]+(-[a-z0-9]+)*)$"
 )
 
@@ -26,7 +26,7 @@ def main() -> int:
     if not validate_branch_name(args.branch):
         print(
             "invalid branch name; expected main or "
-            "<feat|fix|test|docs|refactor|perf|ci|build|chore|audit|quality>/"
+            "<feat|fix|test|docs|refactor|perf|ci|build|chore|audit|quality|security>/"
             "issue-<number>-<lowercase-kebab-slug>",
             file=sys.stderr,
         )
