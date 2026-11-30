@@ -283,13 +283,13 @@ class LangChainPrefetchAdapter:
             outcome = Outcome(
                 status=status,
                 observed_at=_iso_timestamp(self.clock),
-                latency_ms=max(0.0, (time.perf_counter() - started) * 1000),
+                latency_ms=min(3_600_000.0, max(0.0, (time.perf_counter() - started) * 1000)),
             )
         except Exception:
             outcome = Outcome(
                 status=OutcomeStatus.FAILED,
                 observed_at=_iso_timestamp(self.clock),
-                latency_ms=max(0.0, (time.perf_counter() - started) * 1000),
+                latency_ms=min(3_600_000.0, max(0.0, (time.perf_counter() - started) * 1000)),
                 error_code="adapter_error",
             )
             self._emit(record_outcome(base_record, outcome), resource_references)
@@ -341,13 +341,13 @@ class LangChainPrefetchAdapter:
             outcome = Outcome(
                 status=OutcomeStatus(status),
                 observed_at=_iso_timestamp(self.clock),
-                latency_ms=max(0.0, (time.perf_counter() - started) * 1000),
+                latency_ms=min(3_600_000.0, max(0.0, (time.perf_counter() - started) * 1000)),
             )
         except asyncio.CancelledError:
             outcome = Outcome(
                 status=OutcomeStatus.CANCELLED,
                 observed_at=_iso_timestamp(self.clock),
-                latency_ms=max(0.0, (time.perf_counter() - started) * 1000),
+                latency_ms=min(3_600_000.0, max(0.0, (time.perf_counter() - started) * 1000)),
                 error_code="request_cancelled",
             )
             await self._aemit(record_outcome(base_record, outcome), resource_references)
@@ -356,7 +356,7 @@ class LangChainPrefetchAdapter:
             outcome = Outcome(
                 status=OutcomeStatus.FAILED,
                 observed_at=_iso_timestamp(self.clock),
-                latency_ms=max(0.0, (time.perf_counter() - started) * 1000),
+                latency_ms=min(3_600_000.0, max(0.0, (time.perf_counter() - started) * 1000)),
                 error_code="adapter_timeout",
             )
             await self._aemit(record_outcome(base_record, outcome), resource_references)
@@ -365,7 +365,7 @@ class LangChainPrefetchAdapter:
             outcome = Outcome(
                 status=OutcomeStatus.FAILED,
                 observed_at=_iso_timestamp(self.clock),
-                latency_ms=max(0.0, (time.perf_counter() - started) * 1000),
+                latency_ms=min(3_600_000.0, max(0.0, (time.perf_counter() - started) * 1000)),
                 error_code="adapter_error",
             )
             await self._aemit(record_outcome(base_record, outcome), resource_references)
