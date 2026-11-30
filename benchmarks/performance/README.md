@@ -16,6 +16,23 @@ python benchmarks/performance/run_benchmark.py \
 
 The `complexities` values count additional enabled rules that do not match the fixed in-memory context. Each profile also includes one matching allow rule. The JSON report records total rule count, policy payload bytes, per-arm samples/errors, P50/P95/P99/mean latency, throughput, process CPU time, traced Python peak allocation, variance, environment and source commit.
 
+## Immutable evidence bundle
+
+Capture raw per-profile/per-arm observations and an exact dependency/environment snapshot by supplying a new/empty bundle directory and exact source commit:
+
+```sh
+python benchmarks/performance/run_benchmark.py \
+  --iterations 10000 \
+  --repetitions 5 \
+  --warmup-iterations 1000 \
+  --complexities 0,1,8,32 \
+  --output ./performance-report.json \
+  --source-commit "$(git rev-parse HEAD)" \
+  --bundle-dir ./evidence/performance-$(git rev-parse --short HEAD)
+```
+
+The bundle includes warm-up and measured JSONL observations, the generated synthetic policy workload, run configuration, installed dependency snapshot, exact analysis script and summary statistics. Existing bundle directories are never overwritten. Recompute the summary from the retained data with the bundled analysis script from inside the bundle, then validate artifact hashes and sample accounting with the repository's result-bundle validator.
+
 ## Definitions
 
 - Baseline is a no-op branch returning an allow result; governed is the canonical policy evaluator on a pre-parsed in-memory policy and fixed context.
