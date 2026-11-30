@@ -53,13 +53,14 @@ No bot exemption is currently configured because no bot-authored branch is part 
 
 Policy applies immediately to new human-authored branches and PR heads. Historical refs are not rewritten or mass-deleted.
 
-Inventory at rollout:
+Inventory after merging the commit-message policy:
 | Branch | Head SHA | Status | Disposition |
 | --- | --- | --- | --- |
-| `main` | `92a3988b55c391c1d659004936a8b7857c326c59` | Protected default | Compliant; preserve |
-| `chore/commit-message-policy` | `c52a0da1bdb60db5f6e7fc3885265a47e86cd686` | Open PR #1 head | Legacy/nonconforming; preserve unchanged pending an explicitly authorized lossless PR migration |
+| `main` | Updated by merged PRs | Protected default | Compliant; preserve |
+| `chore/commit-message-policy` | `c52a0da1bdb60db5f6e7fc3885265a47e86cd686` | PR #1 merged | Legacy name; no longer an active PR head |
+| `chore/issue-2-enforce-issue-linked-branch-naming` | Updated by this PR | Open PR #3 | Compliant; preserve until merge |
 
-The open PR head is not silently grandfathered as compliant. Renaming it can close or disrupt its PR and review history, so it remains an outstanding compliance blocker until a lossless migration is explicitly authorized and verified. Do not rename or delete it as routine cleanup.
+PR #1 was merged after its commit-message validation workflow completed successfully. Its legacy branch name is retained only as historical metadata; it is not grandfathered as a compliant task-branch name. New work must use the required pattern. Do not rewrite historical refs.
 
 ## Ownership and changes
 
