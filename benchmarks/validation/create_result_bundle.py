@@ -1,0 +1,173 @@
+"""Assemble a self-contained, validated v1.0.0 evaluation result bundle."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import platform
+import re
+import shlex
+import subprocess
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from analyze_observations import analyze
+from validate_result_bundle import validate_bundle
+
+VALID_SHA = re.compile(r"^[a-f0-9]{40}(?:[a-f0-9]{24})?$")
+ANALYSIS_COMMAND = (
+    "python analysis/analyze_observations.py --raw raw-observations.jsonl "
+    "--config configuration.json --output summary.json"
+)
+
+
+def _json_bytes(value: Any) -> bytes:
+    return (json.dumps(value, sort_keys=True, indent=2, ensure_ascii=False, allow_nan=False) + "\n").encode("utf-8")
+
+
+def _sha256(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def _artifact(root: Path, relative: str) -> dict[str, Any]:
+    path = root / relative
+    data = path.read_bytes()
+    return {"path": relative, "sizeBytes": len(data), "sha256": _sha256(data)}
+
+
+def dependency_snapshot() -> str:
+    result = subprocess.run(
+        [sys.executable, "-m", "pip", "freeze", "--all"],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    return "# Exact installed Python environment at experiment time\n" + result.stdout
+
+
+def create_bundle(
+    *,
+    bundle_dir: str | Path,
+    raw_observations: list[dict[str, Any]],
+    details: dict[str, Any],
+    configuration: dict[str, Any],
+    workload_bytes: bytes,
+    source_commit: str,
+    experiment_name: str,
+    hypothesis: str,
+    baseline: str,
+    workload_id: str,
+    command: str,
+    started_at: str,
+    repetitions: int,
+    samples_per_repetition: int,
+    overall_evidence: str,
+    metric_evidence_classes: dict[str, str],
+    metric_units: dict[str, str],
+    limitations: list[str],
+) -> dict[str, Any]:
+    if not VALID_SHA.fullmatch(source_commit):
+        raise ValueError("evidence bundles require an exact 40- or 64-character source commit SHA")
+    if not raw_observations:
+        raise ValueError("evidence bundles require retained raw observations")
+
+    root = Path(bundle_dir)
+    root.mkdir(parents=True, exist_ok=True)
+    (root / "analysis").mkdir(parents=True, exist_ok=True)
+    raw_path = root / "raw-observations.jsonl"
+    raw_path.write_text(
+        "".join(json.dumps(row, sort_keys=True, ensure_ascii=False, allow_nan=False) + "\n" for row in raw_observations),
+        encoding="utf-8",
+    )
+    (root / "workload.jsonl").write_bytes(workload_bytes)
+    (root / "dependency-lock.txt").write_text(dependency_snapshot(), encoding="utf-8")
+    analysis_source = Path(__file__).with_name("analyze_observations.py")
+    (root / "analysis" / "analyze_observations.py").write_bytes(analysis_source.read_bytes())
+
+    warmup_count = sum(row.get("phase") == "warmup" for row in raw_observations)
+    measured = [row for row in raw_observations if row.get("phase") == "measured"]
+    config = {
+        **configuration,
+        "warmupSamples": warmup_count,
+        "metricEvidenceClasses": metric_evidence_classes,
+        "metricUnits": metric_units,
+        "limitations": limitations,
+        "details": details,
+    }
+    config_path = root / "configuration.json"
+    config_path.write_bytes(_json_bytes(config))
+    summary = analyze(raw_observations, config)
+    (root / "summary.json").write_bytes(_json_bytes(summary))
+
+    finished_at = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+    lock_hash = _sha256((root / "dependency-lock.txt").read_bytes())
+    workload_hash = _sha256(workload_bytes)
+    configuration_hash = _sha256(config_path.read_bytes())
+    artifact_metadata = {
+        "rawObservations": _artifact(root, "raw-observations.jsonl"),
+        "summary": _artifact(root, "summary.json"),
+        "configuration": _artifact(root, "configuration.json"),
+        "analysisScript": _artifact(root, "analysis/analyze_observations.py"),
+        "dependencyLock": _artifact(root, "dependency-lock.txt"),
+        "workload": _artifact(root, "workload.jsonl"),
+    }
+    measured_success = sum(row.get("status") == "success" for row in measured)
+    measured_failed = sum(row.get("status") == "failed" for row in measured)
+    measured_missing = sum(row.get("status") == "missing" for row in measured)
+    manifest = {
+        "schemaVersion": "1.0.0",
+        "bundleId": f"{experiment_name}-{finished_at.replace(':', '').replace('-', '')}",
+        "createdAt": finished_at,
+        "experiment": {
+            "name": experiment_name,
+            "protocolVersion": "1.0.0",
+            "hypothesis": hypothesis,
+            "baseline": baseline,
+            "workloadId": workload_id,
+        },
+        "source": {
+            "commit": source_commit,
+            "dependencyLockSha256": lock_hash,
+            "workloadSha256": workload_hash,
+            "configurationSha256": configuration_hash,
+        },
+        "execution": {
+            "command": command,
+            "analysisCommand": ANALYSIS_COMMAND,
+            "startedAt": started_at,
+            "finishedAt": finished_at,
+        },
+        "environment": {
+            "os": platform.platform(),
+            "architecture": platform.machine() or "unknown",
+            "processor": platform.processor() or "unknown",
+            "cpuCount": __import__("os").cpu_count() or 1,
+            "memoryBytes": None,
+            "runtime": "Python",
+            "runtimeVersion": platform.python_version(),
+        },
+        "artifacts": artifact_metadata,
+        "sampleAccounting": {
+            "repetitions": repetitions,
+            "samplesPerRepetition": samples_per_repetition,
+            "warmupSamples": warmup_count,
+            "measuredSamples": len(measured),
+            "successfulSamples": measured_success,
+            "failedSamples": measured_failed,
+            "missingObservations": measured_missing,
+            "excludedSamples": 0,
+            "warmupFailures": sum(
+                row.get("phase") == "warmup" and row.get("status") == "failed"
+                for row in raw_observations
+            ),
+        },
+        "evidenceClassification": {
+            "overall": overall_evidence,
+            "metrics": metric_evidence_classes,
+        },
+        "limitations": limitations,
+    }
+    (root / "manifest.json").write_bytes(_json_bytes(manifest))
+    return validate_bundle(root)
