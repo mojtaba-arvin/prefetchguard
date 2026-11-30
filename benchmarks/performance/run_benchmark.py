@@ -321,6 +321,8 @@ def main(argv: list[str] | None = None) -> int:
                 },
                 workload_bytes=workload_bytes,
                 workload_filename="workload.json",
+                generator_bytes=Path(__file__).read_bytes(),
+                generator_filename="run_benchmark.py",
                 source_commit=args.source_commit,
                 experiment_name="prefetchguard-policy-performance",
                 hypothesis=args.hypothesis,
