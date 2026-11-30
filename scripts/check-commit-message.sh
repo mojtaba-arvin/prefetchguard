@@ -38,6 +38,11 @@ NR == 1 {
     print "error: commit subject must not end with a period" > "/dev/stderr"
     failed = 1
   }
+  summary = substr($0, index($0, ": ") + 2)
+  if (summary == "updates" || summary == "work" || summary == "misc" || summary == "fix stuff" || summary == "wip") {
+    print "error: commit subject is too vague" > "/dev/stderr"
+    failed = 1
+  }
   if ($0 ~ /!:/) breaking = 1
   next
 }
