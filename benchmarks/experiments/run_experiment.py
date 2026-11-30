@@ -182,24 +182,55 @@ def run_experiment(
 
     for record in records:
         # Paired replay: all three arms see the same synthetic request and ground truth.
+        decision_id = record["expected"]["decisionId"]
         started = time.perf_counter_ns()
         arms["no_prefetch"]["attempts"].append(False)
-        arms["no_prefetch"]["elapsed"].append((time.perf_counter_ns() - started) / 1_000_000)
+        elapsed = (time.perf_counter_ns() - started) / 1_000_000
+        arms["no_prefetch"]["elapsed"].append(elapsed)
+        raw_observations.append({
+            "sampleId": f"{decision_id}:no-prefetch",
+            "metric": "no_prefetch.latencyMs",
+            "phase": "measured",
+            "status": "success",
+            "repetition": 0,
+            "latencyMs": elapsed,
+        })
 
         started = time.perf_counter_ns()
         arms["ungoverned_prefetch"]["attempts"].append(True)
-        arms["ungoverned_prefetch"]["elapsed"].append((time.perf_counter_ns() - started) / 1_000_000)
+        elapsed = (time.perf_counter_ns() - started) / 1_000_000
+        arms["ungoverned_prefetch"]["elapsed"].append(elapsed)
+        raw_observations.append({
+            "sampleId": f"{decision_id}:ungoverned-prefetch",
+            "metric": "ungoverned_prefetch.latencyMs",
+            "phase": "measured",
+            "status": "success",
+            "repetition": 0,
+            "latencyMs": elapsed,
+        })
 
         started = time.perf_counter_ns()
-        policy = parse_policy(json.dumps(record["policy"], sort_keys=True))
-        result = evaluate_policy(policy, _context(record))
-        allowed = result.result == "allow"
+        status = "success"
+        try:
+            policy = parse_policy(json.dumps(record["policy"], sort_keys=True))
+            result = evaluate_policy(policy, _context(record))
+            allowed = result.result == "allow"
+        except Exception:
+            status = "failed"
+            allowed = False
+        elapsed = (time.perf_counter_ns() - started) / 1_000_000
         arms["governed_prefetch"]["attempts"].append(allowed)
         if not allowed:
             arms["governed_prefetch"]["blocked"] += 1
-        arms["governed_prefetch"]["elapsed"].append(
-            (time.perf_counter_ns() - started) / 1_000_000
-        )
+        arms["governed_prefetch"]["elapsed"].append(elapsed)
+        raw_observations.append({
+            "sampleId": f"{decision_id}:governed-prefetch",
+            "metric": "governed_prefetch.latencyMs",
+            "phase": "measured",
+            "status": status,
+            "repetition": 0,
+            "latencyMs": elapsed,
+        })
 
     report_arms = {
         name: _summarize(records, data["attempts"], data["blocked"], data["elapsed"])
