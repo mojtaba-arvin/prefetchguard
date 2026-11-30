@@ -585,9 +585,7 @@ PROVENANCE_BUNDLE_SCHEMA = json.loads(r"""{
     }
   }
 }""")
-DECISION_VALIDATOR = Draft202012Validator(
-    DECISION_RECORD_SCHEMA, format_checker=FormatChecker()
-)
+DECISION_VALIDATOR = Draft202012Validator(DECISION_RECORD_SCHEMA, format_checker=FormatChecker())
 PROVENANCE_VALIDATOR = Draft202012Validator(
     PROVENANCE_BUNDLE_SCHEMA, format_checker=FormatChecker()
 )
