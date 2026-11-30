@@ -90,7 +90,9 @@ class BranchNamingTests(unittest.TestCase):
 
         invalid = subprocess.run(
             [sys.executable, str(script), "--branch", "agent/issue-124-do-work"],
-            text=True, capture_output=True, check=False,
+            text=True,
+            capture_output=True,
+            check=False,
         )
         self.assertEqual(invalid.returncode, 1)
         self.assertIn("invalid branch name", invalid.stderr)
