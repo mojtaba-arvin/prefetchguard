@@ -1,0 +1,4 @@
+#!/bin/sh
+# prefetchguard commit-message hook
+repo_root=$(git rev-parse --show-toplevel) || exit 1
+exec "$repo_root/scripts/check-commit-message.sh" "$1"
