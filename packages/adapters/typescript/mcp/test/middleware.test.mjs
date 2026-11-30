@@ -6,7 +6,7 @@ import {
   Decision,
   DecisionResult,
   PolicyContext,
-} from "../../../../typescript/prefetchguard-core/dist/index.js";
+} from "../dist/core/index.js";
 import {
   AdapterTimeoutError,
   createMcpPrefetchMiddleware,
