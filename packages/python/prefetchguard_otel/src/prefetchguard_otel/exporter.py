@@ -154,8 +154,10 @@ class OtelExporter:
         try:
             attributes, fields = self._record_fields(record)
             if duration_ms is not None and (
-                isinstance(duration_ms, bool) or not isinstance(duration_ms, (int, float))
-                or not math.isfinite(duration_ms) or duration_ms < 0
+                isinstance(duration_ms, bool)
+                or not isinstance(duration_ms, (int, float))
+                or not math.isfinite(duration_ms)
+                or duration_ms < 0
             ):
                 raise ValueError("duration_ms must be finite and non-negative")
             if not self._sampled(fields["decision_id"]):
@@ -168,8 +170,11 @@ class OtelExporter:
                     raise ValueError("cost estimate must be an (amount, unit) tuple")
                 amount, unit = estimate
                 expected = {
-                    "tokens": "token", "cpu": "cpu_millisecond",
-                    "memory": "byte", "network": "byte", "money": "microdollar",
+                    "tokens": "token",
+                    "cpu": "cpu_millisecond",
+                    "memory": "byte",
+                    "network": "byte",
+                    "money": "microdollar",
                 }[resource]
                 if (
                     isinstance(amount, bool)
@@ -206,9 +211,7 @@ class OtelExporter:
                     self.error_handler("telemetry_export_failed")
                 except Exception:
                     pass
-            return ExportResult(
-                exported=False, sampled=True, error_code="telemetry_export_failed"
-            )
+            return ExportResult(exported=False, sampled=True, error_code="telemetry_export_failed")
 
     @staticmethod
     def inject_trace_context(carrier: dict[str, str]) -> bool:
@@ -217,6 +220,7 @@ class OtelExporter:
             return False
         try:
             from opentelemetry.propagate import inject
+
             inject(carrier)
             return True
         except ImportError:
