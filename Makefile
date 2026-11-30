@@ -19,6 +19,9 @@ lint:
 
 python-build:
 	$(PYTHON) -m build --wheel $(PY_CORE)
+	$(PYTHON) -m build --wheel packages/python/prefetchguard_policy
+	$(PYTHON) -m build --wheel packages/python/prefetchguard_provenance
+	$(PYTHON) -m build --wheel packages/python/prefetchguard_privacy
 
 typescript:
 	cd $(TS_DIR) && npm ci && npm run build
