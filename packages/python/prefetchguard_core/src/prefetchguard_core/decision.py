@@ -184,7 +184,9 @@ class PolicyContext:
         _identifier(self.policy_id, "policy_id")
         _bounded_string(self.version, "policy version", 64)
         if not isinstance(self.sha256, str) or not _SHA256.fullmatch(self.sha256):
-            raise DecisionValidationError("policy sha256 must be 64 lowercase hexadecimal characters")
+            raise DecisionValidationError(
+                "policy sha256 must be 64 lowercase hexadecimal characters"
+            )
 
     def to_dict(self) -> dict[str, str]:
         return {
