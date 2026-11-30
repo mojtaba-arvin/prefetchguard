@@ -37,10 +37,10 @@ class AuditRecord:
     record: Mapping[str, Any]
 
     def __post_init__(self) -> None:
-        if (
-            not isinstance(self.record_type, str)
-            or self.record_type not in {"decision", "provenance"}
-        ):
+        if not isinstance(self.record_type, str) or self.record_type not in {
+            "decision",
+            "provenance",
+        }:
             raise AuditError("record_type must be decision or provenance")
         if not isinstance(self.record_id, str) or not _IDENTIFIER.fullmatch(self.record_id):
             raise AuditError("record_id must be a bounded opaque identifier")
@@ -111,9 +111,7 @@ def export_jsonl(
     """Create a hash-chained JSONL export and a count/final-hash manifest."""
     if isinstance(max_records, bool) or not isinstance(max_records, int) or max_records < 1:
         raise AuditError("max_records must be a positive integer")
-    if signer is not None and (
-        not isinstance(key_id, str) or not _IDENTIFIER.fullmatch(key_id)
-    ):
+    if signer is not None and (not isinstance(key_id, str) or not _IDENTIFIER.fullmatch(key_id)):
         raise AuditError("a bounded key_id is required when signing a manifest")
     lines = []
     previous_hash = _ZERO_HASH
@@ -189,18 +187,20 @@ def verify_jsonl(
             errors.append(f"invalid_json_line:{expected_sequence}")
             continue
         required = {
-            "auditVersion", "sequence", "previousHash", "recordType",
-            "recordId", "record", "entryHash",
+            "auditVersion",
+            "sequence",
+            "previousHash",
+            "recordType",
+            "recordId",
+            "record",
+            "entryHash",
         }
         if not isinstance(entry, dict) or set(entry) != required:
             errors.append(f"invalid_entry_shape:{expected_sequence}")
             continue
         if entry["auditVersion"] != AUDIT_VERSION:
             errors.append(f"unsupported_audit_version:{expected_sequence}")
-        if (
-            isinstance(entry["sequence"], bool)
-            or entry["sequence"] != expected_sequence
-        ):
+        if isinstance(entry["sequence"], bool) or entry["sequence"] != expected_sequence:
             errors.append(f"sequence_mismatch:{expected_sequence}")
         if entry["previousHash"] != previous_hash:
             errors.append(f"chain_link_mismatch:{expected_sequence}")
@@ -234,9 +234,7 @@ def verify_jsonl(
             first_hash = entry_hash
         previous_hash = entry_hash
 
-    manifest_fields = {
-        "auditVersion", "entryCount", "firstHash", "finalHash", "createdAt"
-    }
+    manifest_fields = {"auditVersion", "entryCount", "firstHash", "finalHash", "createdAt"}
     allowed_manifest_fields = manifest_fields | {"manifestHash", "keyId", "signature"}
     if set(manifest) - allowed_manifest_fields:
         errors.append("unsupported_manifest_fields")
@@ -332,8 +330,13 @@ def _atomic_write(path: Path, content: str, *, overwrite: bool) -> None:
     temporary = None
     try:
         with tempfile.NamedTemporaryFile(
-            mode="w", encoding="utf-8", newline="\n", dir=path.parent,
-            prefix=f".{path.name}.", suffix=".tmp", delete=False,
+            mode="w",
+            encoding="utf-8",
+            newline="\n",
+            dir=path.parent,
+            prefix=f".{path.name}.",
+            suffix=".tmp",
+            delete=False,
         ) as handle:
             temporary = Path(handle.name)
             handle.write(content)
