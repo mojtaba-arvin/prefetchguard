@@ -15,16 +15,20 @@ POLICY = {
     "version": "1",
     "defaultAction": "deny",
     "denyList": ["restricted_record"],
-    "rules": [{
-        "id": "allow-safe", "priority": 1, "enabled": True,
-        "when": {
-            "minConfidence": 0.8,
-            "resourceCategories": ["public_catalog"],
-            "dataSaverMode": False,
-            "maxCandidateAgeMs": 60000,
-        },
-        "then": {"result": "allow", "reasonCode": "safe_candidate"},
-    }],
+    "rules": [
+        {
+            "id": "allow-safe",
+            "priority": 1,
+            "enabled": True,
+            "when": {
+                "minConfidence": 0.8,
+                "resourceCategories": ["public_catalog"],
+                "dataSaverMode": False,
+                "maxCandidateAgeMs": 60000,
+            },
+            "then": {"result": "allow", "reasonCode": "safe_candidate"},
+        }
+    ],
 }
 CONTEXT = EvaluationContext(
     confidence=0.93,
@@ -44,13 +48,18 @@ def main() -> None:
     for _ in range(args.iterations):
         evaluate_policy(POLICY, CONTEXT)
     elapsed = time.perf_counter() - started
-    print(json.dumps({
-        "benchmarkType": "policy_evaluator_microbenchmark",
-        "endToEnd": False,
-        "iterations": args.iterations,
-        "elapsedSeconds": elapsed,
-        "operationsPerSecond": args.iterations / elapsed if elapsed else None,
-    }, sort_keys=True))
+    print(
+        json.dumps(
+            {
+                "benchmarkType": "policy_evaluator_microbenchmark",
+                "endToEnd": False,
+                "iterations": args.iterations,
+                "elapsedSeconds": elapsed,
+                "operationsPerSecond": args.iterations / elapsed if elapsed else None,
+            },
+            sort_keys=True,
+        )
+    )
 
 
 if __name__ == "__main__":
