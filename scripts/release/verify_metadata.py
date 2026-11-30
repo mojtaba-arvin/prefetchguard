@@ -4,10 +4,26 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 
 import tomllib
+
+PYTHON_VERSION_MODULES = (
+    "packages/python/prefetchguard_core/src/prefetchguard_core/__init__.py",
+    "packages/python/prefetchguard_otel/src/prefetchguard_otel/__init__.py",
+    "packages/python/prefetchguard_audit/src/prefetchguard_audit/__init__.py",
+    "packages/python/prefetchguard_alerts/src/prefetchguard_alerts/__init__.py",
+    "packages/python/prefetchguard_policy/src/prefetchguard_policy/__init__.py",
+    "packages/python/prefetchguard_metrics/src/prefetchguard_metrics/__init__.py",
+    "packages/python/prefetchguard_provenance/src/prefetchguard_provenance/__init__.py",
+)
+POLICY_AGENT_VERSION_SOURCE = (
+    "packages/python/prefetchguard_provenance/src/prefetchguard_provenance/builder.py"
+)
+DASHBOARD_MANIFEST = "apps/dashboard/package.json"
+MCP_INSTALL_TEST = "packages/adapters/typescript/mcp/test/package-install.test.mjs"
 
 CONTRACT_VERSION_SOURCES = (
     "schemas/decision/decision-record.schema.json",
@@ -100,13 +116,64 @@ def verify(root: Path) -> dict[str, object]:
             raise ValueError(f"npm package or lockfile license mismatch: {path.relative_to(root)}")
         checked.append(str(path.relative_to(root)))
 
+    for relative in PYTHON_VERSION_MODULES:
+        path = root / relative
+        try:
+            source = path.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as exc:
+            raise ValueError(f"missing Python runtime version source: {relative}") from exc
+        match = re.search(
+            r"""(?m)^__version__ = ["']([^"']+)["']\s*$""",
+            source,
+        )
+        if match is None or match.group(1) != package_version:
+            raise ValueError(f"Python runtime version mismatch: {relative}")
+        checked.append(relative)
+
+    agent_path = root / POLICY_AGENT_VERSION_SOURCE
+    try:
+        agent_source = agent_path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        raise ValueError("provenance policy agent version source is missing") from exc
+    agent_match = re.search(
+        r"""policy_agent_version: str = ["']([^"']+)["']""",
+        agent_source,
+    )
+    if agent_match is None or agent_match.group(1) != package_version:
+        raise ValueError("provenance policy agent version mismatch")
+    checked.append(POLICY_AGENT_VERSION_SOURCE)
+
+    dashboard_path = root / DASHBOARD_MANIFEST
+    try:
+        dashboard = json.loads(dashboard_path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ValueError("dashboard package metadata is invalid") from exc
+    if dashboard.get("version") != package_version:
+        raise ValueError("dashboard package version mismatch")
+    checked.append(DASHBOARD_MANIFEST)
+
+    mcp_test_path = root / MCP_INSTALL_TEST
+    try:
+        mcp_test = mcp_test_path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        raise ValueError("MCP package installation test is missing") from exc
+    if (
+        "packageMetadata.name" not in mcp_test
+        or "packageMetadata.version" not in mcp_test
+        or "prefetchguard-mcp-middleware-0.1.0.tgz" in mcp_test
+    ):
+        raise ValueError(
+            "MCP package installation test must resolve its tarball from package metadata"
+        )
+    checked.append(MCP_INSTALL_TEST)
+
     for relative in CONTRACT_VERSION_SOURCES:
         path = root / relative
         try:
-            content = path.read_text(encoding="utf-8")
+            source = path.read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError) as exc:
             raise ValueError(f"missing contract version source: {relative}") from exc
-        if contract_version not in content:
+        if contract_version not in source:
             raise ValueError(f"contract version mismatch: {relative}")
         checked.append(relative)
 
@@ -132,6 +199,7 @@ def verify(root: Path) -> dict[str, object]:
         "license": expected_license,
         "packageManifestCount": len(python_manifests) + len(npm_manifests),
         "contractVersionSourceCount": len(CONTRACT_VERSION_SOURCES),
+        "packageVersionSourceCount": len(PYTHON_VERSION_MODULES) + 3,
         "offlineInstallerVersionAgnostic": True,
         "checkedPathCount": len(checked),
         "checkedPaths": checked,

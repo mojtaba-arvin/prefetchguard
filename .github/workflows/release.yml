@@ -33,8 +33,8 @@ jobs:
           metadata = json.loads(Path("release/versions.json").read_text(encoding="utf-8"))
           tag = os.environ["GITHUB_REF_NAME"]
           version = metadata["packageVersion"]
-          if metadata["releaseStatus"] != "released":
-              raise SystemExit("releaseStatus must be 'released' before publishing")
+          if metadata["releaseStatus"] not in {"release-candidate", "released"}:
+              raise SystemExit("releaseStatus must be release-candidate or released before publishing")
           if tag != f"v{version}":
               raise SystemExit("tag must exactly match the canonical packageVersion")
           release_notes_heading = f"## {version}"
@@ -43,6 +43,7 @@ jobs:
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
               output.write(f"package_version={version}\n")
               output.write(f"contract_version={metadata['contractVersion']}\n")
+              output.write(f"release_status={metadata['releaseStatus']}\n")
           PY
       - name: Install Python build and audit tools
         run: |
@@ -52,7 +53,7 @@ jobs:
           python -m pip install -e packages/python/prefetchguard_provenance
           python -m pip install -e packages/python/prefetchguard_privacy
           python -m pip install -e packages/python/prefetchguard_metrics
-          python -m pip install -e packages/python/prefetchguard_otel
+          python -m pip install -e "packages/python/prefetchguard_otel[test]"
           python -m pip install -e packages/python/prefetchguard_audit
           python -m pip install -e packages/python/prefetchguard_alerts
           python -m pip install -e packages/adapters/python/langchain
@@ -76,6 +77,24 @@ jobs:
           for package in packages/python/prefetchguard_core packages/python/prefetchguard_policy packages/python/prefetchguard_provenance packages/python/prefetchguard_privacy; do
             python -m build --wheel "$package"
           done
+      - name: Re-run Python component suites
+        run: |
+          python -m unittest discover -s packages/python/prefetchguard_core/tests -v
+          python -m unittest discover -s packages/python/prefetchguard_policy/tests -v
+          python -m unittest discover -s packages/python/prefetchguard_provenance/tests -v
+          python -m unittest discover -s packages/python/prefetchguard_privacy/tests -v
+          python -m unittest discover -s packages/python/prefetchguard_metrics/tests -v
+          python -m unittest discover -s packages/python/prefetchguard_otel/tests -v
+          python -m unittest discover -s packages/python/prefetchguard_audit/tests -v
+          python -m unittest discover -s packages/python/prefetchguard_alerts/tests -v
+          python -m unittest discover -s packages/adapters/python/langchain/tests -v
+          python -m unittest discover -s services/collector/tests -v
+      - name: Re-run performance and comparative evaluation gates
+        run: |
+          python -m unittest discover -s benchmarks/performance -p "test_*.py" -v
+          python benchmarks/performance/run_benchmark.py --iterations 100 --repetitions 2 --warmup-iterations 10 --complexities 0,1,8 --output /tmp/prefetchguard-performance.json
+          python -m unittest discover -s benchmarks/experiments -p "test_*.py" -v
+          python benchmarks/experiments/run_experiment.py --workload benchmarks/fixtures/erp/ci.jsonl --output /tmp/prefetchguard-experiment.json --seed 42 --warmup-iterations 2
       - name: Re-run cross-language synthetic integration acceptance
         run: |
           python tests/contract/verify_python.py
@@ -119,6 +138,7 @@ jobs:
       - name: Publish verified artifacts
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_STATUS: ${{ steps.version.outputs.release_status }}
         run: |
           assets=(
             deploy/offline/prefetchguard-offline-bundle.tar.gz
@@ -130,4 +150,8 @@ jobs:
             release-artifacts/mcp-sbom.cdx.json
             release-artifacts/SHA256SUMS
           )
-          gh release create "$GITHUB_REF_NAME" "${assets[@]}" --title "PrefetchGuard $GITHUB_REF_NAME" --notes-file CHANGELOG.md
+          release_flags=()
+          if [[ "$RELEASE_STATUS" == "release-candidate" ]]; then
+            release_flags+=(--prerelease)
+          fi
+          gh release create "$GITHUB_REF_NAME" "${assets[@]}" "${release_flags[@]}" --title "PrefetchGuard $GITHUB_REF_NAME" --notes-file CHANGELOG.md

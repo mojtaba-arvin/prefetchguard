@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -23,7 +23,11 @@ test("packed middleware installs offline and executes a governed tool call", asy
   const temporaryRoot = await mkdtemp(path.join(os.tmpdir(), "prefetchguard-mcp-package-"));
   try {
     run("npm", ["pack", "--ignore-scripts", "--pack-destination", temporaryRoot], packageDir);
-    const tarball = path.join(temporaryRoot, "prefetchguard-mcp-middleware-0.1.0.tgz");
+    const packageMetadata = JSON.parse(
+      await readFile(path.join(packageDir, "package.json"), "utf8"),
+    );
+    const tarballName = `${packageMetadata.name.replace(/^@/, "").replace("/", "-")}-${packageMetadata.version}.tgz`;
+    const tarball = path.join(temporaryRoot, tarballName);
     const consumerDir = path.join(temporaryRoot, "consumer");
     await mkdir(consumerDir);
     await writeFile(

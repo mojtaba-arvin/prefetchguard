@@ -5,7 +5,7 @@
 release/versions.json is the canonical package/release metadata declaration.
 The repository currently has two intentionally separate version axes:
 
-- Distributable Python and npm packages: **0.1.0** (pre-1.0).
+- Distributable Python and npm packages: **1.0.0-rc.1** (release candidate).
 - Versioned decision, policy, provenance, collector, and evidence contracts:
   **1.0.0**.
 
@@ -24,23 +24,24 @@ integration/documentation contract-version sentinels, the declared MIT license,
 and the repository license file. It is a consistency check, not a release approval or artifact
 attestation.
 
-## v1.0 release gate
+## v1.0 release candidate
 
-Do not publish or tag v1.0.0 until all product issues #6-#32 and governance issue
-#34 are merged, the exact-main acceptance/security/evidence/offline workflows
-pass, and the release candidate is tested from clean environments.
+Issues #6-#32 and governance issue #34 are closed. The current canonical
+package version is **1.0.0-rc.1**, and the tag workflow publishes it only as a
+GitHub prerelease. It is not a stable v1.0.0 GA release. A final release needs
+a separate explicit version/status/changelog update and a new exact-tag run.
 
-Before tagging:
+The v1.0.0-rc.1 tag workflow performs the candidate build and all checks from
+the exact tag commit. A future stable release must repeat the same process after
+a separate explicit version/status/changelog update. In particular:
 
-- Set all distributable packages to the approved release version and update
-  their lockfiles in one reviewed change.
 - Review schema compatibility and deprecation policy independently from package
   SemVer.
-- Prepare release notes from merged changes and the changelog; do not claim
-  unsupported compatibility, security, performance, or compliance guarantees.
+- Prepare release notes from merged changes; do not claim unsupported
+  compatibility, security, performance, or compliance guarantees.
 - Build wheels and npm tarballs from the exact tag commit in a clean environment.
-- Publish SHA-256 checksums and an SBOM for the actual release artifacts.
-- Retain the successful workflow run IDs and artifact digests with the release.
+- Publish SHA-256 checksums and SBOMs for the actual release artifacts.
+- Retain successful workflow run IDs and artifact digests with the release.
 - Verify clean-environment install/smoke tests and offline bundle checks.
 
 The tagged release workflow re-runs package tests, cross-language synthetic

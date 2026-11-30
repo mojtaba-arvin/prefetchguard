@@ -7,7 +7,14 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from verify_metadata import CONTRACT_VERSION_SOURCES, verify
+from verify_metadata import (
+    CONTRACT_VERSION_SOURCES,
+    DASHBOARD_MANIFEST,
+    MCP_INSTALL_TEST,
+    POLICY_AGENT_VERSION_SOURCE,
+    PYTHON_VERSION_MODULES,
+    verify,
+)
 
 
 class ReleaseMetadataTests(unittest.TestCase):
@@ -38,6 +45,22 @@ class ReleaseMetadataTests(unittest.TestCase):
         (npm / "package-lock.json").write_text(
             json.dumps({"packages": {"": package}}), encoding="utf-8"
         )
+        for relative in PYTHON_VERSION_MODULES:
+            path = root / relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text('__version__ = "0.1.0"\n', encoding="utf-8")
+        agent = root / POLICY_AGENT_VERSION_SOURCE
+        agent.parent.mkdir(parents=True, exist_ok=True)
+        agent.write_text('policy_agent_version: str = "0.1.0"\n', encoding="utf-8")
+        dashboard = root / DASHBOARD_MANIFEST
+        dashboard.parent.mkdir(parents=True, exist_ok=True)
+        dashboard.write_text(json.dumps({"version": "0.1.0"}), encoding="utf-8")
+        mcp_test = root / MCP_INSTALL_TEST
+        mcp_test.parent.mkdir(parents=True, exist_ok=True)
+        mcp_test.write_text(
+            "packageMetadata.name packageMetadata.version\n",
+            encoding="utf-8",
+        )
         for relative in CONTRACT_VERSION_SOURCES:
             path = root / relative
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -45,31 +68,65 @@ class ReleaseMetadataTests(unittest.TestCase):
         offline_installer = root / "scripts" / "offline" / "install_and_test.sh"
         offline_installer.parent.mkdir(parents=True, exist_ok=True)
         offline_installer.write_text(
-            'CORE_TARBALL="$(find "$BUNDLE/npm" -name \'prefetchguard-core-*.tgz\')"\\n',
+            'CORE_TARBALL="$(find "$BUNDLE/npm" -name \'prefetchguard-core-*.tgz\')"\n',
             encoding="utf-8",
         )
-        (root / "LICENSE").write_text("MIT License\\n", encoding="utf-8")
+        (root / "LICENSE").write_text("MIT License\n", encoding="utf-8")
         return root
 
-    def test_accepts_consistent_python_npm_and_lock_metadata(self):
+    def test_accepts_consistent_package_runtime_and_contract_metadata(self):
         with tempfile.TemporaryDirectory() as temporary:
             result = verify(self._root(temporary))
         self.assertTrue(result["valid"])
         self.assertEqual(result["packageManifestCount"], 2)
         self.assertEqual(result["contractVersionSourceCount"], len(CONTRACT_VERSION_SOURCES))
+        self.assertEqual(result["packageVersionSourceCount"], len(PYTHON_VERSION_MODULES) + 3)
         self.assertEqual(result["contractVersion"], "1.0.0")
+        self.assertTrue(result["offlineInstallerVersionAgnostic"])
 
-    def test_rejects_python_version_drift(self):
+    def test_rejects_python_manifest_version_drift(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = self._root(temporary, package_version="0.2.0")
             with self.assertRaisesRegex(ValueError, "Python package version mismatch"):
+                verify(root)
+
+    def test_rejects_python_runtime_version_drift(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = self._root(temporary)
+            module = root / PYTHON_VERSION_MODULES[0]
+            module.write_text('__version__ = "0.2.0"\n', encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "Python runtime version mismatch"):
+                verify(root)
+
+    def test_rejects_policy_agent_default_version_drift(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = self._root(temporary)
+            agent = root / POLICY_AGENT_VERSION_SOURCE
+            agent.write_text('policy_agent_version: str = "0.2.0"\n', encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "policy agent version mismatch"):
+                verify(root)
+
+    def test_rejects_dashboard_version_drift(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = self._root(temporary)
+            dashboard = root / DASHBOARD_MANIFEST
+            dashboard.write_text(json.dumps({"version": "0.2.0"}), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "dashboard package version mismatch"):
+                verify(root)
+
+    def test_rejects_mcp_package_test_version_pin(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = self._root(temporary)
+            mcp_test = root / MCP_INSTALL_TEST
+            mcp_test.write_text("prefetchguard-mcp-middleware-0.1.0.tgz\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "MCP package installation test"):
                 verify(root)
 
     def test_rejects_contract_version_drift(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = self._root(temporary)
             contract = root / CONTRACT_VERSION_SOURCES[0]
-            contract.write_text('SCHEMA_VERSION = "0.9.0"\\n', encoding="utf-8")
+            contract.write_text('SCHEMA_VERSION = "0.9.0"\n', encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "contract version mismatch"):
                 verify(root)
 
@@ -78,7 +135,7 @@ class ReleaseMetadataTests(unittest.TestCase):
             root = self._root(temporary)
             installer = root / "scripts" / "offline" / "install_and_test.sh"
             installer.write_text(
-                'CORE_TARBALL="$BUNDLE/npm/prefetchguard-core-0.1.0.tgz"\\n',
+                'CORE_TARBALL="$BUNDLE/npm/prefetchguard-core-0.1.0.tgz"\n',
                 encoding="utf-8",
             )
             with self.assertRaisesRegex(ValueError, "offline installer must resolve"):
