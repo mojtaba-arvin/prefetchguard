@@ -6,7 +6,7 @@ from pathlib import Path
 PACKAGE_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PACKAGE_ROOT / "src"))
 
-from prefetchguard_privacy import (  # noqa: E402
+from prefetchguard_privacy import (  # noqa: E402, I001
     PrivacyConfig,
     PrivacyError,
     pseudonymize,
