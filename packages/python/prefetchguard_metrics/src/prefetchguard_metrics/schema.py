@@ -1,11 +1,12 @@
 # ruff: noqa: E501
 
 """Embedded canonical decision-record schema for metric event validation."""
+
 import json
 
 from jsonschema import Draft202012Validator, FormatChecker
 
-DECISION_RECORD_SCHEMA = json.loads(r'''{
+DECISION_RECORD_SCHEMA = json.loads(r"""{
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:prefetchguard:schema:decision-record:1.0.0",
   "title": "PrefetchGuard decision record",
@@ -319,7 +320,7 @@ DECISION_RECORD_SCHEMA = json.loads(r'''{
       ]
     }
   }
-}''')
+}""")
 DECISION_RECORD_VALIDATOR = Draft202012Validator(
     DECISION_RECORD_SCHEMA, format_checker=FormatChecker()
 )
