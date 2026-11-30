@@ -1,0 +1,23 @@
+{
+  "schemaVersion": "1.0.0",
+  "policyId": "deny-sensitive",
+  "version": "2",
+  "defaultAction": "defer",
+  "denyList": [
+    "sensitive_record"
+  ],
+  "rules": [
+    {
+      "id": "deny-low-confidence",
+      "priority": 5,
+      "enabled": true,
+      "when": {
+        "minConfidence": 0.85
+      },
+      "then": {
+        "result": "deny",
+        "reasonCode": "confidence_below_threshold"
+      }
+    }
+  ]
+}
