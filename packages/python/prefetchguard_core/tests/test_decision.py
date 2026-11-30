@@ -6,9 +6,10 @@ import asyncio
 import json
 import sys
 import unittest
-from jsonschema import Draft202012Validator, FormatChecker
 from datetime import datetime, timezone
 from pathlib import Path
+
+from jsonschema import Draft202012Validator, FormatChecker
 
 PACKAGE_SRC = Path(__file__).resolve().parents[1] / "src"
 REPOSITORY_ROOT = Path(__file__).resolve().parents[4]
@@ -141,7 +142,11 @@ class DecisionSdkTests(unittest.TestCase):
             clock=lambda: self.clock_value,
             id_provider=lambda: "decision-001",
         )
-        outcome = Outcome(OutcomeStatus.FAILED, "2026-01-15T10:00:02Z", error_code="adapter_timeout")
+        outcome = Outcome(
+            OutcomeStatus.FAILED,
+            "2026-01-15T10:00:02Z",
+            error_code="adapter_timeout",
+        )
         self.assertEqual(
             record_outcome(record, outcome).to_dict(),
             asyncio.run(record_outcome_async(record, outcome)).to_dict(),
