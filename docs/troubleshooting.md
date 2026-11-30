@@ -45,7 +45,7 @@ The collector returns `503 auth_not_configured` when no authentication hook is c
 - `422` indicates an invalid batch envelope, event, filter or query limit.
 - `207` means the batch was partially accepted; inspect `accepted`, `duplicates` and `rejected` rather than treating it as all-or-nothing success.
 
-For SQLite, ensure the parent directory exists and is writable by the collector UID. Set `PREFETCHGUARD_DB` to the intended path. Do not copy a live SQLite database file as a backup while writes are active; use SQLite's online backup mechanism or stop/quiesce writers and follow SQLite's documented WAL handling. Test restore procedures before relying on backups.
+For SQLite, confirm the database path selected by the deployed collector version, then ensure its parent directory exists and is writable by the collector UID. Do not copy a live SQLite database file as a backup while writes are active; use SQLite's online backup mechanism or stop/quiesce writers and follow SQLite's documented WAL handling. Test restore procedures before relying on backups.
 
 ## Dashboard shows missing or empty metrics
 
