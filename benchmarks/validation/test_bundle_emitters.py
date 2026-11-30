@@ -111,7 +111,7 @@ class EvidenceBundleEmitterTests(unittest.TestCase):
             "raw_observations": raw,
             "details": details,
             "configuration": {"run": "correction-test"},
-            "workload_bytes": b'{"workload":"synthetic"}\\n',
+            "workload_bytes": b'{"workload":"synthetic"}\n',
             "source_commit": "b" * 40,
             "experiment_name": "correction-test",
             "hypothesis": "A corrected run retains its lineage.",
