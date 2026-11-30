@@ -515,7 +515,8 @@ def create_decision_bundle(
             raise ProvenanceValidationError("adapter execution end cannot precede its start")
         action_id = record.adapter.action_id
         execution_id = f"adapter-execution-{digest}"
-        adapter_agent_id = f"adapter-agent-{hashlib.sha256(record.adapter.name.encode()).hexdigest()[:20]}"
+        adapter_name_hash = hashlib.sha256(record.adapter.name.encode()).hexdigest()[:20]
+        adapter_agent_id = f"adapter-agent-{adapter_name_hash}"
         entities.append(
             {
                 "id": action_id,
