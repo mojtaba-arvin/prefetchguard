@@ -45,7 +45,7 @@ def dependency_snapshot() -> str:
         capture_output=True,
         text=True,
     )
-    return "# Exact installed Python environment at experiment time\n" + result.stdout
+    return "# Exact installed third-party Python dependencies at experiment time.\n# Local PrefetchGuard packages are bound to source.commit in manifest.json.\n" + result.stdout
 
 
 def create_bundle(
