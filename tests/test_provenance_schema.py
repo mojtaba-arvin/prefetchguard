@@ -14,7 +14,10 @@ SCHEMA_PATH = ROOT / "schemas" / "provenance" / "provenance-bundle.schema.json"
 FIXTURES = ROOT / "schemas" / "provenance" / "fixtures"
 
 
-@unittest.skipIf(Draft202012Validator is None, "Install jsonschema==4.25.1 to validate provenance fixtures")
+@unittest.skipIf(
+    Draft202012Validator is None,
+    "Install jsonschema==4.25.1 to validate provenance fixtures",
+)
 class ProvenanceSchemaTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
