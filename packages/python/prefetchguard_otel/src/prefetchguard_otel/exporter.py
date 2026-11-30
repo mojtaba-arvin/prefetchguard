@@ -3,6 +3,7 @@
 No OpenTelemetry package is imported when the exporter is disabled. Export
 failures are isolated from the decision path and reported through a callback.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -72,7 +73,8 @@ class OtelExporter:
                 "prefetchguard.decisions", description="Governance decisions exported"
             )
             self._duration_histogram = self._meter.create_histogram(
-                "prefetchguard.decision.duration", unit="ms",
+                "prefetchguard.decision.duration",
+                unit="ms",
                 description="Decision lifecycle duration",
             )
             self._cost_histogram = self._meter.create_histogram(
