@@ -46,7 +46,9 @@ def make_event(
     return event
 
 
-def actual_cost(measurement_id, amount, *, source="billing-meter", observed_at="2026-01-15T10:00:02Z"):
+def actual_cost(
+    measurement_id, amount, *, source="billing-meter", observed_at="2026-01-15T10:00:02Z"
+):
     return {
         "measurementId": measurement_id,
         "resource": "tokens",
