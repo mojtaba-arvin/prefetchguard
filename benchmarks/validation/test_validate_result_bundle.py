@@ -25,7 +25,32 @@ class ResultBundleValidationTests(unittest.TestCase):
             {"sampleId": "sample-4", "phase": "measured", "status": "success", "repetition": 1, "latencyMs": 3.0},
         ]
         self._write_jsonl("raw/observations.jsonl", self.observations)
-        self._write_json("summary.json", {"classification": "synthetic_fixture", "sampleCount": 4})
+        self._write_json("summary.json", {
+            "schemaVersion": "1.0.0",
+            "sampleAccounting": {
+                "measuredSamples": 4,
+                "successfulSamples": 2,
+                "failedSamples": 1,
+                "missingObservations": 1,
+            },
+            "metrics": {
+                "latencyMs": {
+                    "evidenceClass": "measured",
+                    "unit": "ms",
+                    "sampleCount": 2,
+                    "failedCount": 1,
+                    "missingCount": 1,
+                    "p50": 1.0,
+                    "p95": 3.0,
+                    "p99": 3.0,
+                    "mean": 2.0,
+                    "variance": 1.0,
+                    "throughputPerSecond": 2.5,
+                    "resourceUse": {"cpuMs": 0.2},
+                }
+            },
+            "limitations": ["Fixture data is not production evidence."],
+        })
         self._write_json("config.json", {"iterations": 2, "repetitions": 2, "seed": 42})
         self._write_json("requirements.lock.json", {"dependencies": []})
         self._write_json("workload.json", {"fixture": "synthetic", "seed": 42})
@@ -155,6 +180,27 @@ class ResultBundleValidationTests(unittest.TestCase):
         self.manifest["sampleAccounting"]["measuredSamples"] = 6
         self._save_manifest()
         with self.assertRaisesRegex(ValueError, "measured sample count"):
+            validate_bundle(self.root)
+
+
+    def test_summary_accounting_must_match_raw_observations(self):
+        summary_path = self.root / "summary.json"
+        summary = json.loads(summary_path.read_text(encoding="utf-8"))
+        summary["sampleAccounting"]["missingObservations"] = 0
+        summary_path.write_text(json.dumps(summary) + "\\n", encoding="utf-8")
+        self.manifest["artifacts"]["summary"] = self._artifact("summary.json")
+        self._save_manifest()
+        with self.assertRaisesRegex(ValueError, "summary sample accounting"):
+            validate_bundle(self.root)
+
+    def test_metric_variance_is_required(self):
+        summary_path = self.root / "summary.json"
+        summary = json.loads(summary_path.read_text(encoding="utf-8"))
+        del summary["metrics"]["latencyMs"]["variance"]
+        summary_path.write_text(json.dumps(summary) + "\\n", encoding="utf-8")
+        self.manifest["artifacts"]["summary"] = self._artifact("summary.json")
+        self._save_manifest()
+        with self.assertRaisesRegex(ValueError, "summary schema validation"):
             validate_bundle(self.root)
 
     def test_excluded_samples_are_not_permitted_in_protocol_v1(self):
