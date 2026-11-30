@@ -187,7 +187,7 @@ class ResultBundleValidationTests(unittest.TestCase):
         summary_path = self.root / "summary.json"
         summary = json.loads(summary_path.read_text(encoding="utf-8"))
         summary["sampleAccounting"]["missingObservations"] = 0
-        summary_path.write_text(json.dumps(summary) + "\\n", encoding="utf-8")
+        summary_path.write_text(json.dumps(summary) + "\n", encoding="utf-8")
         self.manifest["artifacts"]["summary"] = self._artifact("summary.json")
         self._save_manifest()
         with self.assertRaisesRegex(ValueError, "summary sample accounting"):
@@ -197,7 +197,7 @@ class ResultBundleValidationTests(unittest.TestCase):
         summary_path = self.root / "summary.json"
         summary = json.loads(summary_path.read_text(encoding="utf-8"))
         del summary["metrics"]["latencyMs"]["variance"]
-        summary_path.write_text(json.dumps(summary) + "\\n", encoding="utf-8")
+        summary_path.write_text(json.dumps(summary) + "\n", encoding="utf-8")
         self.manifest["artifacts"]["summary"] = self._artifact("summary.json")
         self._save_manifest()
         with self.assertRaisesRegex(ValueError, "summary schema validation"):
