@@ -189,7 +189,7 @@ class EvidenceBundleEmitterTests(unittest.TestCase):
                 raw_observations=raw,
                 details=details,
                 configuration={"run": "dataset-manifest-test"},
-                workload_bytes=b'{"workload":"synthetic"}\\n',
+                workload_bytes=b'{"workload":"synthetic"}\n',
                 generator_bytes=b"# generator",
                 source_commit="c" * 40,
                 experiment_name="dataset-manifest-test",
@@ -208,13 +208,13 @@ class EvidenceBundleEmitterTests(unittest.TestCase):
             dataset_path = bundle / "dataset-manifest.json"
             dataset = json.loads(dataset_path.read_text(encoding="utf-8"))
             dataset["generator"]["sha256"] = "0" * 64
-            dataset_bytes = (json.dumps(dataset, sort_keys=True, indent=2) + "\\n").encode("utf-8")
+            dataset_bytes = (json.dumps(dataset, sort_keys=True, indent=2) + "\n").encode("utf-8")
             dataset_path.write_bytes(dataset_bytes)
             manifest_path = bundle / "manifest.json"
             manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
             manifest["artifacts"]["datasetManifest"]["sizeBytes"] = len(dataset_bytes)
             manifest["artifacts"]["datasetManifest"]["sha256"] = hashlib.sha256(dataset_bytes).hexdigest()
-            manifest_path.write_text(json.dumps(manifest, sort_keys=True, indent=2) + "\\n", encoding="utf-8")
+            manifest_path.write_text(json.dumps(manifest, sort_keys=True, indent=2) + "\n", encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "dataset manifest generator sha256"):
                 validate_bundle(bundle)
 
