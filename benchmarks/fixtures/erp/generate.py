@@ -9,7 +9,7 @@ import json
 import random
 import sys
 from datetime import datetime, timedelta, timezone
-from typing import Any
+from typing import Any, Iterator
 
 SCHEMA_VERSION = "1.0.0"
 BASE_TIME = datetime(2026, 1, 1, tzinfo=timezone.utc)
@@ -100,7 +100,7 @@ def _scenario_values(scenario: str) -> dict[str, Any]:
     return base
 
 
-def generate_records(count: int, seed: int) -> list[dict[str, Any]]:
+def generate_records(count: int, seed: int) -> Iterator[dict[str, Any]]:
     if isinstance(count, bool) or not isinstance(count, int) or count < 1:
         raise ValueError("count must be a positive integer")
     if isinstance(seed, bool) or not isinstance(seed, int):
