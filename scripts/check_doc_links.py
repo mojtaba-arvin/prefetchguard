@@ -49,10 +49,14 @@ def check_file(path: Path) -> list[str]:
             try:
                 resolved.relative_to(ROOT)
             except ValueError:
-                errors.append(f"{path.relative_to(ROOT)}:{line_number}: link escapes repository: {target}")
+                errors.append(
+                    f"{path.relative_to(ROOT)}:{line_number}: link escapes repository: {target}"
+                )
                 continue
             if not resolved.exists():
-                errors.append(f"{path.relative_to(ROOT)}:{line_number}: missing local link: {target}")
+                errors.append(
+                    f"{path.relative_to(ROOT)}:{line_number}: missing local link: {target}"
+                )
     return errors
 
 
