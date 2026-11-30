@@ -1,0 +1,26 @@
+name: Branch Naming
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+
+jobs:
+  branch-naming:
+    name: branch-naming
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out PR source
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - name: Validate actual PR head branch
+        env:
+          PR_HEAD_REF: ${{ github.head_ref }}
+        run: python scripts/validate_branch_name.py --branch "$PR_HEAD_REF"
+      - name: Run branch policy tests
+        run: python -m unittest discover -s tests -p 'test_*.py' -v
