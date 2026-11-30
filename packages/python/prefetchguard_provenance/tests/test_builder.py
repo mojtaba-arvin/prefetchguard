@@ -96,7 +96,8 @@ class ProvenanceBuilderTests(unittest.TestCase):
         bundle["activities"] = [item for item in bundle["activities"] if item["type"] != "outcome_observation"]
         bundle["relations"] = [
             item for item in bundle["relations"]
-            if item["from"] != "observe-1" and item["to"] != "outcome-1"
+            if item["from"] not in {"observe-1", "outcome-1"}
+            and item["to"] not in {"observe-1", "outcome-1"}
         ]
         bundle["completeness"] = {"state": "awaiting_outcome", "missingElements": ["outcome"]}
         validated = validate_bundle(bundle)
