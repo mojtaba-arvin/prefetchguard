@@ -91,10 +91,13 @@ jobs:
             )
           done
       - name: Build and verify offline release distribution
+        env:
+          PACKAGE_VERSION: ${{ steps.version.outputs.package_version }}
+          CONTRACT_VERSION: ${{ steps.version.outputs.contract_version }}
         run: |
           bash scripts/offline/prepare_bundle.sh
           python scripts/offline/bundle_manifest.py verify --root deploy/offline/bundle --manifest deploy/offline/bundle/manifest.json
-          python scripts/release/create_sbom.py             --root deploy/offline/bundle             --manifest deploy/offline/bundle/manifest.json             --package-version "${{ steps.version.outputs.package_version }}"             --contract-version "${{ steps.version.outputs.contract_version }}"             --output release-artifacts/distribution-sbom.cdx.json
+          python scripts/release/create_sbom.py --root deploy/offline/bundle --manifest deploy/offline/bundle/manifest.json --package-version "$PACKAGE_VERSION" --contract-version "$CONTRACT_VERSION" --output release-artifacts/distribution-sbom.cdx.json
           docker pull python:3.12
           docker pull node:22
           docker run --rm --network none -v "$GITHUB_WORKSPACE:/workspace" -w /workspace python:3.12 bash scripts/offline/install_and_test.sh python
@@ -104,4 +107,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME"             deploy/offline/prefetchguard-offline-bundle.tar.gz             deploy/offline/bundle/manifest.json             release-artifacts/distribution-sbom.cdx.json             release-artifacts/python-sbom.cdx.json             release-artifacts/python-licenses.json             release-artifacts/prefetchguard-core-sbom.cdx.json             release-artifacts/mcp-sbom.cdx.json             release-artifacts/SHA256SUMS             --title "PrefetchGuard $GITHUB_REF_NAME"             --notes-file CHANGELOG.md
+          assets=(
+            deploy/offline/prefetchguard-offline-bundle.tar.gz
+            deploy/offline/bundle/manifest.json
+            release-artifacts/distribution-sbom.cdx.json
+            release-artifacts/python-sbom.cdx.json
+            release-artifacts/python-licenses.json
+            release-artifacts/prefetchguard-core-sbom.cdx.json
+            release-artifacts/mcp-sbom.cdx.json
+            release-artifacts/SHA256SUMS
+          )
+          gh release create "$GITHUB_REF_NAME" "${assets[@]}" --title "PrefetchGuard $GITHUB_REF_NAME" --notes-file CHANGELOG.md
