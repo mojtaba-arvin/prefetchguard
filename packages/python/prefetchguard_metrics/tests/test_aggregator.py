@@ -62,9 +62,7 @@ def actual_cost(
 class OperationalMetricsTests(unittest.TestCase):
     def test_embedded_decision_schema_matches_canonical_contract(self):
         canonical = json.loads(
-            (ROOT / "schemas/decision/decision-record.schema.json").read_text(
-                encoding="utf-8"
-            )
+            (ROOT / "schemas/decision/decision-record.schema.json").read_text(encoding="utf-8")
         )
         self.assertEqual(DECISION_RECORD_SCHEMA, canonical)
 
@@ -80,16 +78,26 @@ class OperationalMetricsTests(unittest.TestCase):
     def test_denial_hit_unused_and_ground_truth_formulas(self):
         events = [
             make_event(
-                "decision-1", outcome_status="hit", latency=10, ground_truth=True,
+                "decision-1",
+                outcome_status="hit",
+                latency=10,
+                ground_truth=True,
                 actual_costs=[actual_cost("measure-1", 100)],
             ),
             make_event(
-                "decision-2", outcome_status="miss", latency=20, ground_truth=False,
+                "decision-2",
+                outcome_status="miss",
+                latency=20,
+                ground_truth=False,
                 actual_costs=[actual_cost("measure-2", 140)],
             ),
             make_event(
-                "decision-3", result="deny", reason="restricted_category",
-                outcome_status="hit", latency=30, ground_truth=True,
+                "decision-3",
+                result="deny",
+                reason="restricted_category",
+                outcome_status="hit",
+                latency=30,
+                ground_truth=True,
             ),
             make_event(
                 "decision-4",
