@@ -1,4 +1,5 @@
 """Metadata-only W3C PROV-inspired bundle construction and graph validation."""
+
 from __future__ import annotations
 
 import json
@@ -10,18 +11,34 @@ from typing import Any, Callable, Mapping
 SCHEMA_VERSION = "1.0.0"
 _ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
 _ENTITY_TYPES = {
-    "candidate", "decision", "policy", "adapter_action", "outcome", "resource_reference"
+    "candidate",
+    "decision",
+    "policy",
+    "adapter_action",
+    "outcome",
+    "resource_reference",
 }
 _ACTIVITY_TYPES = {
-    "policy_evaluation", "adapter_execution", "outcome_observation", "telemetry_export"
+    "policy_evaluation",
+    "adapter_execution",
+    "outcome_observation",
+    "telemetry_export",
 }
 _AGENT_TYPES = {
-    "predictor", "prefetchguard_sdk", "policy_engine",
-    "adapter", "operator", "collector",
+    "predictor",
+    "prefetchguard_sdk",
+    "policy_engine",
+    "adapter",
+    "operator",
+    "collector",
 }
 _RELATION_TYPES = {
-    "used", "wasGeneratedBy", "wasAssociatedWith", "wasDerivedFrom",
-    "wasInformedBy", "wasAttributedTo",
+    "used",
+    "wasGeneratedBy",
+    "wasAssociatedWith",
+    "wasDerivedFrom",
+    "wasInformedBy",
+    "wasAttributedTo",
 }
 _RELATION_ENDPOINTS = {
     "used": ("activity", "entity"),
@@ -32,11 +49,22 @@ _RELATION_ENDPOINTS = {
     "wasAttributedTo": ("entity", "agent"),
 }
 _ENTITY_ATTRIBUTES = {
-    "resourceCategory", "policyVersion", "decisionResult", "reasonCode",
-    "outcomeStatus", "redacted", "referenceKind",
+    "resourceCategory",
+    "policyVersion",
+    "decisionResult",
+    "reasonCode",
+    "outcomeStatus",
+    "redacted",
+    "referenceKind",
 }
 _MISSING_ELEMENTS = {
-    "candidate", "decision", "policy", "adapter_action", "outcome", "agent", "relation"
+    "candidate",
+    "decision",
+    "policy",
+    "adapter_action",
+    "outcome",
+    "agent",
+    "relation",
 }
 
 
@@ -93,7 +121,9 @@ def _validate_nodes(
         ):
             raise ProvenanceValidationError("policyVersion must be a bounded string")
         if "decisionResult" in attributes and attributes["decisionResult"] not in {
-            "allow", "deny", "defer"
+            "allow",
+            "deny",
+            "defer",
         }:
             raise ProvenanceValidationError("unsupported decisionResult")
         if "reasonCode" in attributes and (
@@ -102,13 +132,21 @@ def _validate_nodes(
         ):
             raise ProvenanceValidationError("reasonCode must be a stable lowercase code")
         if "outcomeStatus" in attributes and attributes["outcomeStatus"] not in {
-            "hit", "miss", "unused", "failed", "cancelled", "unknown"
+            "hit",
+            "miss",
+            "unused",
+            "failed",
+            "cancelled",
+            "unknown",
         }:
             raise ProvenanceValidationError("unsupported outcomeStatus")
         if "redacted" in attributes and not isinstance(attributes["redacted"], bool):
             raise ProvenanceValidationError("redacted must be boolean")
         if "referenceKind" in attributes and attributes["referenceKind"] not in {
-            "document", "record", "tool_resource", "other"
+            "document",
+            "record",
+            "tool_resource",
+            "other",
         }:
             raise ProvenanceValidationError("unsupported referenceKind")
         if entity["type"] == "resource_reference" and (
@@ -144,9 +182,7 @@ def _validate_nodes(
         if agent["id"] in nodes:
             raise ProvenanceValidationError("node IDs must be unique across all node types")
         nodes[agent["id"]] = ("agent", agent)
-    return nodes, entity_times | {
-        key: value[1] for key, value in activity_times.items()
-    }
+    return nodes, entity_times | {key: value[1] for key, value in activity_times.items()}
 
 
 def _validate_relations(
@@ -189,7 +225,8 @@ def _validate_semantics(
     by_type = {kind: [n for n in entities if n["type"] == kind] for kind in _ENTITY_TYPES}
     for decision in by_type["decision"]:
         generators = [
-            activity for activity in activities
+            activity
+            for activity in activities
             if _has(relations, "wasGeneratedBy", decision["id"], activity["id"])
         ]
         if len(generators) != 1 or generators[0]["type"] != "policy_evaluation":
@@ -198,15 +235,15 @@ def _validate_semantics(
             )
         evaluation = generators[0]
         used_entities = [
-            entity for entity in entities
-            if _has(relations, "used", evaluation["id"], entity["id"])
+            entity for entity in entities if _has(relations, "used", evaluation["id"], entity["id"])
         ]
         if sum(item["type"] == "candidate" for item in used_entities) != 1:
             raise ProvenanceValidationError("policy evaluation must use exactly one candidate")
         if sum(item["type"] == "policy" for item in used_entities) != 1:
             raise ProvenanceValidationError("policy evaluation must use exactly one policy")
         associated = [
-            agent for agent in agents
+            agent
+            for agent in agents
             if _has(relations, "wasAssociatedWith", evaluation["id"], agent["id"])
         ]
         if not any(agent["type"] in {"policy_engine", "prefetchguard_sdk"} for agent in associated):
@@ -215,14 +252,16 @@ def _validate_semantics(
             )
     for action in by_type["adapter_action"]:
         generators = [
-            activity for activity in activities
+            activity
+            for activity in activities
             if _has(relations, "wasGeneratedBy", action["id"], activity["id"])
         ]
         if len(generators) != 1 or generators[0]["type"] != "adapter_execution":
             raise ProvenanceValidationError("adapter action must be generated by adapter_execution")
         execution = generators[0]
         associated = [
-            agent for agent in agents
+            agent
+            for agent in agents
             if _has(relations, "wasAssociatedWith", execution["id"], agent["id"])
         ]
         if not any(agent["type"] == "adapter" for agent in associated):
@@ -236,7 +275,8 @@ def _validate_semantics(
             raise ProvenanceValidationError("adapter execution must use its decision entity")
     for outcome in by_type["outcome"]:
         generators = [
-            activity for activity in activities
+            activity
+            for activity in activities
             if _has(relations, "wasGeneratedBy", outcome["id"], activity["id"])
         ]
         if len(generators) != 1 or generators[0]["type"] != "outcome_observation":
@@ -276,8 +316,13 @@ def _validate_semantics(
         raise ProvenanceValidationError("decision completeness claim is inconsistent")
     if "policy" not in missing and not by_type["policy"]:
         raise ProvenanceValidationError("policy completeness claim is inconsistent")
-    if "adapter_action" not in missing and not by_type["adapter_action"] and any(
-        item.get("attributes", {}).get("decisionResult") == "allow" for item in by_type["decision"]
+    if (
+        "adapter_action" not in missing
+        and not by_type["adapter_action"]
+        and any(
+            item.get("attributes", {}).get("decisionResult") == "allow"
+            for item in by_type["decision"]
+        )
     ):
         raise ProvenanceValidationError(
             "adapter action completeness claim is inconsistent for allow"
@@ -291,8 +336,14 @@ def validate_bundle(bundle: Any) -> dict[str, Any]:
     _keys(
         bundle,
         {
-            "schemaVersion", "bundleId", "generatedAt", "completeness",
-            "entities", "activities", "agents", "relations",
+            "schemaVersion",
+            "bundleId",
+            "generatedAt",
+            "completeness",
+            "entities",
+            "activities",
+            "agents",
+            "relations",
         },
         set(),
         "bundle",
