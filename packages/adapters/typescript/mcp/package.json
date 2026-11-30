@@ -1,0 +1,20 @@
+{
+  "name": "@prefetchguard/mcp-middleware",
+  "version": "0.1.0",
+  "description": "Metadata-only speculative MCP middleware for PrefetchGuard",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/middleware.js",
+  "types": "./dist/middleware.d.ts",
+  "files": ["dist"],
+  "scripts": {
+    "build": "tsc --project tsconfig.json",
+    "test": "npm run build && node --test"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
