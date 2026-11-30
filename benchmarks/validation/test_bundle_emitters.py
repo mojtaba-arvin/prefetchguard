@@ -53,7 +53,7 @@ class EvidenceBundleEmitterTests(unittest.TestCase):
                 limitations=details["limitations"],
             )
             self.assertTrue(result["valid"])
-            self.assertEqual(result["artifactsVerified"], 6)
+            self.assertEqual(result["artifactsVerified"], 9)
             manifest = json.loads((bundle / "manifest.json").read_text(encoding="utf-8"))
             self.assertEqual(manifest["sampleAccounting"]["measuredSamples"], repetitions * samples_per_repetition)
             summary_path = bundle / "summary.json"
@@ -112,6 +112,7 @@ class EvidenceBundleEmitterTests(unittest.TestCase):
             "details": details,
             "configuration": {"run": "correction-test"},
             "workload_bytes": b'{"workload":"synthetic"}\n',
+            "generator_bytes": b"# synthetic generator\\n",
             "source_commit": "b" * 40,
             "experiment_name": "correction-test",
             "hypothesis": "A corrected run retains its lineage.",
