@@ -278,6 +278,7 @@ def validate_bundle(root: str | Path, manifest_name: str = "manifest.json") -> d
             raise ValueError("correction reason must contain non-whitespace text")
 
     artifacts = _verify_artifacts(root_path, manifest)
+    _validate_dataset_manifest(manifest, artifacts)
     _load_json_object(artifacts["configuration"], "configuration artifact")
     counts = _validate_observations(artifacts["rawObservations"], manifest["sampleAccounting"])
     summary = _validate_summary(artifacts["summary"], manifest["sampleAccounting"], counts)
