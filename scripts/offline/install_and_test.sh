@@ -5,6 +5,8 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 BUNDLE="$ROOT/deploy/offline/bundle"
 MODE="${1:-all}"
 
+python scripts/offline/bundle_manifest.py verify --root "$BUNDLE" --manifest "$BUNDLE/manifest.json"
+
 python_smoke() {
   python -m pip install --no-index --find-links "$BUNDLE/python" \
     prefetchguard-core prefetchguard-policy prefetchguard-provenance \
@@ -24,6 +26,15 @@ python_smoke() {
 node_smoke() {
   TYPESCRIPT_TARBALL="$(find "$BUNDLE/npm" -maxdepth 1 -name 'typescript-5.9.3.tgz' -print -quit)"
   test -n "$TYPESCRIPT_TARBALL"
+  TEMP_NODE_ROOT="$(mktemp -d)"
+  npm install --offline --prefix "$TEMP_NODE_ROOT" --no-save --package-lock=false \
+    "$BUNDLE/npm/prefetchguard-core-0.1.0.tgz" \
+    "$BUNDLE/npm/prefetchguard-mcp-middleware-0.1.0.tgz"
+  (
+    cd "$TEMP_NODE_ROOT"
+    node --input-type=module -e "await import('@prefetchguard/core'); await import('@prefetchguard/mcp-middleware')"
+  )
+  rm -rf "$TEMP_NODE_ROOT"
   for package in \
     "$ROOT/packages/typescript/prefetchguard-core" \
     "$ROOT/packages/adapters/typescript/mcp"; do
