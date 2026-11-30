@@ -19,9 +19,7 @@ SCHEMA_VERSION = "1.0.0"
 _IDENTIFIER = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
 _REASON_CODE = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
 _SHA256 = re.compile(r"^[a-f0-9]{64}$")
-_TIMESTAMP = re.compile(
-    r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$"
-)
+_TIMESTAMP = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$")
 
 Clock = Callable[[], datetime]
 IdProvider = Callable[[], str | uuid.UUID]
@@ -65,25 +63,19 @@ _COST_UNITS = {
 
 def _identifier(value: str, field_name: str) -> str:
     if not isinstance(value, str) or not _IDENTIFIER.fullmatch(value):
-        raise DecisionValidationError(
-            f"{field_name} must be a bounded opaque identifier"
-        )
+        raise DecisionValidationError(f"{field_name} must be a bounded opaque identifier")
     return value
 
 
 def _bounded_string(value: str, field_name: str, limit: int = 128) -> str:
     if not isinstance(value, str) or not value or len(value) > limit:
-        raise DecisionValidationError(
-            f"{field_name} must contain 1..{limit} characters"
-        )
+        raise DecisionValidationError(f"{field_name} must contain 1..{limit} characters")
     return value
 
 
 def _timestamp(value: str, field_name: str) -> str:
     if not isinstance(value, str) or not _TIMESTAMP.fullmatch(value):
-        raise DecisionValidationError(
-            f"{field_name} must be RFC 3339 with an explicit timezone"
-        )
+        raise DecisionValidationError(f"{field_name} must be RFC 3339 with an explicit timezone")
     try:
         datetime.fromisoformat(value.replace("Z", "+00:00"))
     except ValueError as exc:
@@ -92,15 +84,9 @@ def _timestamp(value: str, field_name: str) -> str:
 
 
 def _format_datetime(value: datetime) -> str:
-    if (
-        not isinstance(value, datetime)
-        or value.tzinfo is None
-        or value.utcoffset() is None
-    ):
+    if not isinstance(value, datetime) or value.tzinfo is None or value.utcoffset() is None:
         raise DecisionValidationError("clock must return a timezone-aware datetime")
-    rendered = value.isoformat(
-        timespec="microseconds" if value.microsecond else "seconds"
-    )
+    rendered = value.isoformat(timespec="microseconds" if value.microsecond else "seconds")
     if value.utcoffset().total_seconds() == 0:
         return rendered.replace("+00:00", "Z")
     return rendered
@@ -154,9 +140,7 @@ class Candidate:
         if not isinstance(self.resource_category, str) or not re.fullmatch(
             r"[a-z][a-z0-9._-]{0,63}", self.resource_category
         ):
-            raise DecisionValidationError(
-                "resource_category must be a lowercase category slug"
-            )
+            raise DecisionValidationError("resource_category must be a lowercase category slug")
         if self.confidence is not None:
             if (
                 isinstance(self.confidence, bool)
@@ -166,13 +150,9 @@ class Candidate:
             ):
                 raise DecisionValidationError("confidence must be between 0 and 1")
         if len(self.estimated_costs) > 16:
-            raise DecisionValidationError(
-                "estimated_costs cannot contain more than 16 items"
-            )
+            raise DecisionValidationError("estimated_costs cannot contain more than 16 items")
         if not all(isinstance(item, CostEstimate) for item in self.estimated_costs):
-            raise DecisionValidationError(
-                "estimated_costs must contain CostEstimate values"
-            )
+            raise DecisionValidationError("estimated_costs must contain CostEstimate values")
 
     def to_dict(self) -> dict:
         result = {
@@ -222,17 +202,11 @@ class Decision:
         try:
             result = DecisionResult(self.result)
         except ValueError as exc:
-            raise DecisionValidationError(
-                "decision result must be allow, deny, or defer"
-            ) from exc
-        if not isinstance(self.reason_code, str) or not _REASON_CODE.fullmatch(
-            self.reason_code
-        ):
+            raise DecisionValidationError("decision result must be allow, deny, or defer") from exc
+        if not isinstance(self.reason_code, str) or not _REASON_CODE.fullmatch(self.reason_code):
             raise DecisionValidationError("reason_code must be a stable lowercase code")
         if len(self.matched_rule_ids) > 128:
-            raise DecisionValidationError(
-                "matched_rule_ids cannot contain more than 128 items"
-            )
+            raise DecisionValidationError("matched_rule_ids cannot contain more than 128 items")
         for rule_id in self.matched_rule_ids:
             _identifier(rule_id, "matched_rule_id")
         if len(self.matched_rule_ids) != len(set(self.matched_rule_ids)):
