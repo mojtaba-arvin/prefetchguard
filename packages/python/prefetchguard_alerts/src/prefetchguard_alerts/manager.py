@@ -159,12 +159,19 @@ class AlertManager:
             raise AlertError("queue_size must be a positive integer")
         if isinstance(retries, bool) or not isinstance(retries, int) or not 0 <= retries <= 10:
             raise AlertError("retries must be between 0 and 10")
-        for name, value in (("backoff_seconds", backoff_seconds), ("timeout_seconds", timeout_seconds)):
+        for name, value in (
+            ("backoff_seconds", backoff_seconds),
+            ("timeout_seconds", timeout_seconds),
+        ):
             if isinstance(value, bool) or not isinstance(value, (int, float)) or value < 0:
                 raise AlertError(f"{name} must be non-negative")
         if timeout_seconds == 0:
             raise AlertError("timeout_seconds must be positive")
-        if isinstance(worker_count, bool) or not isinstance(worker_count, int) or not 1 <= worker_count <= 8:
+        if (
+            isinstance(worker_count, bool)
+            or not isinstance(worker_count, int)
+            or not 1 <= worker_count <= 8
+        ):
             raise AlertError("worker_count must be between 1 and 8")
         self.rules = {rule.code: rule for rule in rules}
         if len(self.rules) != len(rules):
@@ -222,7 +229,9 @@ class AlertManager:
                 self._counters["rejected_closed"] += 1
                 return False
             last = self._last_emitted.get(key)
-            if last is not None and now - last < max(rule.cooldown_seconds, rule.dedupe_window_seconds):
+            if last is not None and now - last < max(
+                rule.cooldown_seconds, rule.dedupe_window_seconds
+            ):
                 self._counters["suppressed"] += 1
                 return False
             self._last_emitted[key] = now
@@ -280,7 +289,11 @@ class AlertManager:
         adapter = record.get("adapter")
         if isinstance(adapter, Mapping):
             attributes["adapter_name"] = adapter.get("name")
-        safe = {key: value for key, value in attributes.items() if isinstance(value, (str, int, float, bool))}
+        safe = {
+            key: value
+            for key, value in attributes.items()
+            if isinstance(value, (str, int, float, bool))
+        }
         return self.emit(code, correlation_id=trace_id, attributes=safe)
 
     def emit_signal(
