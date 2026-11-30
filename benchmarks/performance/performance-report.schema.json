@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:prefetchguard:performance-report:1.0.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "createdAt", "environment", "config", "profiles", "limitations"],
+  "properties": {
+    "schemaVersion": {"const": "1.0.0"},
+    "createdAt": {"type": "string", "format": "date-time"},
+    "environment": {
+      "type": "object",
+      "required": ["python", "platform", "processor", "cpuCount", "sourceCommit"],
+      "additionalProperties": false,
+      "properties": {
+        "python": {"type": "string"},
+        "platform": {"type": "string"},
+        "processor": {"type": "string"},
+        "cpuCount": {"type": "integer", "minimum": 1},
+        "sourceCommit": {"type": "string"}
+      }
+    },
+    "config": {
+      "type": "object",
+      "required": ["iterations", "repetitions", "warmupIterations", "policyComplexities"],
+      "additionalProperties": false,
+      "properties": {
+        "iterations": {"type": "integer", "minimum": 1},
+        "repetitions": {"type": "integer", "minimum": 1},
+        "warmupIterations": {"type": "integer", "minimum": 0},
+        "policyComplexities": {"type": "array", "items": {"type": "integer", "minimum": 0}}
+      }
+    },
+    "profiles": {"type": "array", "items": {"$ref": "#/$defs/profile"}},
+    "limitations": {"type": "array", "items": {"type": "string"}}
+  },
+  "$defs": {
+    "profile": {
+      "type": "object",
+      "required": ["ruleCount", "payloadBytes", "baseline", "governed", "overheadPercent"],
+      "additionalProperties": false,
+      "properties": {
+        "ruleCount": {"type": "integer", "minimum": 0},
+        "payloadBytes": {"type": "integer", "minimum": 1},
+        "baseline": {"$ref": "#/$defs/measurement"},
+        "governed": {"$ref": "#/$defs/measurement"},
+        "overheadPercent": {"type": ["number", "null"]}
+      }
+    },
+    "measurement": {
+      "type": "object",
+      "required": ["samples", "errors", "latencyMs", "throughputPerSecond", "cpuMs", "peakMemoryBytes", "varianceMs2"],
+      "additionalProperties": false,
+      "properties": {
+        "samples": {"type": "integer", "minimum": 1},
+        "errors": {"type": "integer", "minimum": 0},
+        "latencyMs": {
+          "type": "object",
+          "required": ["p50", "p95", "p99", "mean"],
+          "additionalProperties": false,
+          "properties": {
+            "p50": {"type": "number", "minimum": 0},
+            "p95": {"type": "number", "minimum": 0},
+            "p99": {"type": "number", "minimum": 0},
+            "mean": {"type": "number", "minimum": 0}
+          }
+        },
+        "throughputPerSecond": {"type": "number", "minimum": 0},
+        "cpuMs": {"type": "number", "minimum": 0},
+        "peakMemoryBytes": {"type": "integer", "minimum": 0},
+        "varianceMs2": {"type": "number", "minimum": 0}
+      }
+    }
+  }
+}
