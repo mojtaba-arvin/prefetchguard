@@ -41,7 +41,11 @@ class OtelExporter:
             raise TelemetryConfigurationError("sampling_rate must be numeric")
         if not math.isfinite(sampling_rate) or not 0 <= sampling_rate <= 1:
             raise TelemetryConfigurationError("sampling_rate must be between 0 and 1")
-        if isinstance(max_metric_series, bool) or not isinstance(max_metric_series, int) or max_metric_series < 1:
+        if (
+            isinstance(max_metric_series, bool)
+            or not isinstance(max_metric_series, int)
+            or max_metric_series < 1
+        ):
             raise TelemetryConfigurationError("max_metric_series must be a positive integer")
         self.enabled = enabled
         self.sampling_rate = float(sampling_rate)
@@ -167,7 +171,13 @@ class OtelExporter:
                     "tokens": "token", "cpu": "cpu_millisecond",
                     "memory": "byte", "network": "byte", "money": "microdollar",
                 }[resource]
-                if isinstance(amount, bool) or not isinstance(amount, (int, float)) or not math.isfinite(amount) or amount < 0 or unit != expected:
+                if (
+                    isinstance(amount, bool)
+                    or not isinstance(amount, (int, float))
+                    or not math.isfinite(amount)
+                    or amount < 0
+                    or unit != expected
+                ):
                     raise ValueError("cost estimate amount or unit is invalid")
                 costs.append((resource, amount, unit))
                 attributes[f"prefetchguard.cost.{resource}.amount"] = amount
