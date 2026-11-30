@@ -17,23 +17,51 @@ def allowed_bundle():
         generated_at="2026-01-15T10:00:05Z",
         completeness={"state": "complete", "missingElements": []},
         entities=[
-            {"id": "candidate-1", "type": "candidate", "createdAt": "2026-01-15T10:00:00Z",
-             "attributes": {"resourceCategory": "public_catalog"}},
-            {"id": "policy-1", "type": "policy", "createdAt": "2026-01-15T10:00:00Z",
-             "attributes": {"policyVersion": "1"}},
-            {"id": "decision-1", "type": "decision", "createdAt": "2026-01-15T10:00:01Z",
-             "attributes": {"decisionResult": "allow", "reasonCode": "confidence_ok"}},
+            {
+                "id": "candidate-1",
+                "type": "candidate",
+                "createdAt": "2026-01-15T10:00:00Z",
+                "attributes": {"resourceCategory": "public_catalog"},
+            },
+            {
+                "id": "policy-1",
+                "type": "policy",
+                "createdAt": "2026-01-15T10:00:00Z",
+                "attributes": {"policyVersion": "1"},
+            },
+            {
+                "id": "decision-1",
+                "type": "decision",
+                "createdAt": "2026-01-15T10:00:01Z",
+                "attributes": {"decisionResult": "allow", "reasonCode": "confidence_ok"},
+            },
             {"id": "action-1", "type": "adapter_action", "createdAt": "2026-01-15T10:00:03Z"},
-            {"id": "outcome-1", "type": "outcome", "createdAt": "2026-01-15T10:00:04Z",
-             "attributes": {"outcomeStatus": "hit"}},
+            {
+                "id": "outcome-1",
+                "type": "outcome",
+                "createdAt": "2026-01-15T10:00:04Z",
+                "attributes": {"outcomeStatus": "hit"},
+            },
         ],
         activities=[
-            {"id": "evaluate-1", "type": "policy_evaluation",
-             "startedAt": "2026-01-15T10:00:00Z", "endedAt": "2026-01-15T10:00:01Z"},
-            {"id": "execute-1", "type": "adapter_execution",
-             "startedAt": "2026-01-15T10:00:01Z", "endedAt": "2026-01-15T10:00:03Z"},
-            {"id": "observe-1", "type": "outcome_observation",
-             "startedAt": "2026-01-15T10:00:03Z", "endedAt": "2026-01-15T10:00:04Z"},
+            {
+                "id": "evaluate-1",
+                "type": "policy_evaluation",
+                "startedAt": "2026-01-15T10:00:00Z",
+                "endedAt": "2026-01-15T10:00:01Z",
+            },
+            {
+                "id": "execute-1",
+                "type": "adapter_execution",
+                "startedAt": "2026-01-15T10:00:01Z",
+                "endedAt": "2026-01-15T10:00:03Z",
+            },
+            {
+                "id": "observe-1",
+                "type": "outcome_observation",
+                "startedAt": "2026-01-15T10:00:03Z",
+                "endedAt": "2026-01-15T10:00:04Z",
+            },
         ],
         agents=[
             {"id": "policy-agent", "type": "policy_engine", "name": "policy", "version": "1"},
@@ -61,11 +89,21 @@ def denied_bundle():
         entities=[
             {"id": "candidate-1", "type": "candidate", "createdAt": "2026-01-15T10:00:00Z"},
             {"id": "policy-1", "type": "policy", "createdAt": "2026-01-15T10:00:00Z"},
-            {"id": "decision-1", "type": "decision", "createdAt": "2026-01-15T10:00:01Z",
-             "attributes": {"decisionResult": "deny", "reasonCode": "category_denied"}},
+            {
+                "id": "decision-1",
+                "type": "decision",
+                "createdAt": "2026-01-15T10:00:01Z",
+                "attributes": {"decisionResult": "deny", "reasonCode": "category_denied"},
+            },
         ],
-        activities=[{"id": "evaluate-1", "type": "policy_evaluation",
-                     "startedAt": "2026-01-15T10:00:00Z", "endedAt": "2026-01-15T10:00:01Z"}],
+        activities=[
+            {
+                "id": "evaluate-1",
+                "type": "policy_evaluation",
+                "startedAt": "2026-01-15T10:00:00Z",
+                "endedAt": "2026-01-15T10:00:01Z",
+            }
+        ],
         agents=[{"id": "policy-agent", "type": "policy_engine", "name": "policy", "version": "1"}],
         relations=[
             {"type": "used", "from": "evaluate-1", "to": "candidate-1"},
@@ -93,8 +131,7 @@ class ProvenanceBuilderTests(unittest.TestCase):
         bundle = allowed_bundle()
         bundle["entities"] = [item for item in bundle["entities"] if item["type"] != "outcome"]
         bundle["activities"] = [
-            item for item in bundle["activities"]
-            if item["type"] != "outcome_observation"
+            item for item in bundle["activities"] if item["type"] != "outcome_observation"
         ]
         bundle["relations"] = [
             item for item in bundle["relations"]
@@ -119,9 +156,9 @@ class ProvenanceBuilderTests(unittest.TestCase):
 
     def test_duplicate_node_ids_and_duplicate_relations_are_rejected(self):
         bundle = allowed_bundle()
-        bundle["agents"].append({
-            "id": "candidate-1", "type": "adapter", "name": "duplicate", "version": "1"
-        })
+        bundle["agents"].append(
+            {"id": "candidate-1", "type": "adapter", "name": "duplicate", "version": "1"}
+        )
         with self.assertRaises(ProvenanceValidationError):
             validate_bundle(bundle)
         bundle = allowed_bundle()
@@ -141,11 +178,14 @@ class ProvenanceBuilderTests(unittest.TestCase):
 
     def test_redacted_resource_reference_is_metadata_only(self):
         bundle = allowed_bundle()
-        bundle["entities"].append({
-            "id": "resource-1", "type": "resource_reference",
-            "createdAt": "2026-01-15T10:00:00Z",
-            "attributes": {"redacted": True, "referenceKind": "document"},
-        })
+        bundle["entities"].append(
+            {
+                "id": "resource-1",
+                "type": "resource_reference",
+                "createdAt": "2026-01-15T10:00:00Z",
+                "attributes": {"redacted": True, "referenceKind": "document"},
+            }
+        )
         validated = validate_bundle(bundle)
         self.assertTrue(validated["entities"][-1]["attributes"]["redacted"])
         bundle["entities"][-1]["attributes"]["documentText"] = "private content"
@@ -154,9 +194,7 @@ class ProvenanceBuilderTests(unittest.TestCase):
 
     def test_missing_relation_completeness_is_explicit(self):
         bundle = denied_bundle()
-        bundle["completeness"] = {
-            "state": "partial", "missingElements": ["relation"]
-        }
+        bundle["completeness"] = {"state": "partial", "missingElements": ["relation"]}
         bundle["relations"] = bundle["relations"][:-1]
         # The graph validator still requires the semantic policy-engine relation.
         with self.assertRaises(ProvenanceValidationError):
