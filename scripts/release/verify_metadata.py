@@ -130,8 +130,10 @@ def verify(root: Path) -> dict[str, object]:
         "packageVersion": package_version,
         "contractVersion": contract_version,
         "license": expected_license,
-        "packageManifestCount": len(checked) - len(CONTRACT_VERSION_SOURCES),
+        "packageManifestCount": len(python_manifests) + len(npm_manifests),
         "contractVersionSourceCount": len(CONTRACT_VERSION_SOURCES),
+        "offlineInstallerVersionAgnostic": True,
+        "checkedPathCount": len(checked),
         "checkedPaths": checked,
     }
 
