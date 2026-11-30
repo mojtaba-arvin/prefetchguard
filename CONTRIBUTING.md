@@ -1,20 +1,46 @@
 # Contributing
 
-## Branch names
+## Before starting
+Read [Agent instructions](AGENTS.md), [Product boundaries](docs/product/product-boundaries.md), [Architecture decisions](docs/architecture/architecture-decisions.md), and [Parallel development policy](docs/engineering/parallel-development.md). Every contribution must reference a real GitHub issue with objective, scope, non-goals, owned paths, dependencies, and acceptance criteria.
 
-Create or reuse a relevant GitHub Issue before creating a human-authored branch. Branch names must follow the canonical issue-linked contract documented in [Branch naming policy](docs/governance/branch-naming.md):
+## Branch names
+Create or reuse a relevant GitHub Issue before creating a task branch. Branch names must follow [Branch naming policy](docs/governance/branch-naming.md):
 
 ```text
 <type>/issue-<number>-<lowercase-kebab-slug>
 ```
 
-Allowed types: `feat`, `fix`, `test`, `docs`, `refactor`, `perf`, `ci`, `build`, `chore`, `audit`, `quality`. The only non-task human branch is exactly `main`.
+Allowed types: `feat`, `fix`, `test`, `docs`, `refactor`, `perf`, `ci`, `build`, `chore`, `audit`, `quality`. Use the actual issue number. Do not include agent/session identifiers.
 
-Validate locally before pushing:
+Validate locally:
 
 ```bash
 python3 scripts/validate_branch_name.py --branch feat/issue-123-add-request-prefetch
-python3 -m unittest discover -s tests -p 'test_*.py' -v
 ```
 
-PR CI repeats validation against the actual head branch. This is a PR-time gate, not a control that prevents branch creation.
+## Local hooks
+Install local pre-commit and pre-push checks:
+
+```bash
+sh scripts/install-agent-hooks.sh
+```
+
+Install commit-message validation:
+
+```bash
+sh scripts/install-commit-msg-hook.sh
+```
+
+The installers refuse to overwrite unrelated existing hooks. Hooks are advisory local checks; CI and GitHub branch protection are authoritative.
+
+## Commit messages and pull requests
+Follow [Commit message policy](docs/commit-message-policy.md). PR CI validates the PR title and every commit message. Keep PRs focused on one issue, state owned paths, list tests and exact commands, report the exact head SHA, and disclose limitations and follow-up work.
+
+## Evidence integrity
+Follow [Evidence integrity](docs/engineering/evidence-integrity.md). Never fabricate test or benchmark results. Label measured, tested, estimated, simulated, fixture-derived, target, and unverified claims distinctly. Retain raw outputs and environment metadata for empirical results. Include negative and inconclusive results and state limitations.
+
+## Parallel work
+Follow [Parallel development policy](docs/engineering/parallel-development.md). Independent tasks may proceed concurrently; shared schemas, public APIs, package manifests, root configuration, and CI workflows require explicit ownership. Never merge while required checks are pending or failing, and never bypass protection.
+
+## Safety
+Do not force-push, destructively reset, rewrite shared history, overwrite another contributor's changes, commit secrets, or use real customer data in fixtures. Never claim CI, review, merge, release, or cleanup succeeded without direct evidence.
