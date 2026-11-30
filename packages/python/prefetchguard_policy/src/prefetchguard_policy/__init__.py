@@ -6,6 +6,7 @@ from .evaluator import (
     PolicyValidationError,
     canonical_policy_sha256,
     evaluate_policy,
+    evaluate_policy_core,
     parse_policy,
     validate_policy,
 )
@@ -16,6 +17,7 @@ __all__ = [
     "PolicyValidationError",
     "canonical_policy_sha256",
     "evaluate_policy",
+    "evaluate_policy_core",
     "parse_policy",
     "validate_policy",
 ]
