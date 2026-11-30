@@ -12,7 +12,7 @@ bash scripts/offline/prepare_bundle.sh
 
 The script:
 - Builds wheels for Python core, policy, provenance, privacy, metrics, OTel, audit and alerts plus the optional collector/test extra, including transitive dependencies.
-- Builds and packs the TypeScript core and MCP middleware plus the pinned TypeScript 5.9.3 compiler tarball.
+- Builds the TypeScript core and MCP middleware from source, and packs the standalone core SDK plus the pinned TypeScript 5.9.3 compiler tarball. The MCP middleware is built/tested in its monorepo layout because its standalone npm packaging contract is tracked separately in [Issue #98](https://github.com/mojtaba-arvin/prefetchguard/issues/98).
 - Generates `deploy/offline/bundle/manifest.json` with source commit, runtime versions, artifact names/versions/licenses, sizes and SHA-256 hashes.
 - Produces `deploy/offline/prefetchguard-offline-bundle.tar.gz`.
 
