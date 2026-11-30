@@ -77,6 +77,41 @@ def _load_json_object(path: Path, label: str) -> dict[str, Any]:
     return value
 
 
+def _validate_dataset_manifest(
+    manifest: dict[str, Any], artifacts: dict[str, Path]
+) -> None:
+    if "datasetManifest" not in artifacts:
+        if "generator" in artifacts or "resultSchema" in artifacts:
+            raise ValueError("generator and resultSchema artifacts require datasetManifest")
+        return
+    if not {"generator", "resultSchema", "workload"}.issubset(artifacts):
+        raise ValueError("datasetManifest requires generator, resultSchema and workload artifacts")
+
+    dataset = _load_json_object(artifacts["datasetManifest"], "dataset manifest")
+    if dataset.get("schemaVersion") != "1.0.0":
+        raise ValueError("unsupported dataset manifest schemaVersion")
+    if dataset.get("datasetId") != manifest["experiment"]["workloadId"]:
+        raise ValueError("dataset manifest ID does not match experiment workloadId")
+    if dataset.get("classification") != manifest["evidenceClassification"]["overall"]:
+        raise ValueError("dataset manifest classification does not match evidence classification")
+    if dataset.get("sourceCommit") != manifest["source"]["commit"]:
+        raise ValueError("dataset manifest source commit does not match bundle source")
+
+    for key in ("workload", "generator"):
+        expected = manifest["artifacts"][key]
+        actual = dataset.get(key)
+        if not isinstance(actual, dict):
+            raise ValueError(f"dataset manifest is missing {key} metadata")
+        for field in ("path", "sizeBytes", "sha256"):
+            if actual.get(field) != expected[field]:
+                raise ValueError(f"dataset manifest {key} {field} does not match artifact metadata")
+
+    result_schema = _load_json_object(artifacts["resultSchema"], "result schema snapshot")
+    schema_version = result_schema.get("properties", {}).get("schemaVersion", {}).get("const")
+    if schema_version != manifest["schemaVersion"]:
+        raise ValueError("bundled result schema version does not match manifest")
+
+
 def _validate_observations(path: Path, accounting: dict[str, int]) -> dict[str, int]:
     counts = {
         "warmup": 0,
