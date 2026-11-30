@@ -1,0 +1,33 @@
+name: Audit Export Tests
+
+on:
+  pull_request:
+    paths:
+      - "packages/python/prefetchguard_audit/**"
+      - "schemas/decision/**"
+      - "schemas/provenance/**"
+      - ".github/workflows/audit-export-tests.yml"
+  push:
+    branches: [main]
+    paths:
+      - "packages/python/prefetchguard_audit/**"
+      - "schemas/decision/**"
+      - "schemas/provenance/**"
+      - ".github/workflows/audit-export-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  audit-export-tests:
+    name: audit-export-tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install audit package
+        run: python -m pip install -e packages/python/prefetchguard_audit
+      - name: Run audit integrity and retention tests
+        run: python -m unittest discover -s packages/python/prefetchguard_audit/tests -v
