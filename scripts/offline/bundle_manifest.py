@@ -94,7 +94,13 @@ def verify_manifest(artifact_root: Path, manifest: dict[str, Any]) -> list[str]:
     if not isinstance(manifest, dict) or manifest.get("manifestVersion") != MANIFEST_VERSION:
         return ["unsupported_manifest"]
     artifacts = manifest.get("artifacts")
-    if not isinstance(artifacts, list) or manifest.get("artifactCount") != len(artifacts):
+    artifact_count = manifest.get("artifactCount")
+    if (
+        not isinstance(artifacts, list)
+        or isinstance(artifact_count, bool)
+        or not isinstance(artifact_count, int)
+        or artifact_count != len(artifacts)
+    ):
         return ["invalid_artifact_list"]
     seen = set()
     for item in artifacts:
@@ -110,13 +116,29 @@ def verify_manifest(artifact_root: Path, manifest: dict[str, Any]) -> list[str]:
             errors.append(f"unsafe_or_duplicate_path:{relative}")
             continue
         seen.add(relative)
-        path = artifact_root.joinpath(*parsed.parts)
-        if path.is_symlink() or not path.is_file():
+        path = artifact_root
+        has_symlink_parent = False
+        for part in parsed.parts:
+            path = path / part
+            if path.is_symlink():
+                has_symlink_parent = True
+                break
+        if has_symlink_parent or not path.is_file():
             errors.append(f"artifact_missing_or_symlink:{relative}")
             continue
-        if path.stat().st_size != item.get("sizeBytes"):
+        size = item.get("sizeBytes")
+        digest = item.get("sha256")
+        if isinstance(size, bool) or not isinstance(size, int) or size < 0:
+            errors.append(f"invalid_size:{relative}")
+            continue
+        if not isinstance(digest, str) or len(digest) != 64 or any(
+            character not in "0123456789abcdef" for character in digest
+        ):
+            errors.append(f"invalid_sha256:{relative}")
+            continue
+        if path.stat().st_size != size:
             errors.append(f"size_mismatch:{relative}")
-        if sha256_file(path) != item.get("sha256"):
+        if sha256_file(path) != digest:
             errors.append(f"sha256_mismatch:{relative}")
     return errors
 
