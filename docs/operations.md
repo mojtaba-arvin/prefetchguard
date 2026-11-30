@@ -24,7 +24,7 @@ The [Python alerts package](../packages/python/prefetchguard_alerts/README.md) p
 
 ## Offline installation
 
-The staged offline bundle is under development in [PR #93](https://github.com/mojtaba-arvin/prefetchguard/pull/93). Do not rely on it as a released artifact until the network-isolated install/test workflow passes and the PR is merged. The intended transfer package includes wheel/npm artifacts, versions, license metadata, SHA-256 checksums and a manifest.
+Use only offline bundles produced by the repository's verified workflow for the exact tested source/runtime combination. Verify artifact versions, license metadata and SHA-256 values before transfer and installation. A bundle is not a signed release, a universal air-gap guarantee or a published v1 distribution. If the manifest and network-isolated checks are not present in the deployed revision, do not hand-build a bundle or bypass verification.
 
 ## Security and privacy
 

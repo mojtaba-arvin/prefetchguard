@@ -1,7 +1,7 @@
 # Contributing
 
 ## Before starting
-Read [Agent instructions](AGENTS.md), [Product boundaries](docs/product/product-boundaries.md), [Architecture decisions](docs/architecture/architecture-decisions.md), and [Parallel development policy](docs/engineering/parallel-development.md). Every contribution must reference a real GitHub issue with objective, scope, non-goals, owned paths, dependencies, and acceptance criteria.
+Read [Agent instructions](AGENTS.md), [Product boundaries](docs/product/product-boundaries.md), [Architecture decisions](docs/architecture/architecture-decisions.md), [Parallel development policy](docs/engineering/parallel-development.md), and the [security reporting policy](SECURITY.md). Every contribution must reference a real GitHub issue with objective, scope, non-goals, owned paths, dependencies, and acceptance criteria.
 
 ## Branch names
 Create or reuse a relevant GitHub Issue before creating a task branch. Branch names must follow [Branch naming policy](docs/governance/branch-naming.md):
