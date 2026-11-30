@@ -87,7 +87,9 @@ def verify(root: Path) -> dict[str, object]:
         try:
             project = tomllib.loads(path.read_text(encoding="utf-8"))["project"]
         except (OSError, UnicodeDecodeError, KeyError, tomllib.TOMLDecodeError) as exc:
-            raise ValueError(f"invalid Python package metadata: {path.relative_to(root)}") from exc
+            raise ValueError(
+                f"invalid Python package metadata: {path.relative_to(root)}"
+            ) from exc
         if project.get("version") != package_version:
             raise ValueError(f"Python package version mismatch: {path.relative_to(root)}")
         if _license(project.get("license")) != expected_license:
@@ -170,10 +172,10 @@ def verify(root: Path) -> dict[str, object]:
     for relative in CONTRACT_VERSION_SOURCES:
         path = root / relative
         try:
-            contract_source = path.read_text(encoding="utf-8")
+            source = path.read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError) as exc:
             raise ValueError(f"missing contract version source: {relative}") from exc
-        if contract_version not in contract_source:
+        if contract_version not in source:
             raise ValueError(f"contract version mismatch: {relative}")
         checked.append(relative)
 
@@ -182,7 +184,10 @@ def verify(root: Path) -> dict[str, object]:
         installer = installer_path.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as exc:
         raise ValueError("offline installer version resolver is missing") from exc
-    if "prefetchguard-core-*.tgz" not in installer or "prefetchguard-core-0.1.0.tgz" in installer:
+    if (
+        "prefetchguard-core-*.tgz" not in installer
+        or "prefetchguard-core-0.1.0.tgz" in installer
+    ):
         raise ValueError(
             "offline installer must resolve the core tarball without a hardcoded version"
         )
@@ -200,99 +205,6 @@ def verify(root: Path) -> dict[str, object]:
         "packageManifestCount": len(python_manifests) + len(npm_manifests),
         "contractVersionSourceCount": len(CONTRACT_VERSION_SOURCES),
         "packageVersionSourceCount": len(PYTHON_VERSION_MODULES) + 3,
-        "offlineInstallerVersionAgnostic": True,
-        "checkedPathCount": len(checked),
-        "checkedPaths": checked,
-    }
-
-
-def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[2])
-    args = parser.parse_args()
-    try:
-        result = verify(args.root.resolve())
-    except ValueError as exc:
-        print(str(exc), file=sys.stderr)
-        return 1
-    print(json.dumps(result, sort_keys=True))
-    return 0
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())
-, content)
-        if match is None or match.group(1) != package_version:
-            raise ValueError(f"Python runtime version mismatch: {relative}")
-        checked.append(relative)
-
-    agent_path = root / POLICY_AGENT_VERSION_SOURCE
-    try:
-        agent_source = agent_path.read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError) as exc:
-        raise ValueError("provenance policy agent version source is missing") from exc
-    agent_match = re.search(
-        r'policy_agent_version: str = ["\']([^"\']+)["\']',
-        agent_source,
-    )
-    if agent_match is None or agent_match.group(1) != package_version:
-        raise ValueError("provenance policy agent version mismatch")
-    checked.append(POLICY_AGENT_VERSION_SOURCE)
-
-    dashboard_path = root / DASHBOARD_MANIFEST
-    try:
-        dashboard = json.loads(dashboard_path.read_text(encoding="utf-8"))
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
-        raise ValueError("dashboard package metadata is invalid") from exc
-    if dashboard.get("version") != package_version:
-        raise ValueError("dashboard package version mismatch")
-    checked.append(DASHBOARD_MANIFEST)
-
-    mcp_test_path = root / MCP_INSTALL_TEST
-    try:
-        mcp_test = mcp_test_path.read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError) as exc:
-        raise ValueError("MCP package installation test is missing") from exc
-    if (
-        "packageMetadata.name" not in mcp_test
-        or "packageMetadata.version" not in mcp_test
-        or "prefetchguard-mcp-middleware-0.1.0.tgz" in mcp_test
-    ):
-        raise ValueError("MCP package installation test must resolve its tarball from package metadata")
-    checked.append(MCP_INSTALL_TEST)
-
-    for relative in CONTRACT_VERSION_SOURCES:
-        path = root / relative
-        try:
-            content = path.read_text(encoding="utf-8")
-        except (OSError, UnicodeDecodeError) as exc:
-            raise ValueError(f"missing contract version source: {relative}") from exc
-        if contract_version not in content:
-            raise ValueError(f"contract version mismatch: {relative}")
-        checked.append(relative)
-
-    installer_path = root / "scripts" / "offline" / "install_and_test.sh"
-    try:
-        installer = installer_path.read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError) as exc:
-        raise ValueError("offline installer version resolver is missing") from exc
-    if "prefetchguard-core-*.tgz" not in installer or "prefetchguard-core-0.1.0.tgz" in installer:
-        raise ValueError(
-            "offline installer must resolve the core tarball without a hardcoded version"
-        )
-    checked.append(str(installer_path.relative_to(root)))
-
-    if not (root / "LICENSE").is_file():
-        raise ValueError("repository LICENSE file is missing")
-
-    return {
-        "valid": True,
-        "releaseStatus": versions["releaseStatus"],
-        "packageVersion": package_version,
-        "contractVersion": contract_version,
-        "license": expected_license,
-        "packageManifestCount": len(python_manifests) + len(npm_manifests),
-        "contractVersionSourceCount": len(CONTRACT_VERSION_SOURCES),
         "offlineInstallerVersionAgnostic": True,
         "checkedPathCount": len(checked),
         "checkedPaths": checked,
