@@ -2,7 +2,7 @@ PYTHON ?= python3
 TS_DIR := packages/typescript/prefetchguard-core
 PY_CORE := packages/python/prefetchguard_core
 
-.PHONY: test schema docs python-build typescript check
+.PHONY: test schema docs lint python-build typescript check
 
 test:
 	$(PYTHON) -m unittest discover -s tests -p "test_*.py" -v
@@ -13,10 +13,14 @@ schema:
 docs:
 	$(PYTHON) scripts/check_doc_links.py
 
+lint:
+	ruff check packages/python tests scripts
+	ruff format --check packages/python tests scripts
+
 python-build:
 	$(PYTHON) -m build --wheel $(PY_CORE)
 
 typescript:
-	cd $(TS_DIR) && npm install --ignore-scripts --no-audit --no-fund && npm run build
+	cd $(TS_DIR) && npm ci && npm run build
 
-check: test docs python-build typescript
+check: lint test docs python-build typescript
