@@ -26,6 +26,10 @@ The [Python alerts package](../packages/python/prefetchguard_alerts/README.md) p
 
 Use only offline bundles produced by the repository's verified workflow for the exact tested source/runtime combination. Verify artifact versions, license metadata and SHA-256 values before transfer and installation. A bundle is not a signed release, a universal air-gap guarantee or a published v1 distribution. If the manifest and network-isolated checks are not present in the deployed revision, do not hand-build a bundle or bypass verification.
 
+## External RAG/MCP pilot
+
+For an independently operated, explicitly authorized application, follow the [external pilot protocol](operations/external-pilot-protocol.md) and complete the [pilot report template](operations/external-pilot-report-template.md). Repository fixtures and local demos do not count as an external pilot. Keep application content, prompts, credentials and personal data out of evidence bundles.
+
 ## Security and privacy
 
 Read the [threat model](security/threat-model.md), [security checklist](security/security-checklist.md) and [data classification guide](privacy/data-classification.md). A green CI scan is not a penetration test or certification. Deployment owners remain responsible for secrets, TLS, backup, host/network controls and vulnerability response.
