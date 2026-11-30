@@ -1,9 +1,9 @@
 """Operational alert rules, privacy, bounded delivery and sink failure tests."""
 
+from datetime import datetime, timezone
 import threading
 import time
 import unittest
-from datetime import datetime, timezone
 
 from prefetchguard_alerts import (
     AlertError,
