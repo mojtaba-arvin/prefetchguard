@@ -1,9 +1,9 @@
-name: Tagged Release
+name: Verified Release
 
 on:
   push:
-    tags:
-      - "v*"
+    branches:
+      - "build/issue-33-release-v*"
 
 permissions:
   contents: write
@@ -31,12 +31,15 @@ jobs:
           import os
           from pathlib import Path
           metadata = json.loads(Path("release/versions.json").read_text(encoding="utf-8"))
-          tag = os.environ["GITHUB_REF_NAME"]
+          ref_type = os.environ["GITHUB_REF_TYPE"]
+          ref_name = os.environ["GITHUB_REF_NAME"]
           version = metadata["packageVersion"]
+          release_tag = f"v{version}"
+          expected_branch = f"build/issue-33-release-{release_tag}"
           if metadata["releaseStatus"] not in {"release-candidate", "released"}:
               raise SystemExit("releaseStatus must be release-candidate or released before publishing")
-          if tag != f"v{version}":
-              raise SystemExit("tag must exactly match the canonical packageVersion")
+          if ref_type != "branch" or ref_name != expected_branch:
+              raise SystemExit(f"release branch must be exactly {expected_branch}")
           release_notes_heading = f"## {version}"
           if release_notes_heading not in Path("CHANGELOG.md").read_text(encoding="utf-8"):
               raise SystemExit(f"CHANGELOG.md must contain {release_notes_heading}")
@@ -44,6 +47,7 @@ jobs:
               output.write(f"package_version={version}\n")
               output.write(f"contract_version={metadata['contractVersion']}\n")
               output.write(f"release_status={metadata['releaseStatus']}\n")
+              output.write(f"release_tag={release_tag}\n")
           PY
       - name: Install Python build and audit tools
         run: |
@@ -139,6 +143,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_STATUS: ${{ steps.version.outputs.release_status }}
+          RELEASE_TAG: ${{ steps.version.outputs.release_tag }}
         run: |
           assets=(
             deploy/offline/prefetchguard-offline-bundle.tar.gz
@@ -154,4 +159,17 @@ jobs:
           if [[ "$RELEASE_STATUS" == "release-candidate" ]]; then
             release_flags+=(--prerelease)
           fi
-          gh release create "$GITHUB_REF_NAME" "${assets[@]}" "${release_flags[@]}" --title "PrefetchGuard $GITHUB_REF_NAME" --notes-file CHANGELOG.md
+          if git rev-parse "$RELEASE_TAG^{commit}" >/dev/null 2>&1; then
+            existing_tag_sha="$(git rev-parse "$RELEASE_TAG^{commit}")"
+            if [[ "$existing_tag_sha" != "$GITHUB_SHA" ]]; then
+              echo "existing release tag points at a different commit" >&2
+              exit 1
+            fi
+            if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+              gh release upload "$RELEASE_TAG" "${assets[@]}" --clobber
+            else
+              gh release create "$RELEASE_TAG" "${assets[@]}" "${release_flags[@]}" --target "$GITHUB_SHA" --title "PrefetchGuard $RELEASE_TAG" --notes-file CHANGELOG.md
+            fi
+          else
+            gh release create "$RELEASE_TAG" "${assets[@]}" "${release_flags[@]}" --target "$GITHUB_SHA" --title "PrefetchGuard $RELEASE_TAG" --notes-file CHANGELOG.md
+          fi

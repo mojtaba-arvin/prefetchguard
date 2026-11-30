@@ -10,6 +10,7 @@ on:
       - "packages/**/package-lock.json"
       - "services/collector/pyproject.toml"
       - ".github/workflows/release-metadata.yml"
+      - ".github/workflows/release.yml"
   push:
     branches: [main]
     paths:
@@ -20,6 +21,7 @@ on:
       - "packages/**/package-lock.json"
       - "services/collector/pyproject.toml"
       - ".github/workflows/release-metadata.yml"
+      - ".github/workflows/release.yml"
 
 permissions:
   contents: read
@@ -32,6 +34,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Validate release workflow YAML
+        run: ruby -e 'require "yaml"; YAML.parse_file(".github/workflows/release.yml")'
       - name: Verify package metadata
         run: python scripts/release/verify_metadata.py
       - name: Test release metadata validator
