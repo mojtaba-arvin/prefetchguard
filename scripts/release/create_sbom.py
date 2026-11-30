@@ -12,7 +12,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT)
+sys.path.insert(0, str(ROOT))
 
 
 def _purl(kind: str, name: str, version: str) -> str:
