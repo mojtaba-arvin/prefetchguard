@@ -76,7 +76,7 @@ def main() -> int:
             )
             if ingested.status_code != 202:
                 raise AssertionError(f"collector rejected synthetic adapter records: {ingested.text}")
-            if ingested.json()["accepted"] != len(events) or ingested.json()["rejected"]:
+            if len(ingested.json()["accepted"]) != len(events) or ingested.json()["rejected"]:
                 raise AssertionError("collector did not accept every adapter decision record")
             queried = client.get(
                 "/v1/events?limit=100",
