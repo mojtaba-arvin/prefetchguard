@@ -1,0 +1,39 @@
+name: Performance Benchmark Tests
+
+on:
+  pull_request:
+    paths:
+      - "benchmarks/performance/**"
+      - "packages/python/prefetchguard_policy/**"
+      - ".github/workflows/performance-benchmark-tests.yml"
+  push:
+    branches: [main]
+    paths:
+      - "benchmarks/performance/**"
+      - "packages/python/prefetchguard_policy/**"
+      - ".github/workflows/performance-benchmark-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  performance-benchmark-tests:
+    name: performance-benchmark-tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install policy evaluator
+        run: python -m pip install -e packages/python/prefetchguard_policy
+      - name: Run benchmark correctness tests
+        run: python -m unittest discover -s benchmarks/performance -p "test_*.py" -v
+      - name: Run small benchmark smoke test
+        run: |
+          python benchmarks/performance/run_benchmark.py \
+            --iterations 100 \
+            --repetitions 2 \
+            --warmup-iterations 10 \
+            --complexities 0,1,8 \
+            --output /tmp/prefetchguard-performance.json

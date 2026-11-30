@@ -1,0 +1,229 @@
+"""Reproducible local Python policy-evaluator overhead benchmark."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import platform
+import statistics
+import sys
+import time
+import tracemalloc
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Callable
+
+from prefetchguard_policy import EvaluationContext, evaluate_policy, parse_policy
+
+
+def make_policy(rule_count: int) -> dict[str, Any]:
+    rules = []
+    for index in range(rule_count):
+        rules.append({
+            "id": f"benchmark-no-match-{index:03d}",
+            "priority": index,
+            "enabled": True,
+            "when": {"resourceCategories": ["never_match"]},
+            "then": {"result": "deny", "reasonCode": "benchmark_rule"},
+        })
+    rules.append({
+        "id": "benchmark-allow",
+        "priority": 1000,
+        "enabled": True,
+        "when": {
+            "minConfidence": 0.8,
+            "resourceCategories": ["public_catalog"],
+            "dataSaverMode": False,
+        },
+        "then": {"result": "allow", "reasonCode": "prefetch_within_policy"},
+    })
+    return {
+        "schemaVersion": "1.0.0",
+        "policyId": "performance-benchmark",
+        "version": "1",
+        "defaultAction": "defer",
+        "rules": rules,
+    }
+
+
+def percentile(values: list[float], fraction: float) -> float:
+    ordered = sorted(values)
+    index = max(0, min(len(ordered) - 1, int((len(ordered) - 1) * fraction + 0.5)))
+    return round(ordered[index], 6)
+
+
+def measure(
+    operation: Callable[[], Any],
+    *,
+    iterations: int,
+    repetitions: int,
+    warmup_iterations: int,
+) -> dict[str, Any]:
+    for _ in range(warmup_iterations):
+        operation()
+
+    samples = []
+    errors = 0
+    elapsed_total = 0.0
+    cpu_total = 0.0
+    for _ in range(repetitions):
+        started = time.perf_counter_ns()
+        cpu_started = time.process_time_ns()
+        for _ in range(iterations):
+            one_started = time.perf_counter_ns()
+            try:
+                operation()
+            except Exception:
+                errors += 1
+            samples.append((time.perf_counter_ns() - one_started) / 1_000_000)
+        cpu_total += (time.process_time_ns() - cpu_started) / 1_000_000
+        elapsed_total += (time.perf_counter_ns() - started) / 1_000_000_000
+
+    tracemalloc.start()
+    try:
+        operation()
+        _, peak_memory = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+
+    mean = statistics.fmean(samples) if samples else 0.0
+    return {
+        "samples": len(samples),
+        "errors": errors,
+        "latencyMs": {
+            "p50": percentile(samples, 0.50),
+            "p95": percentile(samples, 0.95),
+            "p99": percentile(samples, 0.99),
+            "mean": round(mean, 6),
+        },
+        "throughputPerSecond": round(len(samples) / elapsed_total, 3) if elapsed_total else 0.0,
+        "cpuMs": round(cpu_total, 6),
+        "peakMemoryBytes": peak_memory,
+        "varianceMs2": round(statistics.pvariance(samples), 9) if len(samples) > 1 else 0.0,
+    }
+
+
+def run_benchmark(
+    *,
+    iterations: int = 10000,
+    repetitions: int = 5,
+    warmup_iterations: int = 1000,
+    policy_complexities: tuple[int, ...] = (0, 1, 8, 32),
+    source_commit: str = "unspecified",
+) -> dict[str, Any]:
+    if isinstance(iterations, bool) or not isinstance(iterations, int) or iterations < 1:
+        raise ValueError("iterations must be positive")
+    if isinstance(repetitions, bool) or not isinstance(repetitions, int) or repetitions < 1:
+        raise ValueError("repetitions must be positive")
+    if isinstance(warmup_iterations, bool) or not isinstance(warmup_iterations, int) or warmup_iterations < 0:
+        raise ValueError("warmup_iterations must be non-negative")
+    if not policy_complexities or any(
+        isinstance(value, bool) or not isinstance(value, int) or value < 0
+        for value in policy_complexities
+    ):
+        raise ValueError("policy_complexities must contain non-negative integers")
+
+    context = EvaluationContext(
+        confidence=0.95,
+        resource_category="public_catalog",
+        data_saver_mode=False,
+    )
+    profiles = []
+    for complexity in policy_complexities:
+        policy_document = make_policy(complexity)
+        policy_text = json.dumps(policy_document, sort_keys=True, separators=(",", ":"))
+        policy = parse_policy(policy_text)
+        payload_bytes = len(policy_text.encode("utf-8"))
+
+        baseline = measure(
+            lambda: "allow",
+            iterations=iterations,
+            repetitions=repetitions,
+            warmup_iterations=warmup_iterations,
+        )
+        governed = measure(
+            lambda: evaluate_policy(policy, context),
+            iterations=iterations,
+            repetitions=repetitions,
+            warmup_iterations=warmup_iterations,
+        )
+        baseline_mean = baseline["latencyMs"]["mean"]
+        governed_mean = governed["latencyMs"]["mean"]
+        overhead = (
+            round((governed_mean - baseline_mean) / baseline_mean * 100, 6)
+            if baseline_mean > 0
+            else None
+        )
+        profiles.append({
+            "ruleCount": complexity + 1,
+            "payloadBytes": payload_bytes,
+            "baseline": baseline,
+            "governed": governed,
+            "overheadPercent": overhead,
+        })
+
+    return {
+        "schemaVersion": "1.0.0",
+        "createdAt": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+        "environment": {
+            "python": platform.python_version(),
+            "platform": platform.platform(),
+            "processor": platform.processor() or "unknown",
+            "cpuCount": os.cpu_count() or 1,
+            "sourceCommit": source_commit,
+        },
+        "config": {
+            "iterations": iterations,
+            "repetitions": repetitions,
+            "warmupIterations": warmup_iterations,
+            "policyComplexities": list(policy_complexities),
+        },
+        "profiles": profiles,
+        "limitations": [
+            "The baseline is a local no-op branch and governed measurements are local Python policy-evaluator calls.",
+            "This is not end-to-end request, retrieval, network, storage or model latency.",
+            "Peak memory is traced Python allocation for one operation, not process RSS or total service memory.",
+            "CPU time and throughput are local runner measurements and vary with hardware, load, interpreter and instrumentation.",
+            "The benchmark uses synthetic policies and a fixed in-memory context; it does not represent a production workload.",
+            "Overhead is computed against a very small no-op baseline and may be unstable when the baseline approaches timer resolution.",
+            "The 5 percent overhead and 1000 decisions/second values are targets, not acceptance assertions or demonstrated guarantees.",
+        ],
+    }
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--iterations", type=int, default=10000)
+    parser.add_argument("--repetitions", type=int, default=5)
+    parser.add_argument("--warmup-iterations", type=int, default=1000)
+    parser.add_argument("--complexities", default="0,1,8,32")
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--source-commit", default=os.environ.get("GITHUB_SHA", "unspecified"))
+    args = parser.parse_args(argv)
+    try:
+        complexities = tuple(int(value) for value in args.complexities.split(","))
+        report = run_benchmark(
+            iterations=args.iterations,
+            repetitions=args.repetitions,
+            warmup_iterations=args.warmup_iterations,
+            policy_complexities=complexities,
+            source_commit=args.source_commit,
+        )
+    except ValueError as exc:
+        parser.error(str(exc))
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_text(
+        json.dumps(report, sort_keys=True, indent=2, allow_nan=False) + "\n",
+        encoding="utf-8",
+    )
+    print(json.dumps({
+        "output": str(args.output),
+        "profiles": len(report["profiles"]),
+        "samplesPerArm": args.iterations * args.repetitions,
+    }, sort_keys=True))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
