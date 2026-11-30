@@ -9,7 +9,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from prefetchguard_core.decision import Candidate, OutcomeStatus
+from prefetchguard_core.decision import Candidate, CostEstimate, OutcomeStatus
 from prefetchguard_langchain import LangChainPrefetchAdapter, PolicyBlockedError
 from prefetchguard_policy import EvaluationContext, evaluate_policy, parse_policy
 
@@ -79,6 +79,9 @@ def evaluate_record(record: dict[str, Any]) -> dict[str, Any]:
         predictor_version=candidate_data["predictor"]["version"],
         resource_category=candidate_data["resourceCategory"],
         confidence=candidate_data["confidence"],
+        estimated_costs=tuple(
+            CostEstimate(**item) for item in candidate_data.get("estimatedCosts", [])
+        ),
     )
     retriever = SyntheticRetriever(expected.get("outcomeStatus"), decision_id)
     records = []
