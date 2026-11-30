@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+from datetime import datetime, timezone
 import hashlib
 import json
 from pathlib import Path
@@ -12,6 +13,7 @@ from typing import Any
 from prefetchguard_core.decision import Candidate, CostEstimate, OutcomeStatus
 from prefetchguard_langchain import LangChainPrefetchAdapter, PolicyBlockedError
 from prefetchguard_policy import EvaluationContext, evaluate_policy, parse_policy
+from prefetchguard_provenance import create_decision_bundle, validate_bundle
 
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURE = ROOT / "benchmarks/fixtures/erp/ci.jsonl"
@@ -70,7 +72,9 @@ def evaluate_record(record: dict[str, Any]) -> dict[str, Any]:
         data_saver_mode=context_data.get("dataSaverMode"),
         candidate_age_ms=context_data.get("candidateAgeMs"),
     )
+    evaluation_started_at = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
     evaluated = evaluate_policy(policy, evaluation_context)
+    evaluation_ended_at = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
     decision, policy_context = evaluated.to_core_types()
 
     candidate = Candidate(
