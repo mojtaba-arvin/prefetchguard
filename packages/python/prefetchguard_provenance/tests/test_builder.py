@@ -92,7 +92,10 @@ class ProvenanceBuilderTests(unittest.TestCase):
     def test_missing_outcome_is_awaiting_not_success(self):
         bundle = allowed_bundle()
         bundle["entities"] = [item for item in bundle["entities"] if item["type"] != "outcome"]
-        bundle["activities"] = [item for item in bundle["activities"] if item["type"] != "outcome_observation"]
+        bundle["activities"] = [
+            item for item in bundle["activities"]
+            if item["type"] != "outcome_observation"
+        ]
         bundle["relations"] = [
             item for item in bundle["relations"]
             if item["from"] not in {"observe-1", "outcome-1"}
