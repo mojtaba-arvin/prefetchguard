@@ -1,0 +1,23 @@
+{
+  "schemaVersion": "1.0.0",
+  "policyId": "default-policy",
+  "version": "1",
+  "defaultAction": "deny",
+  "denyList": [
+    "restricted_record"
+  ],
+  "rules": [
+    {
+      "id": "allow-high-confidence",
+      "priority": 10,
+      "enabled": true,
+      "when": {
+        "expression": "candidate.confidence > 0.8"
+      },
+      "then": {
+        "result": "allow",
+        "reasonCode": "confidence_threshold_met"
+      }
+    }
+  ]
+}
