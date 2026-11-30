@@ -65,7 +65,6 @@ def measure(
     include_raw_observations: bool = False,
 ) -> dict[str, Any]:
     raw_observations = []
-    warmup_failures = 0
     for index in range(warmup_iterations):
         started = time.perf_counter_ns()
         status = "success"
@@ -73,7 +72,6 @@ def measure(
             operation()
         except Exception:
             status = "failed"
-            warmup_failures += 1
         if include_raw_observations:
             raw_observations.append({
                 "sampleId": f"{sample_id_prefix}:warmup:{index}",
