@@ -1,0 +1,26 @@
+{
+  "schemaVersion": "1.0.0",
+  "decisionId": "dec-deny-001",
+  "occurredAt": "2026-01-15T10:00:00Z",
+  "candidate": {
+    "candidateId": "cand-002",
+    "predictor": {
+      "name": "synthetic-ranker",
+      "version": "0.1.0"
+    },
+    "resourceCategory": "restricted_record",
+    "confidence": 0.32
+  },
+  "policyContext": {
+    "policyId": "default-policy",
+    "version": "1",
+    "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+  },
+  "decision": {
+    "result": "deny",
+    "reasonCode": "sensitive_resource_denied",
+    "matchedRuleIds": [
+      "deny_restricted"
+    ]
+  }
+}
