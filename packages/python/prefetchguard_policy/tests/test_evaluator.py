@@ -1,9 +1,11 @@
+# ruff: noqa: I001
+
 """Contract and determinism tests for the policy evaluator."""
 
 import json
 import unittest
 
-from prefetchguard_policy import (  # noqa: I001
+from prefetchguard_policy import (
     EvaluationContext,
     PolicyValidationError,
     canonical_policy_sha256,
