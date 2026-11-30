@@ -12,6 +12,13 @@ fail() { echo "FAIL: $1" >&2; exit 1; }
 printf '%s\n' 'feat(core): add predictive prefetch guard' > "$tmp/valid"
 "$validator" "$tmp/valid" && pass "valid commit subject" || fail "valid commit subject"
 
+exact_summary=$(awk 'BEGIN { for (i=0; i<88; i++) printf "a" }')
+printf 'feat(core): %s\n' "$exact_summary" > "$tmp/exact-limit"
+"$validator" "$tmp/exact-limit" && pass "accept exactly 100 characters" || fail "accept exactly 100 characters"
+
+printf '%s\n' 'chore: updates' > "$tmp/vague"
+if "$validator" "$tmp/vague"; then fail "reject vague summary"; else pass "reject vague summary"; fi
+
 printf '%s\n' 'fix: preserve request provenance' > "$tmp/no-scope"
 "$validator" "$tmp/no-scope" && pass "scope is optional" || fail "scope is optional"
 
@@ -45,7 +52,7 @@ if "$validator" "$tmp/commit-2"; then fail "reject invalid non-head PR commit"; 
 
 workflow="$root/.github/workflows/pr-gate.yml"
 grep -q 'github.paginate' "$workflow" || fail "workflow must paginate all PR commits"
-grep -q 'needs: [commit-message-policy]' "$workflow" || fail "aggregate gate must depend on commit-message-policy"
+grep -q 'needs: \[commit-message-policy\]' "$workflow" || fail "aggregate gate must depend on commit-message-policy"
 grep -q 'if: always()' "$workflow" || fail "aggregate gate must run to propagate failures"
 grep -q 'PR_TITLE:' "$workflow" || fail "PR title must enter through an environment variable"
 pass "PR workflow pagination, safe title input, and aggregate dependency contract"
