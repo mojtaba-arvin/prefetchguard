@@ -78,12 +78,14 @@ def create_manifest(
             continue
         relative = path.relative_to(artifact_root).as_posix()
         metadata = artifact_metadata(path)
-        artifacts.append({
-            "path": relative,
-            "sizeBytes": path.stat().st_size,
-            "sha256": sha256_file(path),
-            **metadata,
-        })
+        artifacts.append(
+            {
+                "path": relative,
+                "sizeBytes": path.stat().st_size,
+                "sha256": sha256_file(path),
+                **metadata,
+            }
+        )
     if not artifacts:
         raise ValueError("offline bundle must contain at least one staged artifact")
     if any(item["license"] == "unknown" for item in artifacts):
@@ -139,8 +141,10 @@ def verify_manifest(artifact_root: Path, manifest: dict[str, Any]) -> list[str]:
         if isinstance(size, bool) or not isinstance(size, int) or size < 0:
             errors.append(f"invalid_size:{relative}")
             continue
-        if not isinstance(digest, str) or len(digest) != 64 or any(
-            character not in "0123456789abcdef" for character in digest
+        if (
+            not isinstance(digest, str)
+            or len(digest) != 64
+            or any(character not in "0123456789abcdef" for character in digest)
         ):
             errors.append(f"invalid_sha256:{relative}")
             continue
