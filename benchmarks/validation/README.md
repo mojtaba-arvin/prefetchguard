@@ -8,7 +8,7 @@ This directory defines the minimum evidence envelope for a PrefetchGuard benchma
 
 A result bundle is an immutable directory containing `manifest.json` plus the six artifacts named by the manifest:
 
-- `rawObservations`: UTF-8 JSONL with one unique `sampleId` per observation. Each row declares `phase` (`warmup` or `measured`), `status` (`success`, `failed`, or `missing`), repetition index and `latencyMs` (null when missing).
+- `rawObservations`: UTF-8 JSONL with one unique `sampleId` per observation. Each row declares a metric name, `phase` (`warmup` or `measured`), `status` (`success`, `failed`, or `missing`), repetition index and `latencyMs` (null when missing).
 - `summary`: machine-readable derived results.
 - `configuration`: the complete experiment configuration, including workload and analysis parameters.
 - `analysisScript`: the exact script used to derive the summary.
@@ -30,7 +30,7 @@ Every artifact has a bundle-relative path, byte size and SHA-256 digest. The sou
 
 Classify the overall run and each reported metric separately as `measured`, `synthetic_fixture`, `estimated`, `simulated`, `assumed`, or (for metrics only) `target`. For example, local evaluator latency can be measured while resource cost comes from fixture estimates. Targets are not observations. Synthetic fixtures are not production observations. A bundle's classification and limitations must be preserved in every report derived from it.
 
-The schema and validator prove structural completeness, artifact integrity and sample accounting. They do not prove that a benchmark is unbiased, that hardware is correctly identified, that an analysis script is scientifically sound, or that a performance claim generalizes to production. Review the protocol, workload, baseline, confounders and limitations before interpreting results.
+The deterministic analysis script derives per-metric P50/P95/P99, mean, population variance, throughput and mean resource-use values from the retained raw rows. The summary keeps the original runner report under `details`. The schema and validator prove structural completeness, artifact integrity and per-metric/global sample accounting. They do not prove that a benchmark is unbiased, that hardware is correctly identified, that an analysis script is scientifically sound, or that a performance claim generalizes to production. Review the protocol, workload, baseline, confounders and limitations before interpreting results.
 
 ## Validate a bundle
 
