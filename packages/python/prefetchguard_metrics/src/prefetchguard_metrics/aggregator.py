@@ -106,7 +106,7 @@ def _validate_event(event: Any) -> dict[str, Any]:
 def _merge_duplicate(existing: dict[str, Any], incoming: dict[str, Any]) -> tuple[int, int]:
     old_record = copy.deepcopy(existing["decisionRecord"])
     new_record = copy.deepcopy(incoming["decisionRecord"])
-    old_outcome = old_record.pop("outcome", None)
+    old_record.pop("outcome", None)
     new_outcome = new_record.pop("outcome", None)
     if old_record != new_record:
         raise MetricValidationError("duplicate decisionId contains conflicting decision metadata")
@@ -316,7 +316,9 @@ def aggregate_metrics(
         "reasonCounts": dict(sorted(reason_counts.items())),
         "outcomeCounts": outcomes,
         "cacheHitRate": outcomes["hit"] / denominator_hits if denominator_hits else None,
-        "unusedPrefetchRate": outcomes["unused"] / denominator_unused if denominator_unused else None,
+        "unusedPrefetchRate": (
+            outcomes["unused"] / denominator_unused if denominator_unused else None
+        ),
         "outcomeObservedRate": (
             (total - outcomes["missing"]) / total if total else None
         ),
