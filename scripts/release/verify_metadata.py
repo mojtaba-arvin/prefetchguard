@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import argparse
 import json
-from pathlib import Path
 import sys
 import tomllib
+from pathlib import Path
 
 
 CONTRACT_VERSION_SOURCES = (
@@ -118,7 +118,9 @@ def verify(root: Path) -> dict[str, object]:
         "prefetchguard-core-*.tgz" not in installer
         or "prefetchguard-core-0.1.0.tgz" in installer
     ):
-        raise ValueError("offline installer must resolve the core tarball without a hardcoded version")
+        raise ValueError(
+            "offline installer must resolve the core tarball without a hardcoded version"
+        )
     checked.append(str(installer_path.relative_to(root)))
 
     if not (root / "LICENSE").is_file():
