@@ -48,12 +48,16 @@ class EvaluationContext:
         ):
             raise PolicyValidationError("confidence must be between 0 and 1")
         if self.resource_category is not None and (
-            not isinstance(self.resource_category, str) or not _CATEGORY.fullmatch(self.resource_category)
+            not isinstance(self.resource_category, str)
+            or not _CATEGORY.fullmatch(self.resource_category)
         ):
             raise PolicyValidationError("resource_category must be a category slug")
         if self.data_saver_mode is not None and not isinstance(self.data_saver_mode, bool):
             raise PolicyValidationError("data_saver_mode must be boolean or unknown")
-        for field, value in (("candidate_age_ms", self.candidate_age_ms), ("remaining_ttl_ms", self.remaining_ttl_ms)):
+        for field, value in (
+            ("candidate_age_ms", self.candidate_age_ms),
+            ("remaining_ttl_ms", self.remaining_ttl_ms),
+        ):
             _nonnegative(value, field, optional=True)
         if self.estimated_costs is not None:
             if not isinstance(self.estimated_costs, Mapping):
@@ -147,7 +151,9 @@ def validate_policy(document: Any) -> dict[str, Any]:
     priorities: set[int] = set()
     for rule in rules:
         if not isinstance(rule, dict) or set(rule) != {"id", "priority", "enabled", "when", "then"}:
-            raise PolicyValidationError("each rule must contain id, priority, enabled, when and then only")
+            raise PolicyValidationError(
+                "each rule must contain id, priority, enabled, when and then only"
+            )
         _identifier(rule["id"], "rule id")
         if rule["id"] in ids:
             raise PolicyValidationError("rule IDs must be unique")
