@@ -245,7 +245,7 @@ def _sanitize_candidate(value: Any, config: PrivacyConfig) -> dict[str, Any]:
 def _sanitize_policy(value: Any, config: PrivacyConfig) -> dict[str, Any]:
     source = _object(value, "policyContext", config)
     result = {}
-    _put(result, source, "policyId", config)
+    _put(result, source, "policyId", config, high_cardinality=True)
     _put(result, source, "version", config)
     _put(result, source, "sha256", config)
     return result
