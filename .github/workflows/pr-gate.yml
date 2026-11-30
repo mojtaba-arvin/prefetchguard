@@ -42,6 +42,10 @@ jobs:
               if (subject.endsWith(".")) {
                 throw new Error(`${label}: subject must not end with a period`);
               }
+              const summary = subject.slice(subject.indexOf(": ") + 2);
+              if (["updates", "work", "misc", "fix stuff", "wip"].includes(summary)) {
+                throw new Error(`${label}: subject is too vague`);
+              }
               if (!allowedTypes.has(match[1])) {
                 throw new Error(`${label}: unsupported commit type ${match[1]}`);
               }
