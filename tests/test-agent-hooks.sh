@@ -32,7 +32,7 @@ make_fixture_repo "$clean_repo"
 sh "$clean_repo/scripts/install-agent-hooks.sh"
 [ -x "$clean_repo/.git/hooks/pre-commit" ] || fail "pre-commit hook not installed executable"
 [ -x "$clean_repo/.git/hooks/pre-push" ] || fail "pre-push hook not installed executable"
-sh sh "$clean_repo/scripts/install-agent-hooks.sh" >/dev/null || fail "installer must be idempotent"
+sh "$clean_repo/scripts/install-agent-hooks.sh" >/dev/null || fail "installer must be idempotent"
 pass "clean install and idempotent reinstall"
 
 # A user-owned hook must be preserved, and preflight must avoid partial writes.
