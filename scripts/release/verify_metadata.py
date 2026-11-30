@@ -119,15 +119,61 @@ def verify(root: Path) -> dict[str, object]:
     for relative in PYTHON_VERSION_MODULES:
         path = root / relative
         try:
-            content = path.read_text(encoding="utf-8")
+            source = path.read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError) as exc:
             raise ValueError(f"missing Python runtime version source: {relative}") from exc
-        match = re.search(r'(?m)^__version__ = ["\']([^"\']+)["\']\s*
+        match = re.search(
+            r"""(?m)^__version__ = ["']([^"']+)["']\s*$""",
+            source,
+        )
+        if match is None or match.group(1) != package_version:
+            raise ValueError(f"Python runtime version mismatch: {relative}")
+        checked.append(relative)
+
+    agent_path = root / POLICY_AGENT_VERSION_SOURCE
+    try:
+        agent_source = agent_path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        raise ValueError("provenance policy agent version source is missing") from exc
+    agent_match = re.search(
+        r"""policy_agent_version: str = ["']([^"']+)["']""",
+        agent_source,
+    )
+    if agent_match is None or agent_match.group(1) != package_version:
+        raise ValueError("provenance policy agent version mismatch")
+    checked.append(POLICY_AGENT_VERSION_SOURCE)
+
+    dashboard_path = root / DASHBOARD_MANIFEST
+    try:
+        dashboard = json.loads(dashboard_path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ValueError("dashboard package metadata is invalid") from exc
+    if dashboard.get("version") != package_version:
+        raise ValueError("dashboard package version mismatch")
+    checked.append(DASHBOARD_MANIFEST)
+
+    mcp_test_path = root / MCP_INSTALL_TEST
+    try:
+        mcp_test = mcp_test_path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        raise ValueError("MCP package installation test is missing") from exc
+    if (
+        "packageMetadata.name" not in mcp_test
+        or "packageMetadata.version" not in mcp_test
+        or "prefetchguard-mcp-middleware-0.1.0.tgz" in mcp_test
+    ):
+        raise ValueError(
+            "MCP package installation test must resolve its tarball from package metadata"
+        )
+    checked.append(MCP_INSTALL_TEST)
+
+    for relative in CONTRACT_VERSION_SOURCES:
+        path = root / relative
         try:
-            content = path.read_text(encoding="utf-8")
+            contract_source = path.read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError) as exc:
             raise ValueError(f"missing contract version source: {relative}") from exc
-        if contract_version not in content:
+        if contract_version not in contract_source:
             raise ValueError(f"contract version mismatch: {relative}")
         checked.append(relative)
 
