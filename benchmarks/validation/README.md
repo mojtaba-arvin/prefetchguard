@@ -43,8 +43,8 @@ python benchmarks/validation/validate_result_bundle.py \
   --manifest manifest.json
 ```
 
-The validator does not execute the recorded commands or modify bundle files. It validates the schema, rejects unsafe paths and symlinks, verifies all six artifact sizes and hashes, checks source hashes against the corresponding artifacts, parses the summary/configuration JSON, and reconciles every raw observation with the sample-accounting totals.
+The `Evaluation Evidence Validation` workflow emits both comparative and repeated performance synthetic bundles on PRs and main pushes, replays each bundled analysis command, validates both bundles, and uploads them as a 30-day CI artifact. These artifacts are fixture-derived/local-run evidence, not production performance claims.\n\nThe validator does not execute the recorded commands or modify bundle files. It validates the schema, rejects unsafe paths and symlinks, verifies all six artifact sizes and hashes, checks source hashes against the corresponding artifacts, parses the summary/configuration JSON, and reconciles every raw observation with the sample-accounting totals.
 
 ## Preservation and correction
 
-Store the bundle as a read-only artifact and retain it with the exact source revision and CI run. Never overwrite a previously reported result. A correction creates a new bundle ID and records the reason and superseded bundle reference in the accompanying release/report metadata. Keep failed and inconclusive runs; do not select only favorable repetitions.
+Store the bundle as a read-only artifact and retain it with the exact source revision and CI run. Never overwrite a previously reported result. A correction creates a new bundle ID and includes `correction.supersedesBundleId`, `correction.supersedesManifestSha256`, and a non-empty `correction.reason` in the new manifest. The bundle builder requires the superseded bundle to validate and records the exact prior manifest hash; it never changes the original bundle. Keep failed and inconclusive runs; do not select only favorable repetitions.
