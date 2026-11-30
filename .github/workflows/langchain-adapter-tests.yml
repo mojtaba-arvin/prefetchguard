@@ -1,0 +1,31 @@
+name: LangChain Adapter Tests
+
+on:
+  pull_request:
+    paths:
+      - "packages/adapters/python/langchain/**"
+      - "packages/python/prefetchguard_core/**"
+      - ".github/workflows/langchain-adapter-tests.yml"
+  push:
+    branches: [main]
+    paths:
+      - "packages/adapters/python/langchain/**"
+      - "packages/python/prefetchguard_core/**"
+      - ".github/workflows/langchain-adapter-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  langchain-adapter-tests:
+    name: langchain-adapter-tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install shared core and adapter
+        run: python -m pip install -e packages/python/prefetchguard_core -e packages/adapters/python/langchain
+      - name: Run fake retriever contract tests
+        run: python -m unittest discover -s packages/adapters/python/langchain/tests -v
