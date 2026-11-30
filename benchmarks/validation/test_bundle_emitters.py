@@ -56,6 +56,11 @@ class EvidenceBundleEmitterTests(unittest.TestCase):
             self.assertTrue(result["valid"])
             self.assertEqual(result["artifactsVerified"], 9)
             manifest = json.loads((bundle / "manifest.json").read_text(encoding="utf-8"))
+            dataset = json.loads((bundle / "dataset-manifest.json").read_text(encoding="utf-8"))
+            self.assertEqual(dataset["sourceCommit"], manifest["source"]["commit"])
+            self.assertEqual(dataset["workload"]["sha256"], manifest["source"]["workloadSha256"])
+            self.assertEqual(dataset["generator"]["sha256"], manifest["artifacts"]["generator"]["sha256"])
+            self.assertIn("resultSchema", manifest["artifacts"])
             self.assertEqual(manifest["sampleAccounting"]["measuredSamples"], repetitions * samples_per_repetition)
             summary_path = bundle / "summary.json"
             replay_path = bundle / "summary.recomputed.json"
