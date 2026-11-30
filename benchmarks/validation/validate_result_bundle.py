@@ -233,6 +233,13 @@ def validate_bundle(root: str | Path, manifest_name: str = "manifest.json") -> d
         )
         raise ValueError(f"bundle schema validation failed: {detail}")
 
+    correction = manifest.get("correction")
+    if correction is not None:
+        if correction["supersedesBundleId"] == manifest["bundleId"]:
+            raise ValueError("a corrected bundle cannot supersede itself")
+        if not correction["reason"].strip():
+            raise ValueError("correction reason must contain non-whitespace text")
+
     artifacts = _verify_artifacts(root_path, manifest)
     _load_json_object(artifacts["configuration"], "configuration artifact")
     counts = _validate_observations(artifacts["rawObservations"], manifest["sampleAccounting"])
