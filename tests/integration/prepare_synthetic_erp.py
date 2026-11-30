@@ -244,12 +244,17 @@ def main() -> int:
         "".join(json.dumps(item["provenanceBundle"], sort_keys=True) + "\n" for item in results),
         encoding="utf-8",
     )
-    print(json.dumps({
-        "records": len(results),
-        "decisions": str(args.output),
-        "langchainRecords": str(args.records_output),
-        "provenanceBundles": str(args.provenance_output),
-    }, sort_keys=True))
+    print(
+        json.dumps(
+            {
+                "records": len(results),
+                "decisions": str(args.output),
+                "langchainRecords": str(args.records_output),
+                "provenanceBundles": str(args.provenance_output),
+            },
+            sort_keys=True,
+        )
+    )
     return 0
 
 
