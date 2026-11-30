@@ -3,17 +3,16 @@
 from __future__ import annotations
 
 import argparse
-from datetime import datetime, timezone
 import json
-from pathlib import Path
 import re
 import sys
-from urllib.parse import quote
 import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+from urllib.parse import quote
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT))
-from scripts.offline.bundle_manifest import verify_manifest
+sys.path.insert(0, str(ROOT)
 
 
 def _purl(kind: str, name: str, version: str) -> str:
@@ -32,6 +31,8 @@ def generate_sbom(
     package_version: str,
     contract_version: str,
 ) -> dict:
+    from scripts.offline.bundle_manifest import verify_manifest
+
     errors = verify_manifest(artifact_root, manifest)
     if errors:
         raise ValueError(f"offline artifact manifest failed verification: {errors}")
@@ -43,9 +44,10 @@ def generate_sbom(
         digest = item.get("sha256")
         kind = item.get("kind")
         relative = item.get("path")
-        if not all(isinstance(value, str) and value for value in (
-            name, version, license_name, digest, kind, relative
-        )):
+        if not all(
+            isinstance(value, str) and value
+            for value in (name, version, license_name, digest, kind, relative)
+        ):
             raise ValueError("artifact manifest entries must contain complete package metadata")
         purl = _purl(kind, name, version)
         license_entry = (
