@@ -1,0 +1,74 @@
+name: Offline Deployment Verification
+
+on:
+  pull_request:
+    paths:
+      - "scripts/offline/**"
+      - "deploy/offline/**"
+      - "packages/python/**"
+      - "packages/typescript/**"
+      - "packages/adapters/typescript/**"
+      - "services/collector/**"
+      - "apps/dashboard/**"
+      - ".github/workflows/offline-deployment.yml"
+  push:
+    branches: [main]
+    paths:
+      - "scripts/offline/**"
+      - "deploy/offline/**"
+      - "packages/python/**"
+      - "packages/typescript/**"
+      - "packages/adapters/typescript/**"
+      - "services/collector/**"
+      - "apps/dashboard/**"
+      - ".github/workflows/offline-deployment.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  manifest-tests:
+    name: offline-manifest-tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Test bundle manifest tooling
+        run: python -m unittest discover -s scripts/offline -p "test_*.py" -v
+
+  network-isolated-smoke:
+    name: network-isolated-offline-smoke
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Stage wheels, compiled packages and runtime artifacts
+        run: bash scripts/offline/prepare_bundle.sh
+      - name: Pull test runtimes before isolation
+        run: |
+          docker pull python:3.12-slim
+          docker pull node:22-slim
+      - name: Run Python install and tests with networking disabled
+        run: |
+          docker run --rm --network none \
+            -v "$GITHUB_WORKSPACE:/workspace" -w /workspace \
+            python:3.12-slim bash scripts/offline/install_and_test.sh python
+      - name: Run TypeScript and dashboard tests with networking disabled
+        run: |
+          docker run --rm --network none \
+            -v "$GITHUB_WORKSPACE:/workspace" -w /workspace \
+            node:22-slim bash scripts/offline/install_and_test.sh node
+      - name: Upload generated offline bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: prefetchguard-offline-bundle
+          path: deploy/offline/prefetchguard-offline-bundle.tar.gz
+          if-no-files-found: error
+          retention-days: 14
