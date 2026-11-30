@@ -1,0 +1,208 @@
+"""Validate immutable evaluation bundle artifacts, hashes and sample accounting."""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import math
+from pathlib import Path, PurePosixPath
+from typing import Any
+
+from jsonschema import Draft202012Validator, FormatChecker
+
+SCHEMA_PATH = Path(__file__).with_name("result-bundle.schema.json")
+
+
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _artifact_path(root: Path, relative: str) -> Path:
+    if "\\" in relative or ":" in relative:
+        raise ValueError(f"unsafe artifact path: {relative}")
+    parsed = PurePosixPath(relative)
+    if parsed.is_absolute() or not parsed.parts or any(part in {"", ".", ".."} for part in parsed.parts):
+        raise ValueError(f"unsafe artifact path: {relative}")
+    candidate = root
+    for part in parsed.parts:
+        candidate = candidate / part
+        if candidate.is_symlink():
+            raise ValueError(f"artifact path contains a symlink: {relative}")
+    resolved = candidate.resolve(strict=True)
+    try:
+        resolved.relative_to(root)
+    except ValueError as exc:
+        raise ValueError(f"artifact path escapes bundle root: {relative}") from exc
+    if not resolved.is_file():
+        raise ValueError(f"artifact is not a regular file: {relative}")
+    return resolved
+
+
+def _verify_artifacts(root: Path, manifest: dict[str, Any]) -> dict[str, Path]:
+    resolved: dict[str, Path] = {}
+    for name, metadata in manifest["artifacts"].items():
+        path = _artifact_path(root, metadata["path"])
+        size = path.stat().st_size
+        if size != metadata["sizeBytes"]:
+            raise ValueError(f"artifact size mismatch: {name}")
+        digest = _sha256(path)
+        if digest != metadata["sha256"]:
+            raise ValueError(f"artifact SHA-256 mismatch: {name}")
+        resolved[name] = path
+
+    source = manifest["source"]
+    for source_key, artifact_key in (
+        ("configurationSha256", "configuration"),
+        ("dependencyLockSha256", "dependencyLock"),
+        ("workloadSha256", "workload"),
+    ):
+        if source[source_key] != manifest["artifacts"][artifact_key]["sha256"]:
+            raise ValueError(f"source hash does not match {artifact_key} artifact")
+    return resolved
+
+
+def _load_json_object(path: Path, label: str) -> dict[str, Any]:
+    try:
+        value = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ValueError(f"{label} must be valid UTF-8 JSON") from exc
+    if not isinstance(value, dict):
+        raise ValueError(f"{label} must contain a JSON object")
+    return value
+
+
+def _validate_observations(path: Path, accounting: dict[str, int]) -> dict[str, int]:
+    counts = {
+        "warmup": 0,
+        "warmupFailures": 0,
+        "measured": 0,
+        "success": 0,
+        "failed": 0,
+        "missing": 0,
+    }
+    seen: set[str] = set()
+    per_repetition: dict[int, int] = {}
+    repetitions = accounting["repetitions"]
+    samples_per_repetition = accounting["samplesPerRepetition"]
+
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except (OSError, UnicodeDecodeError) as exc:
+        raise ValueError("raw observations must be readable UTF-8 JSONL") from exc
+    for line_number, line in enumerate(lines, 1):
+        if not line.strip():
+            raise ValueError(f"blank raw observation at line {line_number}")
+        try:
+            item = json.loads(line)
+        except json.JSONDecodeError as exc:
+            raise ValueError(f"invalid raw observation JSON at line {line_number}") from exc
+        if not isinstance(item, dict):
+            raise ValueError(f"raw observation at line {line_number} must be an object")
+        sample_id = item.get("sampleId")
+        phase = item.get("phase")
+        status = item.get("status")
+        repetition = item.get("repetition")
+        latency = item.get("latencyMs")
+        if not isinstance(sample_id, str) or not sample_id or sample_id in seen:
+            raise ValueError(f"missing or duplicate sampleId at line {line_number}")
+        seen.add(sample_id)
+        if phase not in {"warmup", "measured"}:
+            raise ValueError(f"invalid sample phase at line {line_number}")
+        if status not in {"success", "failed", "missing"}:
+            raise ValueError(f"invalid sample status at line {line_number}")
+        if isinstance(repetition, bool) or not isinstance(repetition, int) or repetition < 0:
+            raise ValueError(f"invalid repetition at line {line_number}")
+        if latency is not None and (
+            isinstance(latency, bool)
+            or not isinstance(latency, (int, float))
+            or not math.isfinite(latency)
+            or latency < 0
+        ):
+            raise ValueError(f"invalid latencyMs at line {line_number}")
+        if status == "success" and latency is None:
+            raise ValueError(f"successful sample lacks latencyMs at line {line_number}")
+        if status == "missing" and latency is not None:
+            raise ValueError(f"missing observation must have null latencyMs at line {line_number}")
+
+        if phase == "warmup":
+            counts["warmup"] += 1
+            if status == "failed":
+                counts["warmupFailures"] += 1
+            continue
+
+        if repetition >= repetitions:
+            raise ValueError(f"measured sample repetition is out of range at line {line_number}")
+        counts["measured"] += 1
+        per_repetition[repetition] = per_repetition.get(repetition, 0) + 1
+        counts[status] += 1
+
+    if counts["warmup"] != accounting["warmupSamples"]:
+        raise ValueError("warmup sample count does not match raw observations")
+    if counts["warmupFailures"] != accounting["warmupFailures"]:
+        raise ValueError("warmup failure count does not match raw observations")
+    if counts["measured"] != accounting["measuredSamples"]:
+        raise ValueError("measured sample count does not match raw observations")
+    if counts["success"] != accounting["successfulSamples"]:
+        raise ValueError("successful sample count does not match raw observations")
+    if counts["failed"] != accounting["failedSamples"]:
+        raise ValueError("failed sample count does not match raw observations")
+    if counts["missing"] != accounting["missingObservations"]:
+        raise ValueError("missing observation count does not match raw observations")
+    if counts["measured"] != repetitions * samples_per_repetition:
+        raise ValueError("measured sample count must equal repetitions × samplesPerRepetition")
+    if any(per_repetition.get(index, 0) != samples_per_repetition for index in range(repetitions)):
+        raise ValueError("each repetition must contain exactly samplesPerRepetition observations")
+    if counts["success"] + counts["failed"] + counts["missing"] != counts["measured"]:
+        raise ValueError("measured observations are not fully accounted for")
+    return counts
+
+
+def validate_bundle(root: str | Path, manifest_name: str = "manifest.json") -> dict[str, Any]:
+    root_path = Path(root).resolve(strict=True)
+    manifest_path = _artifact_path(root_path, manifest_name)
+    manifest = _load_json_object(manifest_path, "bundle manifest")
+    schema = _load_json_object(SCHEMA_PATH, "result bundle schema")
+    errors = sorted(
+        Draft202012Validator(schema, format_checker=FormatChecker()).iter_errors(manifest),
+        key=lambda error: list(error.absolute_path),
+    )
+    if errors:
+        detail = "; ".join(
+            f"{'/'.join(str(part) for part in error.absolute_path) or '<root>'}: {error.message}"
+            for error in errors
+        )
+        raise ValueError(f"bundle schema validation failed: {detail}")
+
+    artifacts = _verify_artifacts(root_path, manifest)
+    _load_json_object(artifacts["summary"], "summary artifact")
+    _load_json_object(artifacts["configuration"], "configuration artifact")
+    counts = _validate_observations(artifacts["rawObservations"], manifest["sampleAccounting"])
+    return {
+        "valid": True,
+        "bundleId": manifest["bundleId"],
+        "sourceCommit": manifest["source"]["commit"],
+        "artifactsVerified": len(artifacts),
+        "sampleAccounting": counts,
+    }
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--root", type=Path, required=True, help="result bundle directory")
+    parser.add_argument("--manifest", default="manifest.json", help="manifest path relative to --root")
+    args = parser.parse_args(argv)
+    try:
+        result = validate_bundle(args.root, args.manifest)
+    except (OSError, ValueError) as exc:
+        parser.error(str(exc))
+    print(json.dumps(result, sort_keys=True))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
