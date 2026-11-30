@@ -146,6 +146,8 @@ def create_bundle(
         "schemaVersion": "1.0.0",
         "datasetId": workload_id,
         "classification": overall_evidence,
+        "origin": "generated",
+        "license": "project-generated",
         "sourceCommit": source_commit,
         "workload": {
             "path": workload_filename,
