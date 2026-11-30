@@ -49,9 +49,7 @@ class AuditExportTests(unittest.TestCase):
             (ROOT / "schemas/decision/decision-record.schema.json").read_text(encoding="utf-8")
         )
         provenance = json.loads(
-            (ROOT / "schemas/provenance/provenance-bundle.schema.json").read_text(
-                encoding="utf-8"
-            )
+            (ROOT / "schemas/provenance/provenance-bundle.schema.json").read_text(encoding="utf-8")
         )
         self.assertEqual(DECISION_RECORD_SCHEMA, decision)
         self.assertEqual(PROVENANCE_BUNDLE_SCHEMA, provenance)
