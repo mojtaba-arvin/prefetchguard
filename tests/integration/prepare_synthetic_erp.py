@@ -1,0 +1,161 @@
+"""Evaluate synthetic ERP fixtures and exercise the Python LangChain adapter."""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+from pathlib import Path
+from typing import Any
+
+from prefetchguard_core.decision import Candidate, OutcomeStatus
+from prefetchguard_langchain import LangChainPrefetchAdapter, PolicyBlockedError
+from prefetchguard_policy import EvaluationContext, evaluate_policy, parse_policy
+
+ROOT = Path(__file__).resolve().parents[2]
+FIXTURE = ROOT / "benchmarks/fixtures/erp/ci.jsonl"
+OUTCOMES = {
+    "hit": OutcomeStatus.HIT,
+    "miss": OutcomeStatus.MISS,
+    "unused": OutcomeStatus.UNUSED,
+}
+
+
+class SyntheticRetriever:
+    def __init__(self, outcome: str | None, decision_id: str):
+        self.outcome = outcome
+        self.decision_id = decision_id
+        self.calls = 0
+
+    def invoke(self):
+        self.calls += 1
+        if self.outcome == "miss":
+            return []
+        return [{"opaqueResultId": f"synthetic-result-{self.decision_id}"}]
+
+
+def load_fixture() -> list[dict[str, Any]]:
+    records = []
+    for line_number, line in enumerate(FIXTURE.read_text(encoding="utf-8").splitlines(), 1):
+        try:
+            record = json.loads(line)
+        except json.JSONDecodeError as exc:
+            raise ValueError(f"invalid ERP fixture JSON on line {line_number}") from exc
+        if not isinstance(record, dict) or record.get("entity", {}).get("synthetic") is not True:
+            raise ValueError(f"ERP fixture line {line_number} is not a synthetic record")
+        records.append(record)
+    if not records:
+        raise ValueError("synthetic ERP fixture is empty")
+    return records
+
+
+def evaluate_record(record: dict[str, Any]) -> dict[str, Any]:
+    candidate_data = record["candidate"]
+    expected = record["expected"]
+    decision_id = expected["decisionId"]
+    policy_text = json.dumps(record["policy"], sort_keys=True, separators=(",", ":"))
+    policy = parse_policy(policy_text)
+    context_data = record["evaluationContext"]
+    estimated_costs = {
+        item["resource"]: (item["amount"], item["unit"])
+        for item in candidate_data.get("estimatedCosts", [])
+    }
+    evaluation_context = EvaluationContext(
+        confidence=candidate_data.get("confidence"),
+        resource_category=candidate_data.get("resourceCategory"),
+        estimated_costs=estimated_costs,
+        data_saver_mode=context_data.get("dataSaverMode"),
+        candidate_age_ms=context_data.get("candidateAgeMs"),
+    )
+    evaluated = evaluate_policy(policy, evaluation_context)
+    decision, policy_context = evaluated.to_core_types()
+
+    candidate = Candidate(
+        candidate_id=candidate_data["candidateId"],
+        predictor_name=candidate_data["predictor"]["name"],
+        predictor_version=candidate_data["predictor"]["version"],
+        resource_category=candidate_data["resourceCategory"],
+        confidence=candidate_data["confidence"],
+    )
+    retriever = SyntheticRetriever(expected.get("outcomeStatus"), decision_id)
+    records = []
+    adapter = LangChainPrefetchAdapter(
+        retriever,
+        lambda _candidate, _policy: decision,
+        on_record=records.append,
+        outcome_classifier=lambda _result: OUTCOMES.get(
+            expected.get("outcomeStatus"), OutcomeStatus.UNKNOWN
+        ),
+    )
+
+    blocked = False
+    try:
+        adapter.invoke(candidate, policy_context, retriever.invoke)
+    except PolicyBlockedError:
+        blocked = True
+
+    expected_result = expected["result"]
+    if decision.result != expected_result:
+        raise AssertionError(f"{decision_id}: policy result differs from fixture expectation")
+    if decision.reason_code != expected["reasonCode"]:
+        raise AssertionError(f"{decision_id}: policy reason code differs from fixture expectation")
+    should_execute = expected_result == "allow"
+    if blocked == should_execute or retriever.calls != int(should_execute):
+        raise AssertionError(f"{decision_id}: LangChain adapter execution gate was violated")
+    if len(records) != 1 or records[0].decision.result != expected_result:
+        raise AssertionError(f"{decision_id}: missing or inconsistent LangChain decision record")
+    if should_execute and records[0].outcome.status != OUTCOMES[expected["outcomeStatus"]]:
+        raise AssertionError(f"{decision_id}: LangChain outcome classification differs")
+    if not should_execute and records[0].outcome is not None:
+        raise AssertionError(f"{decision_id}: denied prefetch unexpectedly has an outcome")
+
+    serialized = json.dumps(records[0].to_dict(), sort_keys=True)
+    entity = record["entity"]
+    if entity["id"] in serialized or "businessUnit" in serialized or "regionCode" in serialized:
+        raise AssertionError(f"{decision_id}: entity data escaped into the decision record")
+
+    policy_digest = hashlib.sha256(policy_text.encode("utf-8")).hexdigest()
+    if policy_context.sha256 != policy_digest:
+        raise AssertionError(f"{decision_id}: policy context hash is not canonical")
+    return {
+        "decisionId": decision_id,
+        "decisionResult": decision.result,
+        "reasonCode": decision.reason_code,
+        "candidate": {
+            "candidateId": candidate.candidate_id,
+            "predictorName": candidate.predictor_name,
+            "predictorVersion": candidate.predictor_version,
+            "resourceCategory": candidate.resource_category,
+            "confidence": candidate.confidence,
+            "estimatedCosts": candidate_data.get("estimatedCosts", []),
+        },
+        "policyContext": {
+            "policyId": policy_context.policy_id,
+            "version": policy_context.version,
+            "sha256": policy_context.sha256,
+        },
+        "handlerInvoked": should_execute,
+        "fixtureOutcome": expected.get("outcomeStatus"),
+    }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--output",
+        type=Path,
+        default=Path("/tmp/prefetchguard-synthetic-erp-decisions.jsonl"),
+    )
+    args = parser.parse_args()
+    results = [evaluate_record(record) for record in load_fixture()]
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_text(
+        "".join(json.dumps(item, sort_keys=True) + "\n" for item in results),
+        encoding="utf-8",
+    )
+    print(json.dumps({"records": len(results), "output": str(args.output)}, sort_keys=True))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
