@@ -222,7 +222,7 @@ rules:
             validate_policy(wrong_unit)
 
     def test_embedded_schema_matches_canonical_repository_contract(self):
-        root = Path(__file__).resolve().parents[3]
+        root = Path(__file__).resolve().parents[4]
         canonical = json.loads(
             (root / "schemas/policy/policy-document.schema.json").read_text(
                 encoding="utf-8"
