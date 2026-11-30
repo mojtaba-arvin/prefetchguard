@@ -69,6 +69,8 @@ def create_bundle(
     metric_units: dict[str, str],
     limitations: list[str],
     workload_filename: str = "workload.jsonl",
+    generator_bytes: bytes,
+    generator_filename: str = "generator.py",
     supersedes_manifest: str | Path | None = None,
     correction_reason: str | None = None,
 ) -> dict[str, Any]:
@@ -76,8 +78,12 @@ def create_bundle(
         raise ValueError("evidence bundles require an exact 40- or 64-character source commit SHA")
     if not raw_observations:
         raise ValueError("evidence bundles require retained raw observations")
+    if not workload_bytes or not generator_bytes:
+        raise ValueError("workload and generator artifacts must not be empty")
     if Path(workload_filename).name != workload_filename or workload_filename in {"", ".", ".."}:
         raise ValueError("workload filename must be a safe bundle-relative filename")
+    if Path(generator_filename).name != generator_filename or generator_filename in {"", ".", ".."}:
+        raise ValueError("generator filename must be a safe bundle-relative filename")
 
     if (supersedes_manifest is None) != (correction_reason is None):
         raise ValueError("supersedes_manifest and correction_reason must be provided together")
@@ -108,6 +114,10 @@ def create_bundle(
         encoding="utf-8",
     )
     (root / workload_filename).write_bytes(workload_bytes)
+    (root / generator_filename).write_bytes(generator_bytes)
+    (root / "schemas").mkdir(parents=True, exist_ok=True)
+    schema_source = Path(__file__).with_name("result-bundle.schema.json")
+    (root / "schemas" / "result-bundle.schema.json").write_bytes(schema_source.read_bytes())
     (root / "dependency-lock.txt").write_text(dependency_snapshot(), encoding="utf-8")
     analysis_source = Path(__file__).with_name("analyze_observations.py")
     (root / "analysis" / "analyze_observations.py").write_bytes(analysis_source.read_bytes())
@@ -130,7 +140,25 @@ def create_bundle(
     finished_at = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
     lock_hash = _sha256((root / "dependency-lock.txt").read_bytes())
     workload_hash = _sha256(workload_bytes)
+    generator_hash = _sha256(generator_bytes)
     configuration_hash = _sha256(config_path.read_bytes())
+    dataset_manifest = {
+        "schemaVersion": "1.0.0",
+        "datasetId": workload_id,
+        "classification": overall_evidence,
+        "sourceCommit": source_commit,
+        "workload": {
+            "path": workload_filename,
+            "sizeBytes": len(workload_bytes),
+            "sha256": workload_hash,
+        },
+        "generator": {
+            "path": generator_filename,
+            "sizeBytes": len(generator_bytes),
+            "sha256": generator_hash,
+        },
+    }
+    (root / "dataset-manifest.json").write_bytes(_json_bytes(dataset_manifest))
     artifact_metadata = {
         "rawObservations": _artifact(root, "raw-observations.jsonl"),
         "summary": _artifact(root, "summary.json"),
@@ -138,6 +166,9 @@ def create_bundle(
         "analysisScript": _artifact(root, "analysis/analyze_observations.py"),
         "dependencyLock": _artifact(root, "dependency-lock.txt"),
         "workload": _artifact(root, workload_filename),
+        "generator": _artifact(root, generator_filename),
+        "datasetManifest": _artifact(root, "dataset-manifest.json"),
+        "resultSchema": _artifact(root, "schemas/result-bundle.schema.json"),
     }
     measured_success = sum(row.get("status") == "success" for row in measured)
     measured_failed = sum(row.get("status") == "failed" for row in measured)
