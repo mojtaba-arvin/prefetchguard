@@ -73,7 +73,7 @@ class DecisionSdkTests(unittest.TestCase):
             self.candidate,
             self.policy,
             self.decision,
-            adapter=AdapterAction("fixture-adapter", "1.0.0", "action-001"),
+            adapter=AdapterAction("fixture-adapter", "1.0.0", "act-001"),
             outcome=Outcome(
                 OutcomeStatus.HIT,
                 "2026-01-15T10:00:01Z",
