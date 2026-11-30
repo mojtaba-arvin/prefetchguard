@@ -97,14 +97,6 @@ def _iso_timestamp(clock: Callable[[], datetime]) -> str:
     return value.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
 
 
-def _error_code(error: BaseException) -> str:
-    if isinstance(error, asyncio.TimeoutError):
-        return "adapter_timeout"
-    if isinstance(error, asyncio.CancelledError):
-        return "request_cancelled"
-    return "adapter_error"
-
-
 class LangChainPrefetchAdapter:
     """Gate retriever callbacks and emit metadata-only core decision records."""
 
@@ -183,7 +175,7 @@ class LangChainPrefetchAdapter:
         return create_decision_record(candidate, policy_context, decision, **options)
 
     def _adapter_action(self) -> AdapterAction:
-        action_id = (self.id_provider or uuid.uuid4)()
+        action_id = self.id_provider() if self.id_provider else str(uuid.uuid4())
         return AdapterAction(
             name="langchain_retriever",
             version=self._langchain_version_or_adapter(),
