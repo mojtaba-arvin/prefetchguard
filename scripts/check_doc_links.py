@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Check repository-local Markdown links without fetching remote resources."""
+
 from __future__ import annotations
 
 import re
@@ -25,9 +26,7 @@ def check_file(path: Path) -> list[str]:
     errors: list[str] = []
     in_fence = False
     fence_char = ""
-    for line_number, line in enumerate(
-        path.read_text(encoding="utf-8").splitlines(), 1
-    ):
+    for line_number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
         marker = FENCE.match(line)
         if marker:
             current = marker.group(1)[0]
