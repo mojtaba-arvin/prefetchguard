@@ -58,6 +58,8 @@ class EvidenceBundleEmitterTests(unittest.TestCase):
             manifest = json.loads((bundle / "manifest.json").read_text(encoding="utf-8"))
             dataset = json.loads((bundle / "dataset-manifest.json").read_text(encoding="utf-8"))
             self.assertEqual(dataset["sourceCommit"], manifest["source"]["commit"])
+            self.assertEqual(dataset["origin"], "generated")
+            self.assertEqual(dataset["license"], "project-generated")
             self.assertEqual(dataset["workload"]["sha256"], manifest["source"]["workloadSha256"])
             self.assertEqual(dataset["generator"]["sha256"], manifest["artifacts"]["generator"]["sha256"])
             self.assertIn("resultSchema", manifest["artifacts"])
