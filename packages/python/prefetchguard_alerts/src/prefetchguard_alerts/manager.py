@@ -361,13 +361,25 @@ class AlertManager:
             if self._closed:
                 return all(not worker.is_alive() for worker in self._workers)
             self._closed = True
-        drained = self.flush(timeout) if wait else False
-        if wait and drained:
+        if wait:
+            drained = self.flush(timeout)
+            if not drained:
+                return False
             for _ in self._workers:
                 self._queue.put(None)
             for worker in self._workers:
                 worker.join(timeout)
-        return drained and all(not worker.is_alive() for worker in self._workers)
+            return all(not worker.is_alive() for worker in self._workers)
+
+        def stop_after_drain() -> None:
+            self._queue.join()
+            for _ in self._workers:
+                self._queue.put(None)
+
+        threading.Thread(
+            target=stop_after_drain, name="prefetchguard-alert-shutdown", daemon=True
+        ).start()
+        return False
 
     def __enter__(self) -> "AlertManager":
         return self
