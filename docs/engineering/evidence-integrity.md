@@ -39,6 +39,8 @@ Each empirical run must retain:
 
 Do not place secrets, personal data, prompts, customer content, or credentials in manifests.
 
+The versioned [result-bundle protocol and validator](../../benchmarks/validation/README.md) define the machine-readable envelope. The comparative and performance runners can emit immutable bundles with `--bundle-dir`; both retain per-metric raw observations and a deterministic analysis command. Validate each bundle before citing it as evidence.
+
 ## Analysis and reporting
 - Report sample counts, denominators, units, P50/P95/P99 where relevant, and uncertainty/variance.
 - Explain missing data, failed runs, outliers, and exclusions; never silently discard them.
