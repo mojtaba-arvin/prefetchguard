@@ -7,6 +7,7 @@ Governance and observability layer for predictive prefetching across RAG, MCP, a
 Read [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md) before making changes.
 
 - [Product boundaries](docs/product/product-boundaries.md)
+- [Architecture RFC](docs/architecture/architecture-rfc.md)
 - [Architecture decisions](docs/architecture/architecture-decisions.md)
 - [Parallel development policy](docs/engineering/parallel-development.md)
 - [Evidence integrity](docs/engineering/evidence-integrity.md)
