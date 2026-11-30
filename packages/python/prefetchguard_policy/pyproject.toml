@@ -7,7 +7,7 @@ name = "prefetchguard-policy"
 version = "0.1.0"
 description = "PrefetchGuard policy package"
 requires-python = ">=3.10"
-license = { text = "MIT" }
+license = "MIT"
 dependencies = []
 
 [tool.setuptools]
