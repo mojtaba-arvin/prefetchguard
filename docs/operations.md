@@ -16,7 +16,7 @@ Metrics must retain their denominator and loaded-sample boundary. Precision/reca
 
 ## Audit and retention
 
-The OSS audit package is under development in [PR #87](https://github.com/mojtaba-arvin/prefetchguard/pull/87). Until merged and released, treat its branch as preview code. The intended boundary is schema-validated JSONL export, hash-chain integrity, optional caller-managed signatures and export-before-delete for the local collector store. It is not WORM storage, secure erasure, legal hold or an Enterprise archive.
+The OSS audit package is available under [packages/python/prefetchguard_audit](../packages/python/prefetchguard_audit/README.md). It provides schema-validated JSONL export, hash-chain integrity, optional caller-managed signatures and export-before-delete for the local collector store. It is not WORM storage, secure erasure, legal hold or an Enterprise archive.
 
 ## Alerts
 
