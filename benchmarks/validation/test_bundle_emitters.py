@@ -17,6 +17,7 @@ sys.path.insert(0, str(ROOT / "benchmarks" / "performance"))
 from run_experiment import load_jsonl, run_experiment
 from run_benchmark import make_policy, run_benchmark
 from create_result_bundle import create_bundle
+from validate_result_bundle import validate_bundle
 
 FIXTURE = ROOT / "benchmarks" / "fixtures" / "erp" / "ci.jsonl"
 
@@ -114,6 +115,53 @@ class EvidenceBundleEmitterTests(unittest.TestCase):
             repetitions=1,
             samples_per_repetition=3 * len(records),
         )
+
+
+    def test_comparative_cli_emits_a_valid_bundle(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            output = Path(temporary) / "report.json"
+            bundle = Path(temporary) / "bundle"
+            subprocess.run(
+                [
+                    sys.executable,
+                    str(ROOT / "benchmarks" / "experiments" / "run_experiment.py"),
+                    "--workload", str(FIXTURE),
+                    "--output", str(output),
+                    "--source-commit", "a" * 40,
+                    "--warmup-iterations", "1",
+                    "--bundle-dir", str(bundle),
+                ],
+                cwd=ROOT,
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            self.assertTrue(output.is_file())
+            self.assertTrue(validate_bundle(bundle)["valid"])
+
+    def test_performance_cli_emits_a_valid_bundle(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            output = Path(temporary) / "report.json"
+            bundle = Path(temporary) / "bundle"
+            subprocess.run(
+                [
+                    sys.executable,
+                    str(ROOT / "benchmarks" / "performance" / "run_benchmark.py"),
+                    "--iterations", "2",
+                    "--repetitions", "2",
+                    "--warmup-iterations", "1",
+                    "--complexities", "0,1",
+                    "--output", str(output),
+                    "--source-commit", "a" * 40,
+                    "--bundle-dir", str(bundle),
+                ],
+                cwd=ROOT,
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            self.assertTrue(output.is_file())
+            self.assertTrue(validate_bundle(bundle)["valid"])
 
     def test_performance_runner_emits_repeated_profile_observations_and_bundle(self):
         report = run_benchmark(
