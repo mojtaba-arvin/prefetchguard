@@ -6,7 +6,7 @@ from pathlib import Path
 PACKAGE_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PACKAGE_ROOT / "src"))
 
-from prefetchguard_privacy import (
+from prefetchguard_privacy import (  # noqa: E402
     PrivacyConfig,
     PrivacyError,
     pseudonymize,
@@ -16,7 +16,13 @@ from prefetchguard_privacy import (
 )
 
 
-FIXTURE = Path(__file__).resolve().parents[4] / "tests" / "fixtures" / "privacy" / "decision-with-sensitive-data.json"
+FIXTURE = (
+    Path(__file__).resolve().parents[4]
+    / "tests"
+    / "fixtures"
+    / "privacy"
+    / "decision-with-sensitive-data.json"
+)
 PROVENANCE_FIXTURE = (
     Path(__file__).resolve().parents[4]
     / "schemas"
@@ -66,7 +72,10 @@ class PrivacyFilterTests(unittest.TestCase):
             PrivacyConfig(include_high_cardinality=True),
         )
         self.assertEqual(result["decisionId"], self.record["decisionId"])
-        self.assertEqual(result["candidate"]["candidateId"], self.record["candidate"]["candidateId"])
+        self.assertEqual(
+            result["candidate"]["candidateId"],
+            self.record["candidate"]["candidateId"],
+        )
 
     def test_provenance_requires_identifier_strategy_and_preserves_links(self):
         bundle = json.loads(PROVENANCE_FIXTURE.read_text(encoding="utf-8"))
