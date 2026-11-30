@@ -104,7 +104,7 @@ class LangChainPrefetchAdapter:
         retriever: Any,
         policy_evaluator: Callable[
             [Candidate, PolicyContext],
-            Decision | Mapping[str, Any] | Awaitable[Decision | Mapping[str, Any]],
+            Decision | Awaitable[Decision],
         ],
         *,
         timeout_seconds: float = 5.0,
@@ -137,7 +137,9 @@ class LangChainPrefetchAdapter:
             if inspect.iscoroutine(result):
                 result.close()
             raise AdapterError("async policy evaluator requires ainvoke")
-        return result if isinstance(result, Decision) else Decision(result)
+        if not isinstance(result, Decision):
+            raise AdapterError("policy_evaluator must return the shared core Decision type")
+        return result
 
     async def _evaluate_async(
         self, candidate: Candidate, policy_context: PolicyContext
@@ -145,7 +147,9 @@ class LangChainPrefetchAdapter:
         result = self.policy_evaluator(candidate, policy_context)
         if inspect.isawaitable(result):
             result = await result
-        return result if isinstance(result, Decision) else Decision(result)
+        if not isinstance(result, Decision):
+            raise AdapterError("policy_evaluator must return the shared core Decision type")
+        return result
 
     def _record(
         self,
