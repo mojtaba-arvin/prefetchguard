@@ -21,7 +21,10 @@ def semantic_errors(policy):
     return errors
 
 
-@unittest.skipIf(Draft202012Validator is None, "Install jsonschema==4.25.1 to validate policy fixtures")
+@unittest.skipIf(
+    Draft202012Validator is None,
+    "Install jsonschema==4.25.1 to validate policy fixtures",
+)
 class PolicySchemaTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
