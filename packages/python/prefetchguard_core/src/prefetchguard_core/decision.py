@@ -88,7 +88,9 @@ def _timestamp(value: str, field_name: str) -> str:
 def _format_datetime(value: datetime) -> str:
     if not isinstance(value, datetime) or value.tzinfo is None or value.utcoffset() is None:
         raise DecisionValidationError("clock must return a timezone-aware datetime")
-    rendered = value.isoformat(timespec="microseconds")
+    rendered = value.isoformat(
+        timespec="microseconds" if value.microsecond else "seconds"
+    )
     if value.utcoffset().total_seconds() == 0:
         return rendered.replace("+00:00", "Z")
     return rendered
@@ -342,8 +344,12 @@ def create_decision_record(
     now = (clock or (lambda: datetime.now(timezone.utc)))()
     timestamp = occurred_at or _format_datetime(now)
     generated_id = (id_provider or uuid.uuid4)()
+    if isinstance(generated_id, uuid.UUID):
+        generated_id = str(generated_id)
+    if not isinstance(generated_id, str):
+        raise DecisionValidationError("id_provider must return a string or UUID")
     return DecisionRecord(
-        decision_id=str(generated_id),
+        decision_id=generated_id,
         occurred_at=timestamp,
         candidate=candidate,
         policy_context=policy_context,
