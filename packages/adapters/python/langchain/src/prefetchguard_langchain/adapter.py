@@ -15,7 +15,6 @@ from typing import Any, Literal
 from prefetchguard_core.decision import (
     AdapterAction,
     Decision,
-    DecisionInput,
     DecisionRecord,
     DecisionResult,
     Outcome,
@@ -105,7 +104,7 @@ class LangChainPrefetchAdapter:
         retriever: Any,
         policy_evaluator: Callable[
             [Candidate, PolicyContext],
-            Decision | DecisionInput | Awaitable[Decision | DecisionInput],
+            Decision | Mapping[str, Any] | Awaitable[Decision | Mapping[str, Any]],
         ],
         *,
         timeout_seconds: float = 5.0,
