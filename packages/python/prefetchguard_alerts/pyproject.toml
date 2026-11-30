@@ -9,9 +9,6 @@ description = "Bounded asynchronous operational alerts for PrefetchGuard"
 requires-python = ">=3.10"
 license = "MIT"
 
-[project.scripts]
-prefetchguard-alerts = "prefetchguard_alerts.cli:main"
-
 [tool.setuptools]
 package-dir = {"" = "src"}
 
