@@ -92,7 +92,10 @@ class OperationalMetricsTests(unittest.TestCase):
                 outcome_status="hit", latency=30, ground_truth=True,
             ),
             make_event(
-                "decision-4", outcome_status="unused", latency=40, ground_truth=False,
+                "decision-4",
+                outcome_status="unused",
+                latency=40,
+                ground_truth=False,
                 actual_costs=[actual_cost("measure-4", 80, source="resource-meter")],
             ),
         ]
@@ -118,8 +121,11 @@ class OperationalMetricsTests(unittest.TestCase):
     def test_duplicate_decision_merges_late_outcome_without_double_counting(self):
         original = make_event("decision-late")
         late = make_event(
-            "decision-late", outcome_status="hit", observed_at="2026-01-15T10:02:00Z",
-            latency=18, actual_costs=[actual_cost("late-measure", 120)],
+            "decision-late",
+            outcome_status="hit",
+            observed_at="2026-01-15T10:02:00Z",
+            latency=18,
+            actual_costs=[actual_cost("late-measure", 120)],
         )
         result = aggregate_metrics([original, late])
         self.assertEqual(result["decisionCount"], 1)
@@ -127,9 +133,7 @@ class OperationalMetricsTests(unittest.TestCase):
         self.assertEqual(result["deduplication"]["duplicateEvents"], 1)
         self.assertEqual(result["deduplication"]["lateOutcomesMerged"], 1)
         self.assertEqual(result["deduplication"]["outcomeUpdates"], 0)
-        tokens = next(
-            item for item in result["costComparison"] if item["resource"] == "tokens"
-        )
+        tokens = next(item for item in result["costComparison"] if item["resource"] == "tokens")
         self.assertEqual(tokens["measuredAmount"], 120)
 
     def test_newer_outcome_replaces_older_and_equal_time_conflict_fails(self):
@@ -163,10 +167,12 @@ class OperationalMetricsTests(unittest.TestCase):
         self.assertEqual(result["window"]["basis"], "decision.occurredAt")
 
     def test_unknown_ground_truth_is_excluded_from_precision_and_recall(self):
-        result = aggregate_metrics([
-            make_event("known", result="deny", ground_truth=True),
-            make_event("unknown"),
-        ])
+        result = aggregate_metrics(
+            [
+                make_event("known", result="deny", ground_truth=True),
+                make_event("unknown"),
+            ]
+        )
         self.assertEqual(result["groundTruth"]["sampleCount"], 1)
         self.assertIsNone(result["groundTruth"]["precision"])
         self.assertEqual(result["groundTruth"]["recall"], 0.0)
@@ -200,10 +206,12 @@ class OperationalMetricsTests(unittest.TestCase):
 
     def test_invalid_duplicate_ground_truth_is_rejected(self):
         with self.assertRaises(MetricValidationError):
-            aggregate_metrics([
-                make_event("truth-conflict", ground_truth=True),
-                make_event("truth-conflict", ground_truth=False),
-            ])
+            aggregate_metrics(
+                [
+                    make_event("truth-conflict", ground_truth=True),
+                    make_event("truth-conflict", ground_truth=False),
+                ]
+            )
 
 
 if __name__ == "__main__":
