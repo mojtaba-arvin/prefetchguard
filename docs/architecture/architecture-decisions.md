@@ -1,5 +1,7 @@
 # Architecture decision record
 
+The normative OSS v1 architecture baseline is [Architecture RFC](architecture-rfc.md). This register captures accepted decisions; the RFC defines package boundaries, lifecycle, runtime semantics, and integration contracts.
+
 This file is the index and current decision register for PrefetchGuard architecture. A material change requires a focused ADR under `docs/architecture/adr/` and an update to this register.
 
 ## Decision record format
