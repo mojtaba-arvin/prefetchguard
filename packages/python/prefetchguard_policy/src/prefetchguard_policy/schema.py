@@ -1,8 +1,267 @@
 """Embedded canonical policy JSON Schema.
 
-This is generated from schemas/policy/policy-document.schema.json. The runtime
-uses the embedded object and performs no filesystem or network reads.
+Generated from schemas/policy/policy-document.schema.json. The runtime uses
+this embedded object and performs no filesystem or network reads.
 """
 import json
 
-POLICY_SCHEMA = json.loads("{\n  \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n  \"$id\": \"urn:prefetchguard:schema:policy-document:1.0.0\",\n  \"title\": \"PrefetchGuard policy document\",\n  \"type\": \"object\",\n  \"additionalProperties\": false,\n  \"required\": [\n    \"schemaVersion\",\n    \"policyId\",\n    \"version\",\n    \"defaultAction\",\n    \"rules\"\n  ],\n  \"properties\": {\n    \"schemaVersion\": {\n      \"const\": \"1.0.0\"\n    },\n    \"policyId\": {\n      \"$ref\": \"#/$defs/id\"\n    },\n    \"version\": {\n      \"type\": \"string\",\n      \"minLength\": 1,\n      \"maxLength\": 64\n    },\n    \"defaultAction\": {\n      \"enum\": [\n        \"deny\",\n        \"defer\"\n      ]\n    },\n    \"denyList\": {\n      \"type\": \"array\",\n      \"maxItems\": 1024,\n      \"uniqueItems\": true,\n      \"items\": {\n        \"$ref\": \"#/$defs/category\"\n      }\n    },\n    \"rules\": {\n      \"type\": \"array\",\n      \"maxItems\": 256,\n      \"items\": {\n        \"$ref\": \"#/$defs/rule\"\n      }\n    }\n  },\n  \"$defs\": {\n    \"id\": {\n      \"type\": \"string\",\n      \"minLength\": 1,\n      \"maxLength\": 128,\n      \"pattern\": \"^[A-Za-z0-9][A-Za-z0-9._:-]*$\"\n    },\n    \"category\": {\n      \"type\": \"string\",\n      \"pattern\": \"^[a-z][a-z0-9._-]{0,63}$\"\n    },\n    \"rule\": {\n      \"type\": \"object\",\n      \"additionalProperties\": false,\n      \"required\": [\n        \"id\",\n        \"priority\",\n        \"enabled\",\n        \"when\",\n        \"then\"\n      ],\n      \"properties\": {\n        \"id\": {\n          \"$ref\": \"#/$defs/id\"\n        },\n        \"priority\": {\n          \"type\": \"integer\",\n          \"minimum\": 0,\n          \"maximum\": 65535\n        },\n        \"enabled\": {\n          \"type\": \"boolean\"\n        },\n        \"when\": {\n          \"type\": \"object\",\n          \"additionalProperties\": false,\n          \"minProperties\": 1,\n          \"properties\": {\n            \"minConfidence\": {\n              \"type\": \"number\",\n              \"minimum\": 0,\n              \"maximum\": 1\n            },\n            \"resourceCategories\": {\n              \"type\": \"array\",\n              \"minItems\": 1,\n              \"maxItems\": 256,\n              \"uniqueItems\": true,\n              \"items\": {\n                \"$ref\": \"#/$defs/category\"\n              }\n            },\n            \"maxEstimatedCosts\": {\n              \"type\": \"array\",\n              \"minItems\": 1,\n              \"maxItems\": 16,\n              \"items\": {\n                \"$ref\": \"#/$defs/costLimit\"\n              }\n            },\n            \"dataSaverMode\": {\n              \"type\": \"boolean\"\n            },\n            \"maxCandidateAgeMs\": {\n              \"type\": \"number\",\n              \"minimum\": 0,\n              \"maximum\": 31536000000\n            },\n            \"minRemainingTtlMs\": {\n              \"type\": \"number\",\n              \"minimum\": 0,\n              \"maximum\": 31536000000\n            }\n          }\n        },\n        \"then\": {\n          \"type\": \"object\",\n          \"additionalProperties\": false,\n          \"required\": [\n            \"result\",\n            \"reasonCode\"\n          ],\n          \"properties\": {\n            \"result\": {\n              \"enum\": [\n                \"allow\",\n                \"deny\",\n                \"defer\"\n              ]\n            },\n            \"reasonCode\": {\n              \"type\": \"string\",\n              \"pattern\": \"^[a-z][a-z0-9_]{0,63}$\"\n            }\n          }\n        }\n      }\n    },\n    \"costLimit\": {\n      \"type\": \"object\",\n      \"additionalProperties\": false,\n      \"required\": [\n        \"resource\",\n        \"amount\",\n        \"unit\"\n      ],\n      \"properties\": {\n        \"resource\": {\n          \"enum\": [\n            \"tokens\",\n            \"cpu\",\n            \"memory\",\n            \"network\",\n            \"money\"\n          ]\n        },\n        \"amount\": {\n          \"type\": \"number\",\n          \"minimum\": 0\n        },\n        \"unit\": {\n          \"enum\": [\n            \"token\",\n            \"cpu_millisecond\",\n            \"byte\",\n            \"microdollar\"\n          ]\n        }\n      },\n      \"allOf\": [\n        {\n          \"if\": {\n            \"properties\": {\n              \"resource\": {\n                \"const\": \"tokens\"\n              }\n            },\n            \"required\": [\n              \"resource\"\n            ]\n          },\n          \"then\": {\n            \"properties\": {\n              \"unit\": {\n                \"const\": \"token\"\n              }\n            }\n          }\n        },\n        {\n          \"if\": {\n            \"properties\": {\n              \"resource\": {\n                \"const\": \"cpu\"\n              }\n            },\n            \"required\": [\n              \"resource\"\n            ]\n          },\n          \"then\": {\n            \"properties\": {\n              \"unit\": {\n                \"const\": \"cpu_millisecond\"\n              }\n            }\n          }\n        },\n        {\n          \"if\": {\n            \"properties\": {\n              \"resource\": {\n                \"enum\": [\n                  \"memory\",\n                  \"network\"\n                ]\n              }\n            },\n            \"required\": [\n              \"resource\"\n            ]\n          },\n          \"then\": {\n            \"properties\": {\n              \"unit\": {\n                \"const\": \"byte\"\n              }\n            }\n          }\n        },\n        {\n          \"if\": {\n            \"properties\": {\n              \"resource\": {\n                \"const\": \"money\"\n              }\n            },\n            \"required\": [\n              \"resource\"\n            ]\n          },\n          \"then\": {\n            \"properties\": {\n              \"unit\": {\n                \"const\": \"microdollar\"\n              }\n            }\n          }\n        }\n      ]\n    }\n  }\n}\n")
+POLICY_SCHEMA = json.loads(r'''{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:prefetchguard:schema:policy-document:1.0.0",
+  "title": "PrefetchGuard policy document",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "policyId",
+    "version",
+    "defaultAction",
+    "rules"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": "1.0.0"
+    },
+    "policyId": {
+      "$ref": "#/$defs/id"
+    },
+    "version": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "defaultAction": {
+      "enum": [
+        "deny",
+        "defer"
+      ]
+    },
+    "denyList": {
+      "type": "array",
+      "maxItems": 1024,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/category"
+      }
+    },
+    "rules": {
+      "type": "array",
+      "maxItems": 256,
+      "items": {
+        "$ref": "#/$defs/rule"
+      }
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+    },
+    "category": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9._-]{0,63}$"
+    },
+    "rule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "priority",
+        "enabled",
+        "when",
+        "then"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "priority": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "when": {
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "properties": {
+            "minConfidence": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "resourceCategories": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 256,
+              "uniqueItems": true,
+              "items": {
+                "$ref": "#/$defs/category"
+              }
+            },
+            "maxEstimatedCosts": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 16,
+              "items": {
+                "$ref": "#/$defs/costLimit"
+              }
+            },
+            "dataSaverMode": {
+              "type": "boolean"
+            },
+            "maxCandidateAgeMs": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 31536000000
+            },
+            "minRemainingTtlMs": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 31536000000
+            }
+          }
+        },
+        "then": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "result",
+            "reasonCode"
+          ],
+          "properties": {
+            "result": {
+              "enum": [
+                "allow",
+                "deny",
+                "defer"
+              ]
+            },
+            "reasonCode": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{0,63}$"
+            }
+          }
+        }
+      }
+    },
+    "costLimit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "resource",
+        "amount",
+        "unit"
+      ],
+      "properties": {
+        "resource": {
+          "enum": [
+            "tokens",
+            "cpu",
+            "memory",
+            "network",
+            "money"
+          ]
+        },
+        "amount": {
+          "type": "number",
+          "minimum": 0
+        },
+        "unit": {
+          "enum": [
+            "token",
+            "cpu_millisecond",
+            "byte",
+            "microdollar"
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "resource": {
+                "const": "tokens"
+              }
+            },
+            "required": [
+              "resource"
+            ]
+          },
+          "then": {
+            "properties": {
+              "unit": {
+                "const": "token"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "resource": {
+                "const": "cpu"
+              }
+            },
+            "required": [
+              "resource"
+            ]
+          },
+          "then": {
+            "properties": {
+              "unit": {
+                "const": "cpu_millisecond"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "resource": {
+                "enum": [
+                  "memory",
+                  "network"
+                ]
+              }
+            },
+            "required": [
+              "resource"
+            ]
+          },
+          "then": {
+            "properties": {
+              "unit": {
+                "const": "byte"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "resource": {
+                "const": "money"
+              }
+            },
+            "required": [
+              "resource"
+            ]
+          },
+          "then": {
+            "properties": {
+              "unit": {
+                "const": "microdollar"
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}''')
