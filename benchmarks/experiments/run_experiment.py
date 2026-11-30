@@ -11,6 +11,7 @@ import hashlib
 import json
 import os
 import platform
+import shlex
 import statistics
 import sys
 import time
@@ -134,6 +135,7 @@ def run_experiment(
     seed: int,
     warmup_iterations: int = 2,
     source_commit: str = "unspecified",
+    include_raw_observations: bool = False,
 ) -> dict[str, Any]:
     if not records:
         raise ValueError("records must not be empty")
