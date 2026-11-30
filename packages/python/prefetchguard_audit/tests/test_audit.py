@@ -29,6 +29,8 @@ DECISION = json.loads(
 PROVENANCE = json.loads(
     (ROOT / "schemas/provenance/fixtures/success.json").read_text(encoding="utf-8")
 )
+
+
 def fixed_clock():
     return datetime(2026, 11, 30, 10, 0, tzinfo=timezone.utc)
 
