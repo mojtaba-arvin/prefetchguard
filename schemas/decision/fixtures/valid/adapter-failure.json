@@ -1,0 +1,36 @@
+{
+  "schemaVersion": "1.0.0",
+  "decisionId": "dec-failure-001",
+  "occurredAt": "2026-01-15T10:00:00Z",
+  "candidate": {
+    "candidateId": "cand-005",
+    "predictor": {
+      "name": "synthetic-ranker",
+      "version": "0.1.0"
+    },
+    "resourceCategory": "public_catalog",
+    "confidence": 0.9
+  },
+  "policyContext": {
+    "policyId": "default-policy",
+    "version": "1",
+    "sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+  },
+  "decision": {
+    "result": "allow",
+    "reasonCode": "policy_allow",
+    "matchedRuleIds": [
+      "allow_default"
+    ]
+  },
+  "adapter": {
+    "name": "fixture-adapter",
+    "version": "1.0.0",
+    "actionId": "act-005"
+  },
+  "outcome": {
+    "status": "failed",
+    "observedAt": "2026-01-15T10:00:02Z",
+    "errorCode": "adapter_timeout"
+  }
+}
