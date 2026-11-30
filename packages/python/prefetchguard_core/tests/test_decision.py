@@ -6,6 +6,7 @@ import asyncio
 import json
 import sys
 import unittest
+from jsonschema import Draft202012Validator, FormatChecker
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -98,6 +99,12 @@ class DecisionSdkTests(unittest.TestCase):
             "confidence_minimum",
             "token_budget",
         ]
+        schema = json.loads(
+            (REPOSITORY_ROOT / "schemas" / "decision" / "decision-record.schema.json")
+            .read_text(encoding="utf-8")
+        )
+        validator = Draft202012Validator(schema, format_checker=FormatChecker())
+        validator.validate(value)
         self.assertEqual(value, fixture)
 
     def test_outcome_attachment_is_immutable_and_single_assignment(self):
