@@ -16,7 +16,7 @@ from prefetchguard_privacy import (
 )
 
 
-FIXTURE = Path(__file__).resolve().parents[3] / "fixtures" / "privacy" / "decision-with-sensitive-data.json"
+FIXTURE = Path(__file__).resolve().parents[4] / "tests" / "fixtures" / "privacy" / "decision-with-sensitive-data.json"
 PROVENANCE_FIXTURE = (
     Path(__file__).resolve().parents[4]
     / "schemas"
