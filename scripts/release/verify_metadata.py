@@ -109,6 +109,18 @@ def verify(root: Path) -> dict[str, object]:
             raise ValueError(f"contract version mismatch: {relative}")
         checked.append(relative)
 
+    installer_path = root / "scripts" / "offline" / "install_and_test.sh"
+    try:
+        installer = installer_path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        raise ValueError("offline installer version resolver is missing") from exc
+    if (
+        "prefetchguard-core-*.tgz" not in installer
+        or "prefetchguard-core-0.1.0.tgz" in installer
+    ):
+        raise ValueError("offline installer must resolve the core tarball without a hardcoded version")
+    checked.append(str(installer_path.relative_to(root)))
+
     if not (root / "LICENSE").is_file():
         raise ValueError("repository LICENSE file is missing")
 
