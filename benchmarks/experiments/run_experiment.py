@@ -321,6 +321,10 @@ def main(argv: list[str] | None = None) -> int:
                 "workloadFile": args.workload.name,
             },
             workload_bytes=args.workload.read_bytes(),
+            generator_bytes=(
+                Path(__file__).resolve().parents[1] / "fixtures" / "erp" / "generate.py"
+            ).read_bytes(),
+            generator_filename="generate_erp_fixture.py",
             source_commit=args.source_commit,
             experiment_name="prefetchguard-comparative-experiment",
             hypothesis=args.hypothesis,
