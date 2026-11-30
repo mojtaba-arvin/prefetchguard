@@ -55,6 +55,8 @@ grep -q 'github.paginate' "$workflow" || fail "workflow must paginate all PR com
 grep -q 'needs: \[commit-message-policy\]' "$workflow" || fail "aggregate gate must depend on commit-message-policy"
 grep -q 'if: always()' "$workflow" || fail "aggregate gate must run to propagate failures"
 grep -q 'PR_TITLE:' "$workflow" || fail "PR title must enter through an environment variable"
-pass "PR workflow pagination, safe title input, and aggregate dependency contract"
+grep -q 'expectFailure' "$workflow" || fail "workflow must exercise negative fixtures"
+grep -q 'invalid non-head commit' "$workflow" || fail "workflow must test a non-head commit failure"
+pass "PR workflow pagination, safe title input, aggregate dependency, and negative fixtures"
 
 echo "All commit-message policy tests passed."
