@@ -1,0 +1,39 @@
+name: Release Metadata Validation
+
+on:
+  pull_request:
+    paths:
+      - "release/**"
+      - "scripts/release/**"
+      - "packages/**/pyproject.toml"
+      - "packages/**/package.json"
+      - "packages/**/package-lock.json"
+      - "services/collector/pyproject.toml"
+      - ".github/workflows/release-metadata.yml"
+  push:
+    branches: [main]
+    paths:
+      - "release/**"
+      - "scripts/release/**"
+      - "packages/**/pyproject.toml"
+      - "packages/**/package.json"
+      - "packages/**/package-lock.json"
+      - "services/collector/pyproject.toml"
+      - ".github/workflows/release-metadata.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  release-metadata:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Verify package metadata
+        run: python scripts/release/verify_metadata.py
+      - name: Test release metadata validator
+        working-directory: scripts/release
+        run: python -m unittest -v
