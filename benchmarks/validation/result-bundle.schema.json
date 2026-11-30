@@ -1,0 +1,129 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:prefetchguard:result-bundle:1.0.0",
+  "title": "PrefetchGuard reproducible evaluation result bundle",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "bundleId",
+    "createdAt",
+    "experiment",
+    "source",
+    "execution",
+    "environment",
+    "artifacts",
+    "sampleAccounting",
+    "evidenceClassification",
+    "limitations"
+  ],
+  "properties": {
+    "schemaVersion": {"const": "1.0.0"},
+    "bundleId": {"type": "string", "minLength": 1, "maxLength": 128},
+    "createdAt": {"type": "string", "format": "date-time"},
+    "experiment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "protocolVersion", "hypothesis", "baseline", "workloadId"],
+      "properties": {
+        "name": {"type": "string", "minLength": 1},
+        "protocolVersion": {"type": "string", "minLength": 1},
+        "hypothesis": {"type": "string", "minLength": 1},
+        "baseline": {"type": "string", "minLength": 1},
+        "workloadId": {"type": "string", "minLength": 1}
+      }
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["commit", "dependencyLockSha256", "workloadSha256", "configurationSha256"],
+      "properties": {
+        "commit": {"type": "string", "pattern": "^[a-f0-9]{40}([a-f0-9]{24})?$"},
+        "dependencyLockSha256": {"$ref": "#/$defs/sha256"},
+        "workloadSha256": {"$ref": "#/$defs/sha256"},
+        "configurationSha256": {"$ref": "#/$defs/sha256"}
+      }
+    },
+    "execution": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["command", "analysisCommand", "startedAt", "finishedAt"],
+      "properties": {
+        "command": {"type": "string", "minLength": 1},
+        "analysisCommand": {"type": "string", "minLength": 1},
+        "startedAt": {"type": "string", "format": "date-time"},
+        "finishedAt": {"type": "string", "format": "date-time"}
+      }
+    },
+    "environment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["os", "architecture", "processor", "cpuCount", "memoryBytes", "runtime", "runtimeVersion"],
+      "properties": {
+        "os": {"type": "string", "minLength": 1},
+        "architecture": {"type": "string", "minLength": 1},
+        "processor": {"type": "string", "minLength": 1},
+        "cpuCount": {"type": "integer", "minimum": 1},
+        "memoryBytes": {"type": ["integer", "null"], "minimum": 1},
+        "runtime": {"type": "string", "minLength": 1},
+        "runtimeVersion": {"type": "string", "minLength": 1}
+      }
+    },
+    "artifacts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rawObservations", "summary", "configuration", "analysisScript", "dependencyLock", "workload"],
+      "properties": {
+        "rawObservations": {"$ref": "#/$defs/artifact"},
+        "summary": {"$ref": "#/$defs/artifact"},
+        "configuration": {"$ref": "#/$defs/artifact"},
+        "analysisScript": {"$ref": "#/$defs/artifact"},
+        "dependencyLock": {"$ref": "#/$defs/artifact"},
+        "workload": {"$ref": "#/$defs/artifact"}
+      }
+    },
+    "sampleAccounting": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["repetitions", "samplesPerRepetition", "warmupSamples", "measuredSamples", "successfulSamples", "failedSamples", "missingObservations", "excludedSamples", "warmupFailures"],
+      "properties": {
+        "repetitions": {"type": "integer", "minimum": 1},
+        "samplesPerRepetition": {"type": "integer", "minimum": 1},
+        "warmupSamples": {"type": "integer", "minimum": 0},
+        "measuredSamples": {"type": "integer", "minimum": 1},
+        "successfulSamples": {"type": "integer", "minimum": 0},
+        "failedSamples": {"type": "integer", "minimum": 0},
+        "missingObservations": {"type": "integer", "minimum": 0},
+        "excludedSamples": {"const": 0},
+        "warmupFailures": {"type": "integer", "minimum": 0}
+      }
+    },
+    "evidenceClassification": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["overall", "metrics"],
+      "properties": {
+        "overall": {"enum": ["measured", "synthetic_fixture", "estimated", "simulated", "assumed"]},
+        "metrics": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {"enum": ["measured", "synthetic_fixture", "estimated", "simulated", "assumed", "target"]}
+        }
+      }
+    },
+    "limitations": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}}
+  },
+  "$defs": {
+    "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "artifact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "sizeBytes", "sha256"],
+      "properties": {
+        "path": {"type": "string", "minLength": 1},
+        "sizeBytes": {"type": "integer", "minimum": 0},
+        "sha256": {"$ref": "#/$defs/sha256"}
+      }
+    }
+  }
+}
