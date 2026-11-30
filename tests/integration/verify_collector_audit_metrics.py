@@ -31,18 +31,47 @@ def read_jsonl(path: Path) -> list[dict[str, Any]]:
 
 def write_json(path: Path, value: Any) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(value, sort_keys=True, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+    rendered = json.dumps(value, sort_keys=True, indent=2, allow_nan=False) + "\n"
+    path.write_text(rendered, encoding="utf-8")
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--langchain-records", type=Path, default=Path("/tmp/prefetchguard-synthetic-erp-langchain-records.jsonl"))
-    parser.add_argument("--mcp-records", type=Path, default=Path("/tmp/prefetchguard-synthetic-erp-mcp-records.jsonl"))
-    parser.add_argument("--provenance", type=Path, default=Path("/tmp/prefetchguard-synthetic-erp-provenance.jsonl"))
-    parser.add_argument("--collector-output", type=Path, default=Path("/tmp/prefetchguard-synthetic-erp-collector-events.json"))
-    parser.add_argument("--metrics-output", type=Path, default=Path("/tmp/prefetchguard-synthetic-erp-metrics.json"))
-    parser.add_argument("--audit-jsonl", type=Path, default=Path("/tmp/prefetchguard-synthetic-erp-audit.jsonl"))
-    parser.add_argument("--audit-manifest", type=Path, default=Path("/tmp/prefetchguard-synthetic-erp-audit-manifest.json"))
+    parser.add_argument(
+        "--langchain-records",
+        type=Path,
+        default=Path("/tmp/prefetchguard-synthetic-erp-langchain-records.jsonl"),
+    )
+    parser.add_argument(
+        "--mcp-records",
+        type=Path,
+        default=Path("/tmp/prefetchguard-synthetic-erp-mcp-records.jsonl"),
+    )
+    parser.add_argument(
+        "--provenance",
+        type=Path,
+        default=Path("/tmp/prefetchguard-synthetic-erp-provenance.jsonl"),
+    )
+    parser.add_argument(
+        "--collector-output",
+        type=Path,
+        default=Path("/tmp/prefetchguard-synthetic-erp-collector-events.json"),
+    )
+    parser.add_argument(
+        "--metrics-output",
+        type=Path,
+        default=Path("/tmp/prefetchguard-synthetic-erp-metrics.json"),
+    )
+    parser.add_argument(
+        "--audit-jsonl",
+        type=Path,
+        default=Path("/tmp/prefetchguard-synthetic-erp-audit.jsonl"),
+    )
+    parser.add_argument(
+        "--audit-manifest",
+        type=Path,
+        default=Path("/tmp/prefetchguard-synthetic-erp-audit-manifest.json"),
+    )
     args = parser.parse_args()
 
     langchain_records = read_jsonl(args.langchain_records)
@@ -64,7 +93,10 @@ def main() -> int:
             })
 
     store = SQLiteEventStore(":memory:")
-    app = create_app(store, auth_hook=lambda request: request.headers.get("authorization") == "Bearer synthetic-token")
+    app = create_app(
+        store,
+        auth_hook=lambda request: request.headers.get("authorization") == "Bearer synthetic-token",
+    )
     try:
         with TestClient(app) as client:
             if client.get("/readyz").status_code != 200:
@@ -75,8 +107,11 @@ def main() -> int:
                 json={"schemaVersion": "1.0.0", "events": events},
             )
             if ingested.status_code != 202:
-                raise AssertionError(f"collector rejected synthetic adapter records: {ingested.text}")
-            if len(ingested.json()["accepted"]) != len(events) or ingested.json()["rejected"]:
+                raise AssertionError(
+                    f"collector rejected synthetic adapter records: {ingested.text}"
+                )
+            accepted = ingested.json()["accepted"]
+            if len(accepted) != len(events) or ingested.json()["rejected"]:
                 raise AssertionError("collector did not accept every adapter decision record")
             queried = client.get(
                 "/v1/events?limit=100",
@@ -104,7 +139,9 @@ def main() -> int:
         metric_events = [
             {
                 "decisionRecord": record,
-                "groundTruthPrefetchUseful": expected[record["decisionId"]]["groundTruthPrefetchUseful"],
+                "groundTruthPrefetchUseful": expected[record["decisionId"]][
+                    "groundTruthPrefetchUseful"
+                ],
             }
             for record in langchain_records
         ]
@@ -118,13 +155,17 @@ def main() -> int:
         if any(item.get("measuredAmount") is not None for item in metrics["costComparison"]):
             raise AssertionError("missing measured-cost sidecars must remain unavailable")
 
-        serialized = json.dumps({"collector": collector_result, "audit": audit_jsonl}, sort_keys=True)
+        serialized = json.dumps(
+            {"collector": collector_result, "audit": audit_jsonl}, sort_keys=True
+        )
         for row in fixture_rows:
             entity_id = row["entity"]["id"]
             if entity_id in serialized:
                 raise AssertionError("synthetic entity ID leaked into collector or audit metadata")
         if "businessUnit" in serialized or "regionCode" in serialized:
-            raise AssertionError("synthetic entity attributes leaked into collector or audit metadata")
+            raise AssertionError(
+                "synthetic entity attributes leaked into collector or audit metadata"
+            )
 
         write_json(args.collector_output, collector_result)
         write_json(args.metrics_output, metrics)
