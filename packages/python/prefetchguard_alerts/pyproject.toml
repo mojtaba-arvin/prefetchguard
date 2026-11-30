@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=75,<81", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "prefetchguard-alerts"
+version = "0.1.0"
+description = "Bounded asynchronous operational alerts for PrefetchGuard"
+requires-python = ">=3.10"
+license = "MIT"
+
+[project.scripts]
+prefetchguard-alerts = "prefetchguard_alerts.cli:main"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
