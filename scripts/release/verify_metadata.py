@@ -87,9 +87,7 @@ def verify(root: Path) -> dict[str, object]:
         try:
             project = tomllib.loads(path.read_text(encoding="utf-8"))["project"]
         except (OSError, UnicodeDecodeError, KeyError, tomllib.TOMLDecodeError) as exc:
-            raise ValueError(
-                f"invalid Python package metadata: {path.relative_to(root)}"
-            ) from exc
+            raise ValueError(f"invalid Python package metadata: {path.relative_to(root)}") from exc
         if project.get("version") != package_version:
             raise ValueError(f"Python package version mismatch: {path.relative_to(root)}")
         if _license(project.get("license")) != expected_license:
@@ -184,10 +182,7 @@ def verify(root: Path) -> dict[str, object]:
         installer = installer_path.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as exc:
         raise ValueError("offline installer version resolver is missing") from exc
-    if (
-        "prefetchguard-core-*.tgz" not in installer
-        or "prefetchguard-core-0.1.0.tgz" in installer
-    ):
+    if "prefetchguard-core-*.tgz" not in installer or "prefetchguard-core-0.1.0.tgz" in installer:
         raise ValueError(
             "offline installer must resolve the core tarball without a hardcoded version"
         )
