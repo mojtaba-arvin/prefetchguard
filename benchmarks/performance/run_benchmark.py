@@ -223,7 +223,7 @@ def run_benchmark(
             "overheadPercent": overhead,
         })
 
-    return {
+    report = {
         "schemaVersion": "1.0.0",
         "createdAt": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
         "environment": {
@@ -250,6 +250,9 @@ def run_benchmark(
             "The 5 percent overhead and 1000 decisions/second values are targets, not acceptance assertions or demonstrated guarantees.",
         ],
     }
+    if include_raw_observations:
+        report["rawObservations"] = raw_observations
+    return report
 
 
 def main(argv: list[str] | None = None) -> int:
