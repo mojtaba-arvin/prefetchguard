@@ -244,6 +244,51 @@ class AlertManager:
             self._counters["queued"] += 1
             return True
 
+    def emit_decision(self, record: Mapping[str, Any]) -> bool:
+        """Map a privacy-minimized decision record to a configured alert rule."""
+        if not isinstance(record, Mapping):
+            raise AlertError("decision record must be a mapping")
+        decision = record.get("decision")
+        policy = record.get("policyContext")
+        candidate = record.get("candidate")
+        if not all(isinstance(item, Mapping) for item in (decision, policy, candidate)):
+            raise AlertError("decision record is missing decision metadata")
+        decision_id = record.get("decisionId")
+        trace_id = record.get("traceId", decision_id)
+        if not isinstance(decision_id, str) or not _ID.fullmatch(decision_id):
+            raise AlertError("decisionId must be a bounded opaque identifier")
+        if not isinstance(trace_id, str) or not _ID.fullmatch(trace_id):
+            trace_id = decision_id
+        result = decision.get("result")
+        reason = decision.get("reasonCode")
+        code = None
+        if result == "deny":
+            code = "policy_denied"
+        elif reason in {"budget_exceeded", "budget_exhausted", "resource_budget_exceeded"}:
+            code = "budget_exhausted"
+        elif reason in {"policy_invalid", "policy_malformed", "policy_configuration_invalid"}:
+            code = "policy_misconfigured"
+        if code not in self.rules:
+            return False
+        attributes = {
+            "decision_id": decision_id,
+            "policy_id": policy.get("policyId"),
+            "policy_version": policy.get("version"),
+            "reason_code": reason,
+            "resource_category": candidate.get("resourceCategory"),
+        }
+        adapter = record.get("adapter")
+        if isinstance(adapter, Mapping):
+            attributes["adapter_name"] = adapter.get("name")
+        safe = {key: value for key, value in attributes.items() if isinstance(value, (str, int, float, bool))}
+        return self.emit(code, correlation_id=trace_id, attributes=safe)
+
+    def emit_signal(
+        self, code: str, *, correlation_id: str, attributes: Mapping[str, Any] | None = None
+    ) -> bool:
+        """Emit operational signals such as telemetry loss or adapter failure."""
+        return self.emit(code, correlation_id=correlation_id, attributes=attributes)
+
     def _worker(self) -> None:
         while True:
             alert = self._queue.get()
