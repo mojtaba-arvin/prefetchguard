@@ -214,14 +214,38 @@ def main() -> int:
         type=Path,
         default=Path("/tmp/prefetchguard-synthetic-erp-decisions.jsonl"),
     )
+    parser.add_argument(
+        "--records-output",
+        type=Path,
+        default=Path("/tmp/prefetchguard-synthetic-erp-langchain-records.jsonl"),
+    )
+    parser.add_argument(
+        "--provenance-output",
+        type=Path,
+        default=Path("/tmp/prefetchguard-synthetic-erp-provenance.jsonl"),
+    )
     args = parser.parse_args()
     results = [evaluate_record(record) for record in load_fixture()]
-    args.output.parent.mkdir(parents=True, exist_ok=True)
+    for path in (args.output, args.records_output, args.provenance_output):
+        path.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(
         "".join(json.dumps(item, sort_keys=True) + "\n" for item in results),
         encoding="utf-8",
     )
-    print(json.dumps({"records": len(results), "output": str(args.output)}, sort_keys=True))
+    args.records_output.write_text(
+        "".join(json.dumps(item["langchainRecord"], sort_keys=True) + "\n" for item in results),
+        encoding="utf-8",
+    )
+    args.provenance_output.write_text(
+        "".join(json.dumps(item["provenanceBundle"], sort_keys=True) + "\n" for item in results),
+        encoding="utf-8",
+    )
+    print(json.dumps({
+        "records": len(results),
+        "decisions": str(args.output),
+        "langchainRecords": str(args.records_output),
+        "provenanceBundles": str(args.provenance_output),
+    }, sort_keys=True))
     return 0
 
 
