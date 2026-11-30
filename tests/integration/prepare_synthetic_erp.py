@@ -93,7 +93,7 @@ def evaluate_record(record: dict[str, Any]) -> dict[str, Any]:
 
     blocked = False
     outcome = expected.get("outcomeStatus")
-    if expected_result := expected["result"] != "allow":
+    if expected["result"] != "allow":
         try:
             adapter.invoke(candidate, policy_context, retriever.invoke)
         except PolicyBlockedError:
