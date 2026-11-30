@@ -1,4 +1,5 @@
 """Tests for the canonical branch naming contract."""
+
 from __future__ import annotations
 
 import subprocess
@@ -18,14 +19,21 @@ class BranchNamingTests(unittest.TestCase):
 
     def test_every_allowed_type_is_accepted(self) -> None:
         prefixes = (
-            "feat", "fix", "test", "docs", "refactor", "perf",
-            "ci", "build", "chore", "audit", "quality",
+            "feat",
+            "fix",
+            "test",
+            "docs",
+            "refactor",
+            "perf",
+            "ci",
+            "build",
+            "chore",
+            "audit",
+            "quality",
         )
         for prefix in prefixes:
             with self.subTest(prefix=prefix):
-                self.assertTrue(
-                    validate_branch_name(f"{prefix}/issue-123-add-request-prefetch")
-                )
+                self.assertTrue(validate_branch_name(f"{prefix}/issue-123-add-request-prefetch"))
 
     def test_missing_issue_or_slug_is_rejected(self) -> None:
         for name in (
@@ -40,9 +48,7 @@ class BranchNamingTests(unittest.TestCase):
     def test_unsupported_and_legacy_prefixes_are_rejected(self) -> None:
         for prefix in ("feature", "agent", "release", "hotfix", "work", "dependabot"):
             with self.subTest(prefix=prefix):
-                self.assertFalse(
-                    validate_branch_name(f"{prefix}/issue-123-add-request-prefetch")
-                )
+                self.assertFalse(validate_branch_name(f"{prefix}/issue-123-add-request-prefetch"))
 
     def test_uppercase_underscores_spaces_and_bad_separators_are_rejected(self) -> None:
         for name in (
@@ -75,7 +81,9 @@ class BranchNamingTests(unittest.TestCase):
         script = ROOT / "scripts" / "validate_branch_name.py"
         valid = subprocess.run(
             [sys.executable, str(script), "--branch", "fix/issue-124-handle-empty-cache"],
-            text=True, capture_output=True, check=False,
+            text=True,
+            capture_output=True,
+            check=False,
         )
         self.assertEqual(valid.returncode, 0)
         self.assertIn("valid branch name", valid.stdout)

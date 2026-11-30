@@ -54,7 +54,7 @@ class PolicySchemaTests(unittest.TestCase):
     def test_yaml_example_is_present_and_documents_same_rule_ids(self):
         yaml_path = ROOT / "examples" / "policies" / "default-policy.yaml"
         content = yaml_path.read_text(encoding="utf-8")
-        self.assertIn("policyId: \"default-policy\"", content)
+        self.assertIn('policyId: "default-policy"', content)
         self.assertIn("allow-high-confidence", content)
         self.assertIn("data-saver-token-cap", content)
 

@@ -24,11 +24,7 @@ FIXTURE = (
     / "decision-with-sensitive-data.json"
 )
 PROVENANCE_FIXTURE = (
-    Path(__file__).resolve().parents[4]
-    / "schemas"
-    / "provenance"
-    / "fixtures"
-    / "success.json"
+    Path(__file__).resolve().parents[4] / "schemas" / "provenance" / "fixtures" / "success.json"
 )
 
 
@@ -131,8 +127,14 @@ class PrivacyFilterTests(unittest.TestCase):
             )
         with self.assertRaises(PrivacyError):
             sanitize_decision_record(
-                {"decisionId": "id-1", "decision": {"result": "allow", "reasonCode": "ok",
-                 "matchedRuleIds": ["a", "b", "c"]}},
+                {
+                    "decisionId": "id-1",
+                    "decision": {
+                        "result": "allow",
+                        "reasonCode": "ok",
+                        "matchedRuleIds": ["a", "b", "c"],
+                    },
+                },
                 PrivacyConfig(max_items=2),
             )
 

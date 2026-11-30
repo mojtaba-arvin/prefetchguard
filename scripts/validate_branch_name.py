@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Validate a human-authored prefetchguard branch name."""
+
 from __future__ import annotations
 
 import argparse
