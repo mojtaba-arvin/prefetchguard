@@ -3,6 +3,7 @@
 from .builder import (
     ProvenanceValidationError,
     create_bundle,
+    create_decision_bundle,
     export_json,
     parse_bundle,
     validate_bundle,
@@ -11,6 +12,7 @@ from .builder import (
 __all__ = [
     "ProvenanceValidationError",
     "create_bundle",
+    "create_decision_bundle",
     "export_json",
     "parse_bundle",
     "validate_bundle",
