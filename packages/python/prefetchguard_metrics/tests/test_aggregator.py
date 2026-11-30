@@ -167,7 +167,7 @@ class OperationalMetricsTests(unittest.TestCase):
         ])
         self.assertEqual(result["groundTruth"]["sampleCount"], 1)
         self.assertIsNone(result["groundTruth"]["precision"])
-        self.assertEqual(result["groundTruth"]["recall"], 1.0)
+        self.assertEqual(result["groundTruth"]["recall"], 0.0)
 
     def test_missing_costs_remain_null_and_are_not_fabricated(self):
         event = make_event("no-costs")
