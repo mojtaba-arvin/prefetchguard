@@ -101,9 +101,9 @@ class DecisionSdkTests(unittest.TestCase):
             "token_budget",
         ]
         schema = json.loads(
-            (
-                REPOSITORY_ROOT / "schemas" / "decision" / "decision-record.schema.json"
-            ).read_text(encoding="utf-8")
+            (REPOSITORY_ROOT / "schemas" / "decision" / "decision-record.schema.json").read_text(
+                encoding="utf-8"
+            )
         )
         validator = Draft202012Validator(schema, format_checker=FormatChecker())
         validator.validate(value)
