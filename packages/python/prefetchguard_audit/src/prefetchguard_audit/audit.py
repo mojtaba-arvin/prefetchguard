@@ -37,7 +37,7 @@ class AuditRecord:
     record: Mapping[str, Any]
 
     def __post_init__(self) -> None:
-        if self.record_type not in {"decision", "provenance"}:
+        if not isinstance(self.record_type, str) or self.record_type not in {"decision", "provenance"}:
             raise AuditError("record_type must be decision or provenance")
         if not isinstance(self.record_id, str) or not _IDENTIFIER.fullmatch(self.record_id):
             raise AuditError("record_id must be a bounded opaque identifier")
@@ -260,6 +260,8 @@ def verify_jsonl(
 
     signature_verified: bool | None = None
     signature = manifest.get("signature")
+    if signature is None and "keyId" in manifest:
+        errors.append("key_id_without_signature")
     if signature is not None:
         if not isinstance(signature, str) or not isinstance(manifest.get("keyId"), str):
             errors.append("invalid_signature_metadata")
@@ -352,8 +354,8 @@ def export_before_delete(
     overwrite: bool = False,
 ) -> dict[str, Any]:
     """Export, verify on disk, then delete exactly the exported IDs."""
-    if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1:
-        raise AuditError("limit must be a positive integer")
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 100_000:
+        raise AuditError("limit must be between 1 and 100000")
     _parse_timestamp(cutoff, "cutoff")
     if signer is not None and verifier is None:
         raise AuditError("a verifier is required to verify a signed export before deletion")
