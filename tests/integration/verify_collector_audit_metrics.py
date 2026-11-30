@@ -106,7 +106,7 @@ def main() -> int:
                 headers={"Authorization": "Bearer synthetic-token"},
                 json={"schemaVersion": "1.0.0", "events": events},
             )
-            if ingested.status_code != 202:
+            if ingested.status_code != 200:
                 raise AssertionError(
                     f"collector rejected synthetic adapter records: {ingested.text}"
                 )
