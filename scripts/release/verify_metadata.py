@@ -49,16 +49,17 @@ def verify(root: Path) -> dict[str, object]:
     package_version = versions.get("packageVersion")
     contract_version = versions.get("contractVersion")
     expected_license = versions.get("license")
-    if not all(isinstance(item, str) and item for item in (
-        package_version, contract_version, expected_license
-    )):
+    if not all(
+        isinstance(item, str) and item
+        for item in (package_version, contract_version, expected_license)
+    ):
         raise ValueError("release version and license fields must be non-empty strings")
     if versions.get("releaseStatus") not in {"pre-1.0", "release-candidate", "released"}:
         raise ValueError("releaseStatus must be pre-1.0, release-candidate, or released")
 
-    python_manifests = sorted(
-        (root / "packages" / "python").glob("*/pyproject.toml")
-    ) + sorted((root / "packages" / "adapters" / "python").glob("*/pyproject.toml"))
+    python_manifests = sorted((root / "packages" / "python").glob("*/pyproject.toml")) + sorted(
+        (root / "packages" / "adapters" / "python").glob("*/pyproject.toml")
+    )
     collector_manifest = root / "services" / "collector" / "pyproject.toml"
     if collector_manifest.is_file():
         python_manifests.append(collector_manifest)
@@ -77,9 +78,9 @@ def verify(root: Path) -> dict[str, object]:
             raise ValueError(f"Python package license mismatch: {path.relative_to(root)}")
         checked.append(str(path.relative_to(root)))
 
-    npm_manifests = sorted(
-        (root / "packages" / "typescript").glob("*/package.json")
-    ) + sorted((root / "packages" / "adapters" / "typescript").glob("*/package.json"))
+    npm_manifests = sorted((root / "packages" / "typescript").glob("*/package.json")) + sorted(
+        (root / "packages" / "adapters" / "typescript").glob("*/package.json")
+    )
     if not npm_manifests:
         raise ValueError("no TypeScript package manifests were found")
     for path in npm_manifests:
@@ -114,10 +115,7 @@ def verify(root: Path) -> dict[str, object]:
         installer = installer_path.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as exc:
         raise ValueError("offline installer version resolver is missing") from exc
-    if (
-        "prefetchguard-core-*.tgz" not in installer
-        or "prefetchguard-core-0.1.0.tgz" in installer
-    ):
+    if "prefetchguard-core-*.tgz" not in installer or "prefetchguard-core-0.1.0.tgz" in installer:
         raise ValueError(
             "offline installer must resolve the core tarball without a hardcoded version"
         )
