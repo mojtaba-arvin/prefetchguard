@@ -80,6 +80,10 @@ jobs:
         run: node tests/contract/verify_typescript.mjs
       - name: Run shared synthetic ERP decisions through MCP middleware
         run: node tests/integration/verify_synthetic_erp_mcp.mjs /tmp/prefetchguard-synthetic-erp-decisions.jsonl
+      - name: Ingest adapter records and verify provenance, audit export and metrics
+        run: python tests/integration/verify_collector_audit_metrics.py
+      - name: Verify dashboard metrics from collected adapter events
+        run: node tests/integration/verify_synthetic_erp_dashboard.mjs
       - name: Run dashboard tests
         working-directory: apps/dashboard
         run: npm test
