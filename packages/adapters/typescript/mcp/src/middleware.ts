@@ -292,6 +292,19 @@ export function createMcpPrefetchMiddleware<
     const policyContext = toPolicyContext(metadata.policyContext);
     const evaluated = await options.evaluate(candidate, policyContext, request);
     const decision = evaluated instanceof Decision ? evaluated : new Decision(evaluated);
+    const recordOptions = {
+      clock,
+      ...(options.idProvider ? { idProvider: options.idProvider } : {}),
+      ...(metadata.traceId ? { traceId: metadata.traceId } : {}),
+      ...(metadata.parentDecisionId ? { parentDecisionId: metadata.parentDecisionId } : {}),
+    };
+
+    if (decision.result !== DecisionResult.ALLOW) {
+      const blockedRecord = createDecisionRecord(candidate, policyContext, decision, recordOptions);
+      await emitRecord(options.onRecord, blockedRecord);
+      throw new PolicyBlockedError(blockedRecord);
+    }
+
     const toolName =
       options.adapterName
       ?? (typeof request.params?.name === "string" ? request.params.name : "mcp_tool");
@@ -301,17 +314,9 @@ export function createMcpPrefetchMiddleware<
       actionId: `mcp-${fingerprint.slice(0, 20)}`,
     });
     const baseRecord = createDecisionRecord(candidate, policyContext, decision, {
+      ...recordOptions,
       adapter,
-      clock,
-      ...(options.idProvider ? { idProvider: options.idProvider } : {}),
-      ...(metadata.traceId ? { traceId: metadata.traceId } : {}),
-      ...(metadata.parentDecisionId ? { parentDecisionId: metadata.parentDecisionId } : {}),
     });
-
-    if (decision.result !== DecisionResult.ALLOW) {
-      await emitRecord(options.onRecord, baseRecord);
-      throw new PolicyBlockedError(baseRecord);
-    }
 
     const started = nowMs();
     let attempt = 0;
