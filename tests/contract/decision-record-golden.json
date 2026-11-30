@@ -1,0 +1,49 @@
+{
+  "schemaVersion": "1.0.0",
+  "decisionId": "decision-42",
+  "occurredAt": "2026-11-30T12:00:00Z",
+  "candidate": {
+    "candidateId": "candidate-42",
+    "predictor": {
+      "name": "catalog-prefetcher",
+      "version": "1.0.0"
+    },
+    "resourceCategory": "public_catalog",
+    "confidence": 0.93,
+    "estimatedCosts": [
+      {
+        "resource": "tokens",
+        "amount": 3,
+        "unit": "token"
+      },
+      {
+        "resource": "network",
+        "amount": 512,
+        "unit": "byte"
+      }
+    ]
+  },
+  "policyContext": {
+    "policyId": "default",
+    "version": "1.0.0",
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "decision": {
+    "result": "allow",
+    "reasonCode": "policy_allow",
+    "matchedRuleIds": [
+      "allow-public-catalog"
+    ]
+  },
+  "traceId": "trace-42",
+  "adapter": {
+    "name": "langchain-retriever",
+    "version": "0.3.0",
+    "actionId": "adapter-action-42"
+  },
+  "outcome": {
+    "status": "hit",
+    "observedAt": "2026-11-30T12:00:00Z",
+    "latencyMs": 12.5
+  }
+}

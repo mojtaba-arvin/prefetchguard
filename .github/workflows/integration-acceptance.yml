@@ -1,0 +1,81 @@
+name: Cross-language Integration Acceptance
+
+on:
+  pull_request:
+    paths:
+      - "tests/contract/**"
+      - "tests/integration/**"
+      - "packages/python/**"
+      - "packages/typescript/**"
+      - "packages/adapters/**"
+      - "services/collector/**"
+      - "apps/dashboard/**"
+      - "schemas/**"
+      - ".github/workflows/integration-acceptance.yml"
+  push:
+    branches: [main]
+    paths:
+      - "tests/contract/**"
+      - "tests/integration/**"
+      - "packages/python/**"
+      - "packages/typescript/**"
+      - "packages/adapters/**"
+      - "services/collector/**"
+      - "apps/dashboard/**"
+      - "schemas/**"
+      - ".github/workflows/integration-acceptance.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  integration-acceptance:
+    name: integration-acceptance
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install Python SDK, policy, telemetry and adapter packages
+        run: |
+          python -m pip install -e packages/python/prefetchguard_core
+          python -m pip install -e packages/python/prefetchguard_policy
+          python -m pip install -e packages/python/prefetchguard_provenance
+          python -m pip install -e packages/python/prefetchguard_privacy
+          python -m pip install -e packages/python/prefetchguard_metrics
+          python -m pip install -e "packages/python/prefetchguard_otel[test]"
+          python -m pip install -e packages/python/prefetchguard_audit
+          python -m pip install -e packages/python/prefetchguard_alerts
+          python -m pip install -e packages/adapters/python/langchain
+          python -m pip install -e "services/collector[test]"
+      - name: Verify Python contract against shared golden record
+        run: python tests/contract/verify_python.py
+      - name: Run Python component and adapter suites
+        run: |
+          python -m unittest discover -s packages/python/prefetchguard_core/tests -v
+          python -m unittest discover -s packages/python/prefetchguard_policy/tests -v
+          python -m unittest discover -s packages/python/prefetchguard_provenance/tests -v
+          python -m unittest discover -s packages/python/prefetchguard_privacy/tests -v
+          python -m unittest discover -s packages/python/prefetchguard_metrics/tests -v
+          python -m unittest discover -s packages/python/prefetchguard_otel/tests -v
+          python -m unittest discover -s packages/python/prefetchguard_audit/tests -v
+          python -m unittest discover -s packages/python/prefetchguard_alerts/tests -v
+          python -m unittest discover -s packages/adapters/python/langchain/tests -v
+          python -m unittest discover -s services/collector/tests -v
+      - name: Build and test TypeScript core and MCP adapter
+        run: |
+          cd packages/typescript/prefetchguard-core
+          npm ci
+          npm test
+          cd ../../adapters/typescript/mcp
+          npm ci
+          npm test
+      - name: Verify TypeScript contract against shared golden record
+        run: node tests/contract/verify_typescript.mjs
+      - name: Run dashboard tests
+        working-directory: apps/dashboard
+        run: npm test

@@ -1,0 +1,18 @@
+# Compatibility matrix
+
+This matrix records the package constraints currently declared and exercised in CI. It is not a promise that every future version is compatible.
+
+| Component | Runtime / dependency range | Validation |
+|---|---|---|
+| Python core SDK | Python 3.10+ | Unit tests and shared golden-record parity |
+| Python policy evaluator | Python 3.10+; PyYAML and jsonschema | Policy schema, deterministic evaluation and missing-fact tests |
+| Python provenance/privacy/metrics/audit/alerts | Python 3.10+ | Component tests; audit/alerts have dedicated suites |
+| Collector | Python 3.12+ | Collector API tests; optional SQLite storage |
+| TypeScript core SDK | Node.js 22+ for CI; no runtime dependencies | TypeScript build and Node tests |
+| MCP middleware | Node.js 22+ for CI; monorepo core build required | Middleware tests; no live MCP server required |
+| LangChain adapter | `langchain-core>=0.3,<2` when optional Runnable integration is installed | Framework-neutral tests plus compatibility guards |
+| Dashboard | Node.js 22+ for CI; dependency-free | Node test runner |
+
+The shared decision and provenance contracts are versioned independently under `schemas/`. The decision record contract is JSON Schema 2020-12 version 1.0.0. Adapter tests use fake retrievers/handlers; they do not prove compatibility with every host framework release or transport.
+
+For release support, pin exact dependency versions in lockfiles and rerun the integration workflow on the release tag. A passing test matrix is evidence for the tested runtime and dependency set only.
