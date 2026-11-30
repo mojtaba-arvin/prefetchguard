@@ -1,0 +1,29 @@
+name: Privacy Tests
+
+on:
+  pull_request:
+    paths:
+      - "packages/python/prefetchguard_privacy/**"
+      - "tests/fixtures/privacy/**"
+      - ".github/workflows/privacy-tests.yml"
+  push:
+    branches: [main]
+    paths:
+      - "packages/python/prefetchguard_privacy/**"
+      - "tests/fixtures/privacy/**"
+      - ".github/workflows/privacy-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  privacy-tests:
+    name: privacy-tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run privacy regression tests
+        run: python -m unittest discover -s packages/python/prefetchguard_privacy/tests -p "test_*.py" -v
