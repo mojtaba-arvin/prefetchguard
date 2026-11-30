@@ -13,6 +13,10 @@ on:
     branches: [main]
     paths:
       - "benchmarks/validation/**"
+      - "benchmarks/experiments/**"
+      - "benchmarks/performance/**"
+      - "benchmarks/fixtures/**"
+      - "docs/engineering/evidence-integrity.md"
       - ".github/workflows/evidence-validation-tests.yml"
 
 permissions:
