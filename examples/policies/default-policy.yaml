@@ -1,0 +1,29 @@
+schemaVersion: "1.0.0"
+policyId: "default-policy"
+version: "1"
+defaultAction: deny
+denyList:
+  - restricted_record
+rules:
+  - id: allow-high-confidence
+    priority: 10
+    enabled: true
+    when:
+      minConfidence: 0.85
+      resourceCategories:
+        - public_catalog
+    then:
+      result: allow
+      reasonCode: confidence_threshold_met
+  - id: data-saver-token-cap
+    priority: 20
+    enabled: true
+    when:
+      dataSaverMode: true
+      maxEstimatedCosts:
+        - resource: tokens
+          amount: 1000
+          unit: token
+    then:
+      result: allow
+      reasonCode: within_data_saver_budget
