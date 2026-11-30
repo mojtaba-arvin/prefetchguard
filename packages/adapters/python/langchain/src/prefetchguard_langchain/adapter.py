@@ -1,0 +1,418 @@
+"""Optional LangChain adapter; core import does not require LangChain."""
+from __future__ import annotations
+
+import asyncio
+import importlib.metadata
+import inspect
+import re
+import time
+import uuid
+from collections.abc import Awaitable, Callable, Sequence
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from typing import Any, Literal
+
+from prefetchguard_core.decision import (
+    AdapterAction,
+    Decision,
+    DecisionRecord,
+    DecisionResult,
+    Outcome,
+    OutcomeStatus,
+    Candidate,
+    PolicyContext,
+    create_decision_record,
+    record_outcome,
+)
+
+_IDENTIFIER = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
+_RESOURCE_KINDS = {"document", "chunk", "embedding"}
+
+
+class AdapterError(RuntimeError):
+    """Base error for the optional LangChain integration."""
+
+
+class AdapterDependencyError(AdapterError):
+    """Raised when an optional LangChain dependency is missing or unsupported."""
+
+
+class UnsupportedLangChainVersion(AdapterDependencyError):
+    """Raised for LangChain Core versions outside the tested compatibility range."""
+
+
+class PolicyBlockedError(AdapterError):
+    def __init__(self, record: DecisionRecord):
+        super().__init__(f"prefetch candidate blocked by policy: {record.decision.reason_code}")
+        self.decision_record = record
+
+
+@dataclass(frozen=True)
+class ResourceReference:
+    """Opaque reference to a document/chunk/embedding; never holds its content."""
+
+    reference_id: str
+    kind: Literal["document", "chunk", "embedding"]
+    redacted: bool = True
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.reference_id, str) or not _IDENTIFIER.fullmatch(self.reference_id):
+            raise ValueError("resource reference ID must be a bounded opaque identifier")
+        if not isinstance(self.kind, str) or self.kind not in _RESOURCE_KINDS:
+            raise ValueError("resource reference kind must be document, chunk or embedding")
+        if self.redacted is not True:
+            raise ValueError("resource references must be explicitly redacted")
+
+    def to_provenance_entity(self, created_at: str) -> dict[str, Any]:
+        return {
+            "id": self.reference_id,
+            "type": "resource_reference",
+            "createdAt": created_at,
+            "attributes": {"redacted": True, "referenceKind": self.kind},
+        }
+
+
+def supported_langchain_version(version: str) -> bool:
+    """Support LangChain Core 0.3.x and 1.x; reject unknown major versions."""
+    match = re.match(r"^(\d+)\.(\d+)(?:\.|$)", version)
+    if not match:
+        return False
+    major, minor = int(match.group(1)), int(match.group(2))
+    return (major == 0 and minor >= 3) or major == 1
+
+
+def _default_outcome(result: Any) -> OutcomeStatus:
+    if result is None:
+        return OutcomeStatus.UNKNOWN
+    if isinstance(result, Sequence) and not isinstance(result, (str, bytes, bytearray)):
+        return OutcomeStatus.HIT if len(result) else OutcomeStatus.MISS
+    return OutcomeStatus.UNKNOWN
+
+
+def _iso_timestamp(clock: Callable[[], datetime]) -> str:
+    value = clock()
+    if not isinstance(value, datetime) or value.tzinfo is None or value.utcoffset() is None:
+        raise AdapterError("clock must return a timezone-aware datetime")
+    return value.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+class LangChainPrefetchAdapter:
+    """Gate retriever callbacks and emit metadata-only core decision records."""
+
+    def __init__(
+        self,
+        retriever: Any,
+        policy_evaluator: Callable[
+            [Candidate, PolicyContext],
+            Decision | Awaitable[Decision],
+        ],
+        *,
+        timeout_seconds: float = 5.0,
+        clock: Callable[[], datetime] | None = None,
+        id_provider: Callable[[], str] | None = None,
+        outcome_classifier: Callable[[Any], OutcomeStatus | str] | None = None,
+        on_record: Callable[[DecisionRecord], Any] | None = None,
+        on_resource_references: Callable[[str, list[dict[str, Any]]], Any] | None = None,
+    ) -> None:
+        if (
+            isinstance(timeout_seconds, bool)
+            or not isinstance(timeout_seconds, (int, float))
+            or timeout_seconds <= 0
+        ):
+            raise ValueError("timeout_seconds must be positive")
+        self.retriever = retriever
+        self.policy_evaluator = policy_evaluator
+        self.timeout_seconds = float(timeout_seconds)
+        self.clock = clock or (lambda: datetime.now(timezone.utc))
+        self.id_provider = id_provider
+        self.outcome_classifier = outcome_classifier or _default_outcome
+        self.on_record = on_record
+        self.on_resource_references = on_resource_references
+
+    def _evaluate_sync(
+        self, candidate: Candidate, policy_context: PolicyContext
+    ) -> Decision:
+        result = self.policy_evaluator(candidate, policy_context)
+        if inspect.isawaitable(result):
+            if inspect.iscoroutine(result):
+                result.close()
+            raise AdapterError("async policy evaluator requires ainvoke")
+        if not isinstance(result, Decision):
+            raise AdapterError("policy_evaluator must return the shared core Decision type")
+        return result
+
+    async def _evaluate_async(
+        self, candidate: Candidate, policy_context: PolicyContext
+    ) -> Decision:
+        result = self.policy_evaluator(candidate, policy_context)
+        if inspect.isawaitable(result):
+            result = await result
+        if not isinstance(result, Decision):
+            raise AdapterError("policy_evaluator must return the shared core Decision type")
+        return result
+
+    def _record(
+        self,
+        candidate: Candidate,
+        policy_context: PolicyContext,
+        decision: Decision,
+        *,
+        adapter: AdapterAction | None,
+        outcome: Outcome | None = None,
+        trace_id: str | None = None,
+        parent_decision_id: str | None = None,
+    ) -> DecisionRecord:
+        options: dict[str, Any] = {
+            "clock": self.clock,
+        }
+        if self.id_provider is not None:
+            options["id_provider"] = self.id_provider
+        if adapter is not None:
+            options["adapter"] = adapter
+        if outcome is not None:
+            options["outcome"] = outcome
+        if trace_id is not None:
+            options["trace_id"] = trace_id
+        if parent_decision_id is not None:
+            options["parent_decision_id"] = parent_decision_id
+        return create_decision_record(candidate, policy_context, decision, **options)
+
+    def _adapter_action(self) -> AdapterAction:
+        action_id = self.id_provider() if self.id_provider else str(uuid.uuid4())
+        return AdapterAction(
+            name="langchain_retriever",
+            version=self._langchain_version_or_adapter(),
+            action_id=action_id,
+        )
+
+    @staticmethod
+    def _langchain_version_or_adapter() -> str:
+        try:
+            version = importlib.metadata.version("langchain-core")
+        except importlib.metadata.PackageNotFoundError:
+            return "framework-neutral"
+        if not supported_langchain_version(version):
+            raise UnsupportedLangChainVersion(
+                f"unsupported langchain-core version: {version}; supported range is >=0.3,<2"
+            )
+        return version
+
+    def _emit(
+        self,
+        record: DecisionRecord,
+        references: Sequence[ResourceReference],
+    ) -> None:
+        if self.on_record is not None:
+            try:
+                result = self.on_record(record)
+                if inspect.isawaitable(result) and inspect.iscoroutine(result):
+                    result.close()
+            except Exception:
+                pass
+        if self.on_resource_references is not None and references:
+            try:
+                created_at = _iso_timestamp(self.clock)
+                entities = [reference.to_provenance_entity(created_at) for reference in references]
+                result = self.on_resource_references(record.decision_id, entities)
+                if inspect.isawaitable(result) and inspect.iscoroutine(result):
+                    result.close()
+            except Exception:
+                pass
+
+    async def _aemit(
+        self,
+        record: DecisionRecord,
+        references: Sequence[ResourceReference],
+    ) -> None:
+        if self.on_record is not None:
+            try:
+                result = self.on_record(record)
+                if inspect.isawaitable(result):
+                    await result
+            except Exception:
+                pass
+        if self.on_resource_references is not None and references:
+            try:
+                created_at = _iso_timestamp(self.clock)
+                entities = [reference.to_provenance_entity(created_at) for reference in references]
+                result = self.on_resource_references(record.decision_id, entities)
+                if inspect.isawaitable(result):
+                    await result
+            except Exception:
+                pass
+
+    def invoke(
+        self,
+        candidate: Candidate,
+        policy_context: PolicyContext,
+        callback: Callable[[], Any],
+        *,
+        resource_references: Sequence[ResourceReference] = (),
+        trace_id: str | None = None,
+        parent_decision_id: str | None = None,
+    ) -> Any:
+        """Synchronously gate a callback; query/document content remains in its closure."""
+        if len(resource_references) > 64 or not all(
+            isinstance(item, ResourceReference) for item in resource_references
+        ):
+            raise AdapterError("resource_references must contain at most 64 safe references")
+        decision = self._evaluate_sync(candidate, policy_context)
+        if decision.result != DecisionResult.ALLOW:
+            record = self._record(
+                candidate, policy_context, decision, adapter=None,
+                trace_id=trace_id, parent_decision_id=parent_decision_id,
+            )
+            self._emit(record, resource_references)
+            raise PolicyBlockedError(record)
+
+        adapter = self._adapter_action()
+        base_record = self._record(
+            candidate, policy_context, decision, adapter=adapter,
+            trace_id=trace_id, parent_decision_id=parent_decision_id,
+        )
+        started = time.perf_counter()
+        try:
+            result = callback()
+            if inspect.isawaitable(result):
+                if inspect.iscoroutine(result):
+                    result.close()
+                raise AdapterError("async retriever callback requires ainvoke")
+            classified = self.outcome_classifier(result)
+            if inspect.isawaitable(classified):
+                if inspect.iscoroutine(classified):
+                    classified.close()
+                raise AdapterError("async outcome classifier requires ainvoke")
+            status = OutcomeStatus(classified)
+            outcome = Outcome(
+                status=status,
+                observed_at=_iso_timestamp(self.clock),
+                latency_ms=min(3_600_000.0, max(0.0, (time.perf_counter() - started) * 1000)),
+            )
+        except Exception:
+            outcome = Outcome(
+                status=OutcomeStatus.FAILED,
+                observed_at=_iso_timestamp(self.clock),
+                latency_ms=min(3_600_000.0, max(0.0, (time.perf_counter() - started) * 1000)),
+                error_code="adapter_error",
+            )
+            self._emit(record_outcome(base_record, outcome), resource_references)
+            raise
+        completed = record_outcome(base_record, outcome)
+        self._emit(completed, resource_references)
+        return result
+
+    async def ainvoke(
+        self,
+        candidate: Candidate,
+        policy_context: PolicyContext,
+        callback: Callable[[], Any],
+        *,
+        resource_references: Sequence[ResourceReference] = (),
+        trace_id: str | None = None,
+        parent_decision_id: str | None = None,
+    ) -> Any:
+        """Asynchronously gate a retriever callback with timeout/cancellation handling."""
+        if len(resource_references) > 64 or not all(
+            isinstance(item, ResourceReference) for item in resource_references
+        ):
+            raise AdapterError("resource_references must contain at most 64 safe references")
+        decision = await self._evaluate_async(candidate, policy_context)
+        if not isinstance(decision, Decision):
+            decision = Decision(decision)
+        if decision.result != DecisionResult.ALLOW:
+            record = self._record(
+                candidate, policy_context, decision, adapter=None,
+                trace_id=trace_id, parent_decision_id=parent_decision_id,
+            )
+            await self._aemit(record, resource_references)
+            raise PolicyBlockedError(record)
+
+        adapter = self._adapter_action()
+        base_record = self._record(
+            candidate, policy_context, decision, adapter=adapter,
+            trace_id=trace_id, parent_decision_id=parent_decision_id,
+        )
+        started = time.perf_counter()
+        try:
+            result = callback()
+            if not inspect.isawaitable(result):
+                raise AdapterError("ainvoke requires an awaitable retriever callback")
+            result = await asyncio.wait_for(result, timeout=self.timeout_seconds)
+            status = self.outcome_classifier(result)
+            if inspect.isawaitable(status):
+                status = await status
+            outcome = Outcome(
+                status=OutcomeStatus(status),
+                observed_at=_iso_timestamp(self.clock),
+                latency_ms=min(3_600_000.0, max(0.0, (time.perf_counter() - started) * 1000)),
+            )
+        except asyncio.CancelledError:
+            outcome = Outcome(
+                status=OutcomeStatus.CANCELLED,
+                observed_at=_iso_timestamp(self.clock),
+                latency_ms=min(3_600_000.0, max(0.0, (time.perf_counter() - started) * 1000)),
+                error_code="request_cancelled",
+            )
+            await self._aemit(record_outcome(base_record, outcome), resource_references)
+            raise
+        except asyncio.TimeoutError:
+            outcome = Outcome(
+                status=OutcomeStatus.FAILED,
+                observed_at=_iso_timestamp(self.clock),
+                latency_ms=min(3_600_000.0, max(0.0, (time.perf_counter() - started) * 1000)),
+                error_code="adapter_timeout",
+            )
+            await self._aemit(record_outcome(base_record, outcome), resource_references)
+            raise
+        except Exception:
+            outcome = Outcome(
+                status=OutcomeStatus.FAILED,
+                observed_at=_iso_timestamp(self.clock),
+                latency_ms=min(3_600_000.0, max(0.0, (time.perf_counter() - started) * 1000)),
+                error_code="adapter_error",
+            )
+            await self._aemit(record_outcome(base_record, outcome), resource_references)
+            raise
+        completed = record_outcome(base_record, outcome)
+        await self._aemit(completed, resource_references)
+        return result
+
+    def as_runnable(
+        self,
+        *,
+        candidate_factory: Callable[[Any], Candidate],
+        policy_context_factory: Callable[[Any], PolicyContext],
+        resource_references_factory: Callable[[Any], Sequence[ResourceReference]] | None = None,
+    ) -> Any:
+        """Lazily adapt a real LangChain retriever to a RunnableLambda."""
+        self._langchain_version_or_adapter()
+        try:
+            from langchain_core.runnables import RunnableLambda
+        except ImportError as exc:
+            raise AdapterDependencyError(
+                'install "prefetchguard-langchain[langchain]" to use as_runnable'
+            ) from exc
+
+        def run(input_value: Any) -> Any:
+            return self.invoke(
+                candidate_factory(input_value),
+                policy_context_factory(input_value),
+                lambda: self.retriever.invoke(input_value),
+                resource_references=(
+                    resource_references_factory(input_value)
+                    if resource_references_factory else ()
+                ),
+            )
+
+        async def arun(input_value: Any) -> Any:
+            return await self.ainvoke(
+                candidate_factory(input_value),
+                policy_context_factory(input_value),
+                lambda: self.retriever.ainvoke(input_value),
+                resource_references=(
+                    resource_references_factory(input_value)
+                    if resource_references_factory else ()
+                ),
+            )
+
+        return RunnableLambda(run, afunc=arun)
