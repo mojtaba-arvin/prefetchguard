@@ -150,10 +150,24 @@ def run_experiment(
     if len(set(decision_ids)) != len(decision_ids):
         raise ValueError("workload decision IDs must be unique")
 
-    # Warm up the evaluator separately; warm-up samples remain in the measured workload.
-    for record in records[: min(warmup_iterations, len(records))]:
-        policy = parse_policy(json.dumps(record["policy"], sort_keys=True))
-        evaluate_policy(policy, _context(record))
+    raw_observations = []
+    # Warm-up observations are retained separately and never enter measured statistics.
+    for index, record in enumerate(records[: min(warmup_iterations, len(records))]):
+        started = time.perf_counter_ns()
+        status = "success"
+        try:
+            policy = parse_policy(json.dumps(record["policy"], sort_keys=True))
+            evaluate_policy(policy, _context(record))
+        except Exception:
+            status = "failed"
+        raw_observations.append({
+            "sampleId": f"warmup-{index}",
+            "metric": "governed_prefetch.latencyMs",
+            "phase": "warmup",
+            "status": status,
+            "repetition": 0,
+            "latencyMs": (time.perf_counter_ns() - started) / 1_000_000,
+        })
 
     arms = {
         "no_prefetch": {"attempts": [], "blocked": 0, "elapsed": []},
