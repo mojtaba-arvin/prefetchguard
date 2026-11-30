@@ -54,6 +54,41 @@ jobs:
               }
             }
 
+            function validateCommitList(commits) {
+              if (!Array.isArray(commits) || commits.length === 0) {
+                throw new Error("GitHub returned no PR commits; refusing to pass without complete evidence");
+              }
+
+              for (let index = 0; index < commits.length; index += 1) {
+                const item = commits[index];
+                if (!item || !item.commit || typeof item.commit.message !== "string") {
+                  throw new Error(`PR commit #${index + 1}: missing commit message data`);
+                }
+                validate(item.commit.message, `PR commit #${index + 1} (${item.sha || "unknown SHA"})`);
+              }
+            }
+
+            function expectFailure(label, operation) {
+              try {
+                operation();
+              } catch {
+                core.info(`Negative fixture rejected: ${label}`);
+                return;
+              }
+              throw new Error(`Negative fixture unexpectedly passed: ${label}`);
+            }
+
+            // Exercise the same validator and list loop used for real PR data.
+            validate("feat(core): add request prefetch", "valid commit fixture", true);
+            expectFailure("invalid PR title", () => validate("quick fix", "invalid PR title", true));
+            expectFailure("invalid non-head commit", () => validateCommitList([
+              { sha: "fixture-head", commit: { message: "feat(core): add request prefetch" } },
+              { sha: "fixture-non-head", commit: { message: "work in progress" } },
+            ]));
+            expectFailure("breaking commit without footer", () =>
+              validate("feat(api)!: remove the legacy response field", "breaking fixture")
+            );
+
             validate(title, "PR title", true);
 
             const { owner, repo } = context.repo;
@@ -63,17 +98,7 @@ jobs:
               { owner, repo, pull_number: pullNumber, per_page: 100 }
             );
 
-            if (!Array.isArray(commits) || commits.length === 0) {
-              throw new Error("GitHub returned no PR commits; refusing to pass without complete evidence");
-            }
-
-            for (let index = 0; index < commits.length; index += 1) {
-              const item = commits[index];
-              if (!item || !item.commit || typeof item.commit.message !== "string") {
-                throw new Error(`PR commit #${index + 1}: missing commit message data`);
-              }
-              validate(item.commit.message, `PR commit #${index + 1} (${item.sha || "unknown SHA"})`);
-            }
+            validateCommitList(commits);
 
             core.info(`Validated PR title and all ${commits.length} commits.`);
 
