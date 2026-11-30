@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=75,<81", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "prefetchguard-audit"
+version = "0.1.0"
+description = "Tamper-evident OSS decision and provenance export with local retention"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = ["jsonschema>=4.25,<5"]
+
+[project.scripts]
+prefetchguard-audit = "prefetchguard_audit.cli:main"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
