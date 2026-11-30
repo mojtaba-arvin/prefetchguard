@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:prefetchguard:experiment-report:1.0.0",
+  "title": "PrefetchGuard comparative experiment report",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "experimentId", "seed", "createdAt", "environment", "workload", "cohorts", "arms", "limitations"],
+  "properties": {
+    "schemaVersion": {"const": "1.0.0"},
+    "experimentId": {"type": "string", "minLength": 1, "maxLength": 128},
+    "seed": {"type": "integer"},
+    "createdAt": {"type": "string", "format": "date-time"},
+    "environment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["python", "platform", "sourceCommit"],
+      "properties": {
+        "python": {"type": "string"},
+        "platform": {"type": "string"},
+        "sourceCommit": {"type": "string"}
+      }
+    },
+    "workload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sha256", "records", "warmupIterations", "outliersExcluded"],
+      "properties": {
+        "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+        "records": {"type": "integer", "minimum": 1},
+        "warmupIterations": {"type": "integer", "minimum": 0},
+        "outliersExcluded": {"const": 0}
+      }
+    },
+    "cohorts": {"type": "object", "additionalProperties": {"type": "integer", "minimum": 0}},
+    "arms": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["no_prefetch", "ungoverned_prefetch", "governed_prefetch"],
+      "properties": {
+        "no_prefetch": {"$ref": "#/$defs/arm"},
+        "ungoverned_prefetch": {"$ref": "#/$defs/arm"},
+        "governed_prefetch": {"$ref": "#/$defs/arm"}
+      }
+    },
+    "limitations": {"type": "array", "items": {"type": "string"}}
+  },
+  "$defs": {
+    "arm": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["candidateCount", "prefetchAttempts", "usefulPrefetches", "wastedPrefetches", "precision", "recall", "unusedPrefetchRate", "outcomeObservedRate", "policyBlocks", "estimatedCosts", "latencyMs", "throughputPerSecond"],
+      "properties": {
+        "candidateCount": {"type": "integer", "minimum": 0},
+        "prefetchAttempts": {"type": "integer", "minimum": 0},
+        "usefulPrefetches": {"type": "integer", "minimum": 0},
+        "wastedPrefetches": {"type": "integer", "minimum": 0},
+        "precision": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+        "recall": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+        "unusedPrefetchRate": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+        "outcomeObservedRate": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+        "policyBlocks": {"type": "integer", "minimum": 0},
+        "estimatedCosts": {"type": "object", "additionalProperties": {"type": "number", "minimum": 0}},
+        "latencyMs": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["p50", "p95", "p99", "mean"],
+          "properties": {
+            "p50": {"type": "number", "minimum": 0},
+            "p95": {"type": "number", "minimum": 0},
+            "p99": {"type": "number", "minimum": 0},
+            "mean": {"type": "number", "minimum": 0}
+          }
+        },
+        "throughputPerSecond": {"type": "number", "minimum": 0}
+      }
+    }
+  }
+}
