@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from verify_metadata import verify
+from verify_metadata import CONTRACT_VERSION_SOURCES, verify
 
 
 class ReleaseMetadataTests(unittest.TestCase):
@@ -45,12 +45,21 @@ class ReleaseMetadataTests(unittest.TestCase):
             result = verify(self._root(temporary))
         self.assertTrue(result["valid"])
         self.assertEqual(result["packageManifestCount"], 2)
+        self.assertEqual(result["contractVersionSourceCount"], len(CONTRACT_VERSION_SOURCES))
         self.assertEqual(result["contractVersion"], "1.0.0")
 
     def test_rejects_python_version_drift(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = self._root(temporary, package_version="0.2.0")
             with self.assertRaisesRegex(ValueError, "Python package version mismatch"):
+                verify(root)
+
+    def test_rejects_contract_version_drift(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = self._root(temporary)
+            contract = root / CONTRACT_VERSION_SOURCES[0]
+            contract.write_text('SCHEMA_VERSION = "0.9.0"\\n', encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "contract version mismatch"):
                 verify(root)
 
     def test_rejects_npm_lockfile_version_drift(self):
