@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import argparse
 import json
-from pathlib import Path
 import sys
 import tomllib
+from pathlib import Path
 
 
 def _license(value: object) -> str | None:
@@ -71,7 +71,10 @@ def verify(root: Path) -> dict[str, object]:
             raise ValueError(f"invalid npm package metadata: {path.relative_to(root)}") from exc
         if package.get("version") != package_version or lock_root.get("version") != package_version:
             raise ValueError(f"npm package or lockfile version mismatch: {path.relative_to(root)}")
-        if package.get("license") != expected_license or lock_root.get("license") != expected_license:
+        if (
+            package.get("license") != expected_license
+            or lock_root.get("license") != expected_license
+        ):
             raise ValueError(f"npm package or lockfile license mismatch: {path.relative_to(root)}")
         checked.append(str(path.relative_to(root)))
 
