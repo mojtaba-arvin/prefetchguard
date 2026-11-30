@@ -3,7 +3,7 @@
 import json
 import unittest
 
-from prefetchguard_policy import (
+from prefetchguard_policy import (  # noqa: I001
     EvaluationContext,
     PolicyValidationError,
     canonical_policy_sha256,
