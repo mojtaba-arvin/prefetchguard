@@ -9,7 +9,7 @@ import re
 from collections.abc import Callable
 from typing import Any
 
-from fastapi import FastAPI, Query, Request
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 
 from .schemas import DECISION_RECORD_VALIDATOR
@@ -177,9 +177,7 @@ def create_app(
     return app
 
 
-def _api_error(status_code: int, code: str) -> JSONResponse:
-    from fastapi import HTTPException
-
+def _api_error(status_code: int, code: str) -> HTTPException:
     return HTTPException(status_code=status_code, detail={"code": code})
 
 
