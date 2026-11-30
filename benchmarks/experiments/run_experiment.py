@@ -151,6 +151,11 @@ def run_experiment(
         raise ValueError("workload decision IDs must be unique")
 
     raw_observations = []
+
+    def capture(observation: dict[str, Any]) -> None:
+        if include_raw_observations:
+            raw_observations.append(observation)
+
     # Warm-up observations are retained separately and never enter measured statistics.
     for index, record in enumerate(records[: min(warmup_iterations, len(records))]):
         started = time.perf_counter_ns()
@@ -160,7 +165,7 @@ def run_experiment(
             evaluate_policy(policy, _context(record))
         except Exception:
             status = "failed"
-        raw_observations.append({
+        capture({
             "sampleId": f"warmup-{index}",
             "metric": "governed_prefetch.latencyMs",
             "phase": "warmup",
@@ -187,7 +192,7 @@ def run_experiment(
         arms["no_prefetch"]["attempts"].append(False)
         elapsed = (time.perf_counter_ns() - started) / 1_000_000
         arms["no_prefetch"]["elapsed"].append(elapsed)
-        raw_observations.append({
+        capture({
             "sampleId": f"{decision_id}:no-prefetch",
             "metric": "no_prefetch.latencyMs",
             "phase": "measured",
@@ -200,7 +205,7 @@ def run_experiment(
         arms["ungoverned_prefetch"]["attempts"].append(True)
         elapsed = (time.perf_counter_ns() - started) / 1_000_000
         arms["ungoverned_prefetch"]["elapsed"].append(elapsed)
-        raw_observations.append({
+        capture({
             "sampleId": f"{decision_id}:ungoverned-prefetch",
             "metric": "ungoverned_prefetch.latencyMs",
             "phase": "measured",
@@ -223,7 +228,7 @@ def run_experiment(
         if not allowed:
             arms["governed_prefetch"]["blocked"] += 1
         arms["governed_prefetch"]["elapsed"].append(elapsed)
-        raw_observations.append({
+        capture({
             "sampleId": f"{decision_id}:governed-prefetch",
             "metric": "governed_prefetch.latencyMs",
             "phase": "measured",
