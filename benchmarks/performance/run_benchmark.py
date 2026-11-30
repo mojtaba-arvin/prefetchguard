@@ -6,6 +6,7 @@ import argparse
 import json
 import os
 import platform
+import shlex
 import statistics
 import sys
 import time
@@ -145,7 +146,6 @@ def measure(
             if len(successful_samples) > 1
             else 0.0
         ),
-        "warmupFailures": warmup_failures,
     }
     if include_raw_observations:
         report["rawObservations"] = raw_observations
@@ -158,6 +158,7 @@ def run_benchmark(
     warmup_iterations: int = 1000,
     policy_complexities: tuple[int, ...] = (0, 1, 8, 32),
     source_commit: str = "unspecified",
+    include_raw_observations: bool = False,
 ) -> dict[str, Any]:
     if isinstance(iterations, bool) or not isinstance(iterations, int) or iterations < 1:
         raise ValueError("iterations must be positive")
@@ -177,6 +178,7 @@ def run_benchmark(
         data_saver_mode=False,
     )
     profiles = []
+    raw_observations = []
     for complexity in policy_complexities:
         policy_document = make_policy(complexity)
         policy_text = json.dumps(policy_document, sort_keys=True, separators=(",", ":"))
