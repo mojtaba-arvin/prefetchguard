@@ -15,7 +15,10 @@ _ENTITY_TYPES = {
 _ACTIVITY_TYPES = {
     "policy_evaluation", "adapter_execution", "outcome_observation", "telemetry_export"
 }
-_AGENT_TYPES = {"predictor", "prefetchguard_sdk", "policy_engine", "adapter", "operator", "collector"}
+_AGENT_TYPES = {
+    "predictor", "prefetchguard_sdk", "policy_engine",
+    "adapter", "operator", "collector",
+}
 _RELATION_TYPES = {
     "used", "wasGeneratedBy", "wasAssociatedWith", "wasDerivedFrom",
     "wasInformedBy", "wasAttributedTo",
@@ -65,7 +68,9 @@ def _keys(value: Any, required: set[str], optional: set[str], field: str) -> Non
         raise ProvenanceValidationError(f"{field} has missing or unsupported fields")
 
 
-def _validate_nodes(bundle: Mapping[str, Any]) -> tuple[dict[str, tuple[str, dict]], dict[str, datetime]]:
+def _validate_nodes(
+    bundle: Mapping[str, Any],
+) -> tuple[dict[str, tuple[str, dict]], dict[str, datetime]]:
     nodes: dict[str, tuple[str, dict]] = {}
     entity_times: dict[str, datetime] = {}
     for entity in bundle["entities"]:
