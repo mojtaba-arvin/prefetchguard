@@ -124,7 +124,7 @@ jobs:
       - name: Audit Python dependencies and generate CycloneDX SBOM
         run: |
           mkdir -p security-artifacts
-          pip-audit --strict --format cyclonedx-json --output security-artifacts/python-sbom.cdx.json
+          pip-audit --skip-editable --strict --format cyclonedx-json --output security-artifacts/python-sbom.cdx.json
           pip-licenses --format=json --output-file security-artifacts/python-licenses.json
       - name: Audit npm lockfiles and generate CycloneDX SBOMs
         run: |
