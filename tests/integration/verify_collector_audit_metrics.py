@@ -74,9 +74,9 @@ def main() -> int:
                 headers={"Authorization": "Bearer synthetic-token"},
                 json={"schemaVersion": "1.0.0", "events": events},
             )
-            if ingested.status_code != 200:
+            if ingested.status_code != 202:
                 raise AssertionError(f"collector rejected synthetic adapter records: {ingested.text}")
-            if len(ingested.json()["accepted"]) != len(events) or ingested.json()["rejected"]:
+            if ingested.json()["accepted"] != len(events) or ingested.json()["rejected"]:
                 raise AssertionError("collector did not accept every adapter decision record")
             queried = client.get(
                 "/v1/events?limit=100",
