@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "prefetchguard-collector"
-version = "0.1.0"
+version = "1.0.0-rc.1"
 description = "Optional privacy-filtered PrefetchGuard event ingestion and query service"
 requires-python = ">=3.10"
 license = { text = "MIT" }
