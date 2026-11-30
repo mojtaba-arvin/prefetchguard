@@ -1,4 +1,5 @@
 """Deterministic policy validation and evaluation without I/O or code execution."""
+
 from __future__ import annotations
 
 import hashlib
@@ -25,8 +26,12 @@ _UNITS = {
     "money": "microdollar",
 }
 _ALLOWED_WHEN = {
-    "minConfidence", "resourceCategories", "maxEstimatedCosts",
-    "dataSaverMode", "maxCandidateAgeMs", "minRemainingTtlMs",
+    "minConfidence",
+    "resourceCategories",
+    "maxEstimatedCosts",
+    "dataSaverMode",
+    "maxCandidateAgeMs",
+    "minRemainingTtlMs",
 }
 
 
@@ -37,6 +42,7 @@ class PolicyValidationError(ValueError):
 @dataclass(frozen=True)
 class EvaluationContext:
     """Known runtime facts; omitted values remain unknown, never default to zero/false."""
+
     confidence: float | None = None
     resource_category: str | None = None
     estimated_costs: Mapping[str, tuple[float, str]] | None = None
