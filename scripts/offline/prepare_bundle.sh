@@ -24,10 +24,13 @@ for package in \
     cd "$package"
     npm ci --no-audit --no-fund
     npm run build
-    npm pack --pack-destination "$BUNDLE/npm"
   )
 done
 
+(
+  cd "$ROOT/packages/typescript/prefetchguard-core"
+  npm pack --pack-destination "$BUNDLE/npm"
+)
 npm pack typescript@5.9.3 --pack-destination "$BUNDLE/npm"
 
 python "$ROOT/scripts/offline/bundle_manifest.py" create \
