@@ -22,6 +22,31 @@ python benchmarks/experiments/run_experiment.py \
 
 The runner writes a machine-readable JSON report conforming to `experiment-report.schema.json`. It includes workload SHA-256, source commit, runtime/platform, sample counts, deterministic cohorts, per-arm precision/recall, unused-prefetch and outcome-observed rates, policy blocks, estimated costs, measured local processing latency P50/P95/P99/mean, throughput and exclusions. Raw workload inputs are retained separately; the report hashes the exact canonicalized records used.
 
+## Immutable evidence bundle
+
+For a self-contained result bundle, pass a new/empty output directory and the exact source commit:
+
+```sh
+python benchmarks/experiments/run_experiment.py \
+  --workload /tmp/erp-workload.jsonl \
+  --output ./experiment-report.json \
+  --seed 42 \
+  --warmup-iterations 20 \
+  --source-commit "$(git rev-parse HEAD)" \
+  --bundle-dir ./evidence/experiment-$(git rev-parse --short HEAD)
+```
+
+The bundle preserves per-arm warm-up and measured observations, the exact workload, configuration, installed dependency snapshot, analysis script, source/environment metadata and a machine-readable statistical summary. The bundle directory must be new or empty; existing evidence is never overwritten. The summary analysis is replayable without rerunning the experiment:
+
+```sh
+cd ./evidence/experiment-<commit>
+python analysis/analyze_observations.py --raw raw-observations.jsonl --config configuration.json --output summary.recomputed.json
+cd -
+python benchmarks/validation/validate_result_bundle.py --root ./evidence/experiment-<commit>
+```
+
+The validator checks artifact hashes and sample accounting. The analysis command derives P50/P95/P99, mean, population variance, throughput and resource-use summaries from the retained observations; it does not rerun policy evaluation.
+
 ## Definitions and missing data
 
 - Precision = useful attempted prefetches / attempted prefetches.

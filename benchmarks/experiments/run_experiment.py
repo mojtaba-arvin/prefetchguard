@@ -11,6 +11,7 @@ import hashlib
 import json
 import os
 import platform
+import shlex
 import statistics
 import sys
 import time
@@ -134,6 +135,7 @@ def run_experiment(
     seed: int,
     warmup_iterations: int = 2,
     source_commit: str = "unspecified",
+    include_raw_observations: bool = False,
 ) -> dict[str, Any]:
     if not records:
         raise ValueError("records must not be empty")
@@ -148,10 +150,29 @@ def run_experiment(
     if len(set(decision_ids)) != len(decision_ids):
         raise ValueError("workload decision IDs must be unique")
 
-    # Warm up the evaluator separately; warm-up samples remain in the measured workload.
-    for record in records[: min(warmup_iterations, len(records))]:
-        policy = parse_policy(json.dumps(record["policy"], sort_keys=True))
-        evaluate_policy(policy, _context(record))
+    raw_observations = []
+
+    def capture(observation: dict[str, Any]) -> None:
+        if include_raw_observations:
+            raw_observations.append(observation)
+
+    # Warm-up observations are retained separately and never enter measured statistics.
+    for index, record in enumerate(records[: min(warmup_iterations, len(records))]):
+        started = time.perf_counter_ns()
+        status = "success"
+        try:
+            policy = parse_policy(json.dumps(record["policy"], sort_keys=True))
+            evaluate_policy(policy, _context(record))
+        except Exception:
+            status = "failed"
+        capture({
+            "sampleId": f"warmup-{index}",
+            "metric": "governed_prefetch.latencyMs",
+            "phase": "warmup",
+            "status": status,
+            "repetition": 0,
+            "latencyMs": (time.perf_counter_ns() - started) / 1_000_000,
+        })
 
     arms = {
         "no_prefetch": {"attempts": [], "blocked": 0, "elapsed": []},
@@ -166,30 +187,61 @@ def run_experiment(
 
     for record in records:
         # Paired replay: all three arms see the same synthetic request and ground truth.
+        decision_id = record["expected"]["decisionId"]
         started = time.perf_counter_ns()
         arms["no_prefetch"]["attempts"].append(False)
-        arms["no_prefetch"]["elapsed"].append((time.perf_counter_ns() - started) / 1_000_000)
+        elapsed = (time.perf_counter_ns() - started) / 1_000_000
+        arms["no_prefetch"]["elapsed"].append(elapsed)
+        capture({
+            "sampleId": f"{decision_id}:no-prefetch",
+            "metric": "no_prefetch.latencyMs",
+            "phase": "measured",
+            "status": "success",
+            "repetition": 0,
+            "latencyMs": elapsed,
+        })
 
         started = time.perf_counter_ns()
         arms["ungoverned_prefetch"]["attempts"].append(True)
-        arms["ungoverned_prefetch"]["elapsed"].append((time.perf_counter_ns() - started) / 1_000_000)
+        elapsed = (time.perf_counter_ns() - started) / 1_000_000
+        arms["ungoverned_prefetch"]["elapsed"].append(elapsed)
+        capture({
+            "sampleId": f"{decision_id}:ungoverned-prefetch",
+            "metric": "ungoverned_prefetch.latencyMs",
+            "phase": "measured",
+            "status": "success",
+            "repetition": 0,
+            "latencyMs": elapsed,
+        })
 
         started = time.perf_counter_ns()
-        policy = parse_policy(json.dumps(record["policy"], sort_keys=True))
-        result = evaluate_policy(policy, _context(record))
-        allowed = result.result == "allow"
+        status = "success"
+        try:
+            policy = parse_policy(json.dumps(record["policy"], sort_keys=True))
+            result = evaluate_policy(policy, _context(record))
+            allowed = result.result == "allow"
+        except Exception:
+            status = "failed"
+            allowed = False
+        elapsed = (time.perf_counter_ns() - started) / 1_000_000
         arms["governed_prefetch"]["attempts"].append(allowed)
         if not allowed:
             arms["governed_prefetch"]["blocked"] += 1
-        arms["governed_prefetch"]["elapsed"].append(
-            (time.perf_counter_ns() - started) / 1_000_000
-        )
+        arms["governed_prefetch"]["elapsed"].append(elapsed)
+        capture({
+            "sampleId": f"{decision_id}:governed-prefetch",
+            "metric": "governed_prefetch.latencyMs",
+            "phase": "measured",
+            "status": status,
+            "repetition": 0,
+            "latencyMs": elapsed,
+        })
 
     report_arms = {
         name: _summarize(records, data["attempts"], data["blocked"], data["elapsed"])
         for name, data in arms.items()
     }
-    return {
+    report = {
         "schemaVersion": "1.0.0",
         "experimentId": f"prefetchguard-ab-{seed}-{workload_digest.hexdigest()[:12]}",
         "seed": seed,
@@ -216,6 +268,9 @@ def run_experiment(
             "Results do not establish causal effects or production performance guarantees.",
         ],
     }
+    if include_raw_observations:
+        report["rawObservations"] = raw_observations
+    return report
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -225,14 +280,59 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--warmup-iterations", type=int, default=2)
     parser.add_argument("--source-commit", default=os.environ.get("GITHUB_SHA", "unspecified"))
+    parser.add_argument("--bundle-dir", type=Path)
+    parser.add_argument("--hypothesis", default="Policy gating reduces disallowed speculative attempts relative to ungoverned prefetch.")
+    parser.add_argument("--baseline", default="paired no-prefetch and ungoverned-prefetch arms")
+    parser.add_argument("--workload-id", default=None)
     args = parser.parse_args(argv)
     records = load_jsonl(args.workload)
+    started_at = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
     report = run_experiment(
         records,
         seed=args.seed,
         warmup_iterations=args.warmup_iterations,
         source_commit=args.source_commit,
+        include_raw_observations=args.bundle_dir is not None,
     )
+    bundle_result = None
+    if args.bundle_dir is not None:
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "validation"))
+        from create_result_bundle import create_bundle
+
+        raw_observations = report.pop("rawObservations")
+        metric_names = [
+            "no_prefetch.latencyMs",
+            "ungoverned_prefetch.latencyMs",
+            "governed_prefetch.latencyMs",
+        ]
+        bundle_result = create_bundle(
+            bundle_dir=args.bundle_dir,
+            raw_observations=raw_observations,
+            details=report,
+            configuration={
+                "seed": args.seed,
+                "warmupIterations": min(args.warmup_iterations, len(records)),
+                "workloadFile": args.workload.name,
+            },
+            workload_bytes=args.workload.read_bytes(),
+            source_commit=args.source_commit,
+            experiment_name="prefetchguard-comparative-experiment",
+            hypothesis=args.hypothesis,
+            baseline=args.baseline,
+            workload_id=args.workload_id or args.workload.stem,
+            command=shlex.join(sys.argv),
+            started_at=started_at,
+            repetitions=1,
+            samples_per_repetition=3 * len(records),
+            overall_evidence="synthetic_fixture",
+            metric_evidence_classes={
+                **{name: "measured" for name in metric_names},
+                "groundTruth": "synthetic_fixture",
+                "estimatedCosts": "estimated",
+            },
+            metric_units={name: "ms" for name in metric_names},
+            limitations=report["limitations"],
+        )
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(
         json.dumps(report, sort_keys=True, indent=2, allow_nan=False) + "\n",
@@ -242,6 +342,8 @@ def main(argv: list[str] | None = None) -> int:
         "experimentId": report["experimentId"],
         "records": report["workload"]["records"],
         "report": str(args.output),
+        "bundle": str(args.bundle_dir) if args.bundle_dir is not None else None,
+        "bundleValid": bundle_result["valid"] if bundle_result is not None else None,
         "governed": report["arms"]["governed_prefetch"],
     }, sort_keys=True))
     return 0
