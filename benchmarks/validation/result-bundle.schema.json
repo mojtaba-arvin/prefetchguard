@@ -79,7 +79,10 @@
         "configuration": {"$ref": "#/$defs/artifact"},
         "analysisScript": {"$ref": "#/$defs/artifact"},
         "dependencyLock": {"$ref": "#/$defs/artifact"},
-        "workload": {"$ref": "#/$defs/artifact"}
+        "workload": {"$ref": "#/$defs/artifact"},
+        "generator": {"$ref": "#/$defs/artifact"},
+        "datasetManifest": {"$ref": "#/$defs/artifact"},
+        "resultSchema": {"$ref": "#/$defs/artifact"}
       }
     },
     "sampleAccounting": {
