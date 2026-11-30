@@ -97,10 +97,69 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+
+  dependency-audit:
+    name: dependency-audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install Python packages and audit tools
+        run: |
+          python -m pip install pip-audit pip-licenses
+          python -m pip install -e packages/python/prefetchguard_core
+          python -m pip install -e packages/python/prefetchguard_policy
+          python -m pip install -e packages/python/prefetchguard_provenance
+          python -m pip install -e packages/python/prefetchguard_privacy
+          python -m pip install -e packages/python/prefetchguard_metrics
+          python -m pip install -e packages/python/prefetchguard_otel
+          python -m pip install -e packages/python/prefetchguard_audit
+          python -m pip install -e packages/python/prefetchguard_alerts
+          python -m pip install -e "services/collector[test]"
+      - name: Audit Python dependencies and generate CycloneDX SBOM
+        run: |
+          mkdir -p security-artifacts
+          pip-audit --strict --format cyclonedx-json --output security-artifacts/python-sbom.cdx.json
+          pip-licenses --format=json --output-file security-artifacts/python-licenses.json
+      - name: Audit npm lockfiles and generate CycloneDX SBOMs
+        run: |
+          for package in packages/typescript/prefetchguard-core packages/adapters/typescript/mcp; do
+            (
+              cd "$package"
+              npm ci --no-audit --no-fund
+              npm audit --audit-level=high
+              name="$(basename "$package")"
+              npm sbom --sbom-format cyclonedx > "$GITHUB_WORKSPACE/security-artifacts/$name-sbom.cdx.json"
+            )
+          done
+      - name: Generate artifact checksums
+        run: |
+          cd security-artifacts
+          sha256sum *.json > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dependency-security-evidence
+          path: security-artifacts/
+          if-no-files-found: error
+          retention-days: 30
+
+  container-hardening:
+    name: container-hardening
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and run collector with restricted privileges
+        run: bash scripts/security/test_collector_container.sh
+
   required:
     name: required
     if: always()
-    needs: [lint, python, typescript, schema, docs, security]
+    needs: [lint, python, typescript, schema, docs, security, dependency-audit, container-hardening]
     runs-on: ubuntu-latest
     steps:
       - name: Fail closed unless every validation job passed
@@ -111,8 +170,10 @@ jobs:
           SCHEMA_RESULT: ${{ needs.schema.result }}
           DOCS_RESULT: ${{ needs.docs.result }}
           SECURITY_RESULT: ${{ needs.security.result }}
+          DEPENDENCY_AUDIT_RESULT: ${{ needs.dependency-audit.result }}
+          CONTAINER_HARDENING_RESULT: ${{ needs.container-hardening.result }}
         run: |
-          for result in "$LINT_RESULT" "$PYTHON_RESULT" "$TYPESCRIPT_RESULT" "$SCHEMA_RESULT" "$DOCS_RESULT" "$SECURITY_RESULT"; do
+          for result in "$LINT_RESULT" "$PYTHON_RESULT" "$TYPESCRIPT_RESULT" "$SCHEMA_RESULT" "$DOCS_RESULT" "$SECURITY_RESULT" "$DEPENDENCY_AUDIT_RESULT" "$CONTAINER_HARDENING_RESULT"; do
             if [ "$result" != "success" ]; then
               echo "A required validation job did not succeed: $result"
               exit 1
