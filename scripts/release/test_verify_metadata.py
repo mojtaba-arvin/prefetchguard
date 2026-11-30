@@ -7,7 +7,14 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from verify_metadata import CONTRACT_VERSION_SOURCES, verify
+from verify_metadata import (
+    CONTRACT_VERSION_SOURCES,
+    DASHBOARD_MANIFEST,
+    MCP_INSTALL_TEST,
+    POLICY_AGENT_VERSION_SOURCE,
+    PYTHON_VERSION_MODULES,
+    verify,
+)
 
 
 class ReleaseMetadataTests(unittest.TestCase):
@@ -38,6 +45,22 @@ class ReleaseMetadataTests(unittest.TestCase):
         (npm / "package-lock.json").write_text(
             json.dumps({"packages": {"": package}}), encoding="utf-8"
         )
+        for relative in PYTHON_VERSION_MODULES:
+            path = root / relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text('__version__ = "0.1.0"\\n', encoding="utf-8")
+        agent = root / POLICY_AGENT_VERSION_SOURCE
+        agent.parent.mkdir(parents=True, exist_ok=True)
+        agent.write_text('policy_agent_version: str = "0.1.0"\\n', encoding="utf-8")
+        dashboard = root / DASHBOARD_MANIFEST
+        dashboard.parent.mkdir(parents=True, exist_ok=True)
+        dashboard.write_text(json.dumps({"version": "0.1.0"}), encoding="utf-8")
+        mcp_test = root / MCP_INSTALL_TEST
+        mcp_test.parent.mkdir(parents=True, exist_ok=True)
+        mcp_test.write_text(
+            "packageMetadata.name packageMetadata.version\\n",
+            encoding="utf-8",
+        )
         for relative in CONTRACT_VERSION_SOURCES:
             path = root / relative
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -57,12 +80,37 @@ class ReleaseMetadataTests(unittest.TestCase):
         self.assertTrue(result["valid"])
         self.assertEqual(result["packageManifestCount"], 2)
         self.assertEqual(result["contractVersionSourceCount"], len(CONTRACT_VERSION_SOURCES))
+        self.assertEqual(result["packageVersionSourceCount"], len(PYTHON_VERSION_MODULES) + 3)
         self.assertEqual(result["contractVersion"], "1.0.0")
 
     def test_rejects_python_version_drift(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = self._root(temporary, package_version="0.2.0")
             with self.assertRaisesRegex(ValueError, "Python package version mismatch"):
+                verify(root)
+
+    def test_rejects_python_runtime_version_drift(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = self._root(temporary)
+            module = root / PYTHON_VERSION_MODULES[0]
+            module.write_text('__version__ = "0.2.0"\\n', encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "Python runtime version mismatch"):
+                verify(root)
+
+    def test_rejects_dashboard_version_drift(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = self._root(temporary)
+            dashboard = root / DASHBOARD_MANIFEST
+            dashboard.write_text(json.dumps({"version": "0.2.0"}), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "dashboard package version mismatch"):
+                verify(root)
+
+    def test_rejects_mcp_package_test_version_pin(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = self._root(temporary)
+            mcp_test = root / MCP_INSTALL_TEST
+            mcp_test.write_text("prefetchguard-mcp-middleware-0.1.0.tgz\\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "MCP package installation test"):
                 verify(root)
 
     def test_rejects_contract_version_drift(self):
