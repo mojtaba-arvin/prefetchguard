@@ -13,13 +13,15 @@ python_smoke() {
   python -m pip install --no-index --find-links "$BUNDLE/python" \
     prefetchguard-core prefetchguard-policy prefetchguard-provenance \
     prefetchguard-privacy prefetchguard-metrics "prefetchguard-otel[test]" \
-    "prefetchguard-collector[test]"
+    prefetchguard-audit prefetchguard-alerts "prefetchguard-collector[test]"
   python -m unittest discover -s "$ROOT/packages/python/prefetchguard_core/tests" -v
   python -m unittest discover -s "$ROOT/packages/python/prefetchguard_policy/tests" -v
   python -m unittest discover -s "$ROOT/packages/python/prefetchguard_provenance/tests" -v
   python -m unittest discover -s "$ROOT/packages/python/prefetchguard_privacy/tests" -v
   python -m unittest discover -s "$ROOT/packages/python/prefetchguard_metrics/tests" -v
   python -m unittest discover -s "$ROOT/packages/python/prefetchguard_otel/tests" -v
+  python -m unittest discover -s "$ROOT/packages/python/prefetchguard_audit/tests" -v
+  python -m unittest discover -s "$ROOT/packages/python/prefetchguard_alerts/tests" -v
   python -m unittest discover -s "$ROOT/services/collector/tests" -v
 }
 
