@@ -20,7 +20,7 @@ The OSS audit package is available under [packages/python/prefetchguard_audit](.
 
 ## Alerts
 
-Operational alerts are under development in [PR #88](https://github.com/mojtaba-arvin/prefetchguard/pull/88). Until merged and released, treat the branch as preview code. The intended implementation is bounded in-memory asynchronous delivery, metadata-only payloads and measurable sink failures. It is not a durable broker or guaranteed delivery system.
+The [Python alerts package](../packages/python/prefetchguard_alerts/README.md) provides bounded in-memory asynchronous delivery, metadata-only payloads and measurable sink failures. It is not a durable broker or guaranteed delivery system.
 
 ## Offline installation
 
