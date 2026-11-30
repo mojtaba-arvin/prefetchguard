@@ -4,11 +4,19 @@ on:
   pull_request:
     paths:
       - "benchmarks/validation/**"
+      - "benchmarks/experiments/**"
+      - "benchmarks/performance/**"
+      - "benchmarks/fixtures/**"
+      - "docs/engineering/evidence-integrity.md"
       - ".github/workflows/evidence-validation-tests.yml"
   push:
     branches: [main]
     paths:
       - "benchmarks/validation/**"
+      - "benchmarks/experiments/**"
+      - "benchmarks/performance/**"
+      - "benchmarks/fixtures/**"
+      - "docs/engineering/evidence-integrity.md"
       - ".github/workflows/evidence-validation-tests.yml"
 
 permissions:
@@ -30,3 +38,39 @@ jobs:
           python -m pip install -e packages/python/prefetchguard_policy
       - name: Validate result bundle protocol
         run: python -m unittest discover -s benchmarks/validation -p "test_*.py" -v
+      - name: Emit comparative synthetic evidence bundle
+        run: |
+          python benchmarks/experiments/run_experiment.py \
+            --workload benchmarks/fixtures/erp/ci.jsonl \
+            --output "$RUNNER_TEMP/comparative-report.json" \
+            --source-commit "$GITHUB_SHA" \
+            --bundle-dir "$RUNNER_TEMP/comparative-evidence"
+      - name: Emit repeated performance synthetic evidence bundle
+        run: |
+          python benchmarks/performance/run_benchmark.py \
+            --iterations 20 \
+            --repetitions 2 \
+            --warmup-iterations 2 \
+            --complexities 0,1,8 \
+            --output "$RUNNER_TEMP/performance-report.json" \
+            --source-commit "$GITHUB_SHA" \
+            --bundle-dir "$RUNNER_TEMP/performance-evidence"
+      - name: Recompute and validate uploaded evidence bundles
+        run: |
+          for bundle in "$RUNNER_TEMP/comparative-evidence" "$RUNNER_TEMP/performance-evidence"; do
+            output="$RUNNER_TEMP/$(basename "$bundle")-summary-recomputed.json"
+            python "$bundle/analysis/analyze_observations.py" \
+              --raw "$bundle/raw-observations.jsonl" \
+              --config "$bundle/configuration.json" \
+              --output "$output"
+            cmp "$bundle/summary.json" "$output"
+            python benchmarks/validation/validate_result_bundle.py --root "$bundle"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: prefetchguard-synthetic-evidence-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/comparative-evidence/
+            ${{ runner.temp }}/performance-evidence/
+          if-no-files-found: error
+          retention-days: 30

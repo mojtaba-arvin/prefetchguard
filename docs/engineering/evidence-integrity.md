@@ -39,7 +39,7 @@ Each empirical run must retain:
 
 Do not place secrets, personal data, prompts, customer content, or credentials in manifests.
 
-The versioned [result-bundle protocol and validator](../../benchmarks/validation/README.md) define the machine-readable envelope. The comparative and performance runners can emit immutable bundles with `--bundle-dir`; both retain per-metric raw observations and a deterministic analysis command. Validate each bundle before citing it as evidence.
+The versioned [result-bundle protocol and validator](../../benchmarks/validation/README.md) define the machine-readable envelope. The comparative and performance runners emit immutable bundles with `--bundle-dir`; both retain per-metric raw observations and a deterministic analysis command. The evidence CI workflow recomputes summaries, validates both synthetic bundles, and uploads them as 30-day artifacts. These CI artifacts are fixture-derived/local-run evidence, not production performance claims. Validate each bundle before citing it as evidence.
 
 ## Analysis and reporting
 - Report sample counts, denominators, units, P50/P95/P99 where relevant, and uncertainty/variance.
@@ -53,7 +53,7 @@ The versioned [result-bundle protocol and validator](../../benchmarks/validation
 
 ## Integrity controls
 - Do not hand-edit raw measurements or generated reports.
-- Corrections require a new run or a versioned transformation with a reason and preserved original input.
+- Corrections require a new run and a new bundle ID. The correction manifest records the superseded bundle ID, the exact prior manifest SHA-256, and a non-empty reason; the builder validates the original bundle and never overwrites it.
 - Validate result manifests and schemas automatically.
 - Treat incomplete run manifests as unverified, not as passing evidence.
 - Do not cherry-pick only successful runs or hide regressions.

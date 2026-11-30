@@ -262,10 +262,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--source-commit", default=os.environ.get("GITHUB_SHA", "unspecified"))
     parser.add_argument("--bundle-dir", type=Path)
+    parser.add_argument("--supersedes-manifest", type=Path)
+    parser.add_argument("--correction-reason")
     parser.add_argument("--hypothesis", default="Policy evaluator overhead remains bounded as synthetic policy complexity increases.")
     parser.add_argument("--baseline", default="local no-op branch")
     parser.add_argument("--workload-id", default="synthetic-policy-complexity")
     args = parser.parse_args(argv)
+    if (args.supersedes_manifest is not None or args.correction_reason is not None) and args.bundle_dir is None:
+        parser.error("--supersedes-manifest and --correction-reason require --bundle-dir")
+    if (args.supersedes_manifest is None) != (args.correction_reason is None):
+        parser.error("--supersedes-manifest and --correction-reason must be provided together")
     try:
         complexities = tuple(int(value) for value in args.complexities.split(","))
         started_at = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
@@ -315,6 +321,8 @@ def main(argv: list[str] | None = None) -> int:
                 },
                 workload_bytes=workload_bytes,
                 workload_filename="workload.json",
+                generator_bytes=Path(__file__).read_bytes(),
+                generator_filename="run_benchmark.py",
                 source_commit=args.source_commit,
                 experiment_name="prefetchguard-policy-performance",
                 hypothesis=args.hypothesis,

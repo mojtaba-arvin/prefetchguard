@@ -31,7 +31,9 @@ python benchmarks/performance/run_benchmark.py \
   --bundle-dir ./evidence/performance-$(git rev-parse --short HEAD)
 ```
 
-The bundle includes warm-up and measured JSONL observations, the generated synthetic policy workload, run configuration, installed dependency snapshot, exact analysis script and summary statistics. Existing bundle directories are never overwritten. Recompute the summary from the retained data with the bundled analysis script from inside the bundle, then validate artifact hashes and sample accounting with the repository's result-bundle validator.
+The bundle includes warm-up and measured JSONL observations, the generated synthetic policy workload, run configuration, installed dependency snapshot, exact analysis script and summary statistics. Existing bundle directories are never overwritten.
+
+If a run corrects a previously reported result, create a new bundle directory and pass both `--supersedes-manifest /path/to/previous/manifest.json` and `--correction-reason "specific, auditable reason"`. The builder verifies the previous bundle, records its bundle ID and exact manifest SHA-256, and preserves the original directory unchanged. Recompute the summary from the retained data with the bundled analysis script from inside the bundle, then validate artifact hashes and sample accounting with the repository's result-bundle validator.
 
 ## Definitions
 
