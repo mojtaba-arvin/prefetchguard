@@ -38,7 +38,7 @@ for (const item of decisions) {
   const middleware = createMcpPrefetchMiddleware({
     evaluate: () => decision,
     onRecord: (record) => records.push(record),
-    idProvider: () => `mcp-${item.decisionId}`,
+    idProvider: () => item.decisionId,
   });
   const request = {
     id: `mcp-${item.decisionId}`,
