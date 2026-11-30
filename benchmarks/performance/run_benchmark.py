@@ -185,18 +185,29 @@ def run_benchmark(
         policy = parse_policy(policy_text)
         payload_bytes = len(policy_text.encode("utf-8"))
 
+        baseline_metric = f"complexity_{complexity}.baseline.latencyMs"
+        governed_metric = f"complexity_{complexity}.governed.latencyMs"
         baseline = measure(
             lambda: "allow",
             iterations=iterations,
             repetitions=repetitions,
             warmup_iterations=warmup_iterations,
+            metric_name=baseline_metric,
+            sample_id_prefix=f"complexity-{complexity}-baseline",
+            include_raw_observations=include_raw_observations,
         )
         governed = measure(
             lambda: evaluate_policy(policy, context),
             iterations=iterations,
             repetitions=repetitions,
             warmup_iterations=warmup_iterations,
+            metric_name=governed_metric,
+            sample_id_prefix=f"complexity-{complexity}-governed",
+            include_raw_observations=include_raw_observations,
         )
+        if include_raw_observations:
+            raw_observations.extend(baseline.pop("rawObservations"))
+            raw_observations.extend(governed.pop("rawObservations"))
         baseline_mean = baseline["latencyMs"]["mean"]
         governed_mean = governed["latencyMs"]["mean"]
         overhead = (
