@@ -161,9 +161,7 @@ class AlertManagerTests(unittest.TestCase):
         manager = AlertManager(
             DEFAULT_RULES,
             webhook_url="https://alerts.example.com/prefetchguard",
-            webhook_sender=lambda url, payload, timeout: calls.append(
-                (url, payload, timeout)
-            ),
+            webhook_sender=lambda url, payload, timeout: calls.append((url, payload, timeout)),
             timeout_seconds=1.5,
             clock=fixed_clock,
         )
