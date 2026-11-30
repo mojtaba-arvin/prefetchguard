@@ -3,9 +3,10 @@
 Generated from schemas/policy/policy-document.schema.json. The runtime uses
 this embedded object and performs no filesystem or network reads.
 """
+
 import json
 
-POLICY_SCHEMA = json.loads(r'''{
+POLICY_SCHEMA = json.loads(r"""{
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:prefetchguard:schema:policy-document:1.0.0",
   "title": "PrefetchGuard policy document",
@@ -264,4 +265,4 @@ POLICY_SCHEMA = json.loads(r'''{
       ]
     }
   }
-}''')
+}""")
