@@ -94,6 +94,8 @@ def _validate_dataset_manifest(
         raise ValueError("dataset manifest ID does not match experiment workloadId")
     if dataset.get("classification") != manifest["evidenceClassification"]["overall"]:
         raise ValueError("dataset manifest classification does not match evidence classification")
+    if dataset.get("origin") != "generated" or dataset.get("license") != "project-generated":
+        raise ValueError("synthetic workload origin/license metadata is missing or invalid")
     if dataset.get("sourceCommit") != manifest["source"]["commit"]:
         raise ValueError("dataset manifest source commit does not match bundle source")
 
