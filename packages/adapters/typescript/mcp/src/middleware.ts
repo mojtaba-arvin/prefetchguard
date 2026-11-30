@@ -143,7 +143,7 @@ function toPolicyContext(value: PolicyContext | PolicyContextInput): PolicyConte
 }
 
 function requestKey(id: string | number): string {
-  if (typeof id === "string" && id.length > 0) return `string:${id}`;
+  if (typeof id === "string" && id.length > 0 && id.length <= 128) return `string:${id}`;
   if (typeof id === "number" && Number.isSafeInteger(id)) return `number:${id}`;
   throw new MiddlewareConfigurationError("MCP request ID must be a non-empty string or safe integer");
 }
@@ -210,10 +210,10 @@ function invokeWithTimeout<TRequest extends McpRequestLike, TResult>(
     const controller = new AbortController();
     let settled = false;
     let timedOut = false;
-    let timer: ReturnType<typeof setTimeout>;
+    let timer: ReturnType<typeof setTimeout> | undefined;
 
     const cleanup = () => {
-      clearTimeout(timer);
+      if (timer !== undefined) clearTimeout(timer);
       externalSignal?.removeEventListener("abort", onExternalAbort);
       controller.signal.removeEventListener("abort", onAbort);
     };
