@@ -42,9 +42,14 @@ Before tagging:
 - Retain the successful workflow run IDs and artifact digests with the release.
 - Verify clean-environment install/smoke tests and offline bundle checks.
 
-The offline deployment bundle is not by itself a signed release or complete
-SBOM. Dependency-audit CI artifacts must not be described as a release SBOM
-unless they enumerate the exact published artifacts and dependencies.
+The tagged release workflow re-runs package tests, cross-language synthetic
+acceptance, security/dependency/license audits, and network-isolated offline
+installation. It publishes the verified offline archive, artifact manifest,
+a CycloneDX inventory SBOM containing the exact staged artifact hashes, Python
+and npm dependency SBOMs, license inventory, and SHA-256 checksums. The
+distribution inventory SBOM and dependency-graph SBOMs are separate artifacts
+with explicit scopes; neither is represented as a publisher signature or
+cryptographic attestation.
 
 ## Evidence boundary
 
