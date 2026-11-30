@@ -119,8 +119,10 @@ def _safe_attributes(attributes: Mapping[str, Any] | None) -> dict[str, str]:
             raise AlertError("attribute keys must be bounded identifiers")
         if _SENSITIVE.search(key):
             continue
-        if not isinstance(value, (str, int, float, bool)) or isinstance(value, float) and (
-            value != value or abs(value) == float("inf")
+        if (
+            not isinstance(value, (str, int, float, bool))
+            or isinstance(value, float)
+            and (value != value or abs(value) == float("inf"))
         ):
             raise AlertError("attribute values must be finite scalar metadata")
         rendered = str(value)
@@ -318,9 +320,12 @@ class AlertManager:
             sinks.append(("callback", lambda: self.callback(alert)))
         if self.webhook_url is not None:
             payload = json.dumps(alert.to_dict(), sort_keys=True, separators=(",", ":")).encode()
-            sinks.append(("webhook", lambda: self.webhook_sender(
-                self.webhook_url, payload, self.timeout_seconds
-            )))
+            sinks.append(
+                (
+                    "webhook",
+                    lambda: self.webhook_sender(self.webhook_url, payload, self.timeout_seconds),
+                )
+            )
         if not sinks:
             with self._lock:
                 self._counters["no_sink"] += 1
