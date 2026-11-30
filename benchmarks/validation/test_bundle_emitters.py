@@ -1,0 +1,146 @@
+"""End-to-end tests for comparative and performance evidence bundle emission."""
+
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from datetime import datetime, timezone
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "benchmarks" / "experiments"))
+sys.path.insert(0, str(ROOT / "benchmarks" / "performance"))
+
+from run_experiment import load_jsonl, run_experiment
+from run_benchmark import make_policy, run_benchmark
+from create_result_bundle import create_bundle
+
+FIXTURE = ROOT / "benchmarks" / "fixtures" / "erp" / "ci.jsonl"
+
+
+class EvidenceBundleEmitterTests(unittest.TestCase):
+    def _create_and_replay_bundle(
+        self, *, name, raw, details, configuration, workload_bytes, repetitions, samples_per_repetition
+    ):
+        metric_names = sorted({row["metric"] for row in raw if row["phase"] == "measured"})
+        metric_classes = {name: "measured" for name in metric_names}
+        with tempfile.TemporaryDirectory() as temporary:
+            bundle = Path(temporary) / name
+            started = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+            result = create_bundle(
+                bundle_dir=bundle,
+                raw_observations=raw,
+                details=details,
+                configuration=configuration,
+                workload_bytes=workload_bytes,
+                source_commit="a" * 40,
+                experiment_name=name,
+                hypothesis="The retained observations support reproducible descriptive statistics.",
+                baseline="synthetic baseline arm",
+                workload_id=name,
+                command="python synthetic-runner.py --fixture",
+                started_at=started,
+                repetitions=repetitions,
+                samples_per_repetition=samples_per_repetition,
+                overall_evidence="synthetic_fixture",
+                metric_evidence_classes=metric_classes,
+                metric_units={metric: "ms" for metric in metric_names},
+                limitations=details["limitations"],
+            )
+            self.assertTrue(result["valid"])
+            self.assertEqual(result["artifactsVerified"], 6)
+            manifest = json.loads((bundle / "manifest.json").read_text(encoding="utf-8"))
+            self.assertEqual(manifest["sampleAccounting"]["measuredSamples"], repetitions * samples_per_repetition)
+            summary_path = bundle / "summary.json"
+            replay_path = bundle / "summary.recomputed.json"
+            subprocess.run(
+                [
+                    sys.executable,
+                    str(bundle / "analysis" / "analyze_observations.py"),
+                    "--raw", str(bundle / "raw-observations.jsonl"),
+                    "--config", str(bundle / "configuration.json"),
+                    "--output", str(replay_path),
+                ],
+                cwd=bundle,
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(
+                json.loads(summary_path.read_text(encoding="utf-8")),
+                json.loads(replay_path.read_text(encoding="utf-8")),
+            )
+            with self.assertRaisesRegex(ValueError, "must be new or empty"):
+                create_bundle(
+                    bundle_dir=bundle,
+                    raw_observations=raw,
+                    details=details,
+                    configuration=configuration,
+                    workload_bytes=workload_bytes,
+                    source_commit="a" * 40,
+                    experiment_name=name,
+                    hypothesis="No overwrite",
+                    baseline="baseline",
+                    workload_id=name,
+                    command="python runner.py",
+                    started_at=started,
+                    repetitions=repetitions,
+                    samples_per_repetition=samples_per_repetition,
+                    overall_evidence="synthetic_fixture",
+                    metric_evidence_classes=metric_classes,
+                    metric_units={metric: "ms" for metric in metric_names},
+                    limitations=details["limitations"],
+                )
+
+    def test_comparative_runner_emits_raw_observations_and_bundle(self):
+        records = load_jsonl(FIXTURE)
+        report = run_experiment(
+            records, seed=42, warmup_iterations=2, source_commit="a" * 40,
+            include_raw_observations=True,
+        )
+        raw = report.pop("rawObservations")
+        self.assertEqual(len([row for row in raw if row["phase"] == "measured"]), 3 * len(records))
+        self.assertEqual(len([row for row in raw if row["phase"] == "warmup"]), 2)
+        workload_bytes = FIXTURE.read_bytes()
+        self._create_and_replay_bundle(
+            name="comparative-fixture",
+            raw=raw,
+            details=report,
+            configuration={"seed": 42, "warmupIterations": 2},
+            workload_bytes=workload_bytes,
+            repetitions=1,
+            samples_per_repetition=3 * len(records),
+        )
+
+    def test_performance_runner_emits_repeated_profile_observations_and_bundle(self):
+        report = run_benchmark(
+            iterations=3,
+            repetitions=2,
+            warmup_iterations=1,
+            policy_complexities=(0, 2),
+            source_commit="a" * 40,
+            include_raw_observations=True,
+        )
+        raw = report.pop("rawObservations")
+        metric_count = 2 * len((0, 2))
+        self.assertEqual(len([row for row in raw if row["phase"] == "measured"]), 3 * 2 * metric_count)
+        self.assertEqual(len([row for row in raw if row["phase"] == "warmup"]), metric_count)
+        workload = {
+            "profiles": [{"complexity": value, "policy": make_policy(value)} for value in (0, 2)]
+        }
+        self._create_and_replay_bundle(
+            name="performance-fixture",
+            raw=raw,
+            details=report,
+            configuration={"iterations": 3, "repetitions": 2, "warmupIterations": 1},
+            workload_bytes=(json.dumps(workload, sort_keys=True, indent=2) + "\n").encode("utf-8"),
+            repetitions=2,
+            samples_per_repetition=3 * metric_count,
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()
