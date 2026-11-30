@@ -11,7 +11,7 @@ bash scripts/offline/prepare_bundle.sh
 ```
 
 The script:
-- Builds wheels for the currently merged Python core, policy, provenance, privacy, metrics and OTel packages plus the optional collector/test extra, including transitive dependencies.
+- Builds wheels for Python core, policy, provenance, privacy, metrics, OTel, audit and alerts plus the optional collector/test extra, including transitive dependencies.
 - Builds and packs the TypeScript core and MCP middleware plus the pinned TypeScript 5.9.3 compiler tarball.
 - Generates `deploy/offline/bundle/manifest.json` with source commit, runtime versions, artifact names/versions/licenses, sizes and SHA-256 hashes.
 - Produces `deploy/offline/prefetchguard-offline-bundle.tar.gz`.
@@ -36,7 +36,7 @@ CI stages the same bundle, pulls the Python/Node test images before isolation, a
 
 ## Scope and limitations
 
-- The manifest covers staged Python wheels and npm tarballs, including versions, license metadata, byte sizes and SHA-256 hashes. The preview audit-export and alert packages are not yet part of this offline bundle; they will be added after their integration and packaging gates are complete. It does not claim a complete SBOM or cryptographic publisher attestation.
+- The manifest covers staged Python wheels and npm tarballs, including versions, license metadata, byte sizes and SHA-256 hashes. It does not claim a complete SBOM or cryptographic publisher attestation.
 - Build-time dependency downloads occur on the connected staging machine. The isolated test phase does not download dependencies.
 - Supported proof runtimes are Python 3.12 and Node.js 22. The packages declare their own minimum Python/Node versions; other combinations need separate matrix evidence.
 - The collector is optional. The core SDKs, policy, provenance and dashboard do not require a live collector or hosted telemetry sink.
