@@ -19,8 +19,9 @@ Run:
     cd scripts/release && python -m unittest -v
 
 The validator checks every discovered Python package manifest, TypeScript package
-manifest and npm lockfile root, the declared MIT license, and the repository
-license file. It is a consistency check, not a release approval or artifact
+manifest and npm lockfile root, a curated set of canonical schema/runtime/
+integration/documentation contract-version sentinels, the declared MIT license,
+and the repository license file. It is a consistency check, not a release approval or artifact
 attestation.
 
 ## v1.0 release gate
