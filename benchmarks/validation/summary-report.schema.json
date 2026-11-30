@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:prefetchguard:summary-report:1.0.0",
+  "title": "PrefetchGuard derived evaluation summary",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "sampleAccounting", "metrics", "limitations"],
+  "properties": {
+    "schemaVersion": {"const": "1.0.0"},
+    "sampleAccounting": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["measuredSamples", "successfulSamples", "failedSamples", "missingObservations"],
+      "properties": {
+        "measuredSamples": {"type": "integer", "minimum": 1},
+        "successfulSamples": {"type": "integer", "minimum": 0},
+        "failedSamples": {"type": "integer", "minimum": 0},
+        "missingObservations": {"type": "integer", "minimum": 0}
+      }
+    },
+    "metrics": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {"$ref": "#/$defs/metric"}
+    },
+    "limitations": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}}
+  },
+  "$defs": {
+    "metric": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["evidenceClass", "unit", "sampleCount", "failedCount", "missingCount", "p50", "p95", "p99", "mean", "variance", "throughputPerSecond", "resourceUse"],
+      "properties": {
+        "evidenceClass": {"enum": ["measured", "synthetic_fixture", "estimated", "simulated", "assumed", "target"]},
+        "unit": {"type": "string", "minLength": 1},
+        "sampleCount": {"type": "integer", "minimum": 0},
+        "failedCount": {"type": "integer", "minimum": 0},
+        "missingCount": {"type": "integer", "minimum": 0},
+        "p50": {"type": ["number", "null"], "minimum": 0},
+        "p95": {"type": ["number", "null"], "minimum": 0},
+        "p99": {"type": ["number", "null"], "minimum": 0},
+        "mean": {"type": ["number", "null"], "minimum": 0},
+        "variance": {"type": ["number", "null"], "minimum": 0},
+        "throughputPerSecond": {"type": ["number", "null"], "minimum": 0},
+        "resourceUse": {"type": "object", "additionalProperties": {"type": "number", "minimum": 0}}
+      }
+    }
+  }
+}
