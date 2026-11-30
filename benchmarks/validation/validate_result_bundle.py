@@ -85,6 +85,7 @@ def _validate_observations(path: Path, accounting: dict[str, int]) -> dict[str, 
         "success": 0,
         "failed": 0,
         "missing": 0,
+        "metrics": {},
     }
     seen: set[str] = set()
     per_repetition: dict[int, int] = {}
@@ -105,12 +106,15 @@ def _validate_observations(path: Path, accounting: dict[str, int]) -> dict[str, 
         if not isinstance(item, dict):
             raise ValueError(f"raw observation at line {line_number} must be an object")
         sample_id = item.get("sampleId")
+        metric = item.get("metric")
         phase = item.get("phase")
         status = item.get("status")
         repetition = item.get("repetition")
         latency = item.get("latencyMs")
         if not isinstance(sample_id, str) or not sample_id or sample_id in seen:
             raise ValueError(f"missing or duplicate sampleId at line {line_number}")
+        if not isinstance(metric, str) or not metric:
+            raise ValueError(f"missing metric name at line {line_number}")
         seen.add(sample_id)
         if not isinstance(phase, str) or phase not in {"warmup", "measured"}:
             raise ValueError(f"invalid sample phase at line {line_number}")
@@ -141,6 +145,10 @@ def _validate_observations(path: Path, accounting: dict[str, int]) -> dict[str, 
         counts["measured"] += 1
         per_repetition[repetition] = per_repetition.get(repetition, 0) + 1
         counts[status] += 1
+        metric_counts = counts["metrics"].setdefault(
+            metric, {"success": 0, "failed": 0, "missing": 0}
+        )
+        metric_counts[status] += 1
 
     if counts["warmup"] != accounting["warmupSamples"]:
         raise ValueError("warmup sample count does not match raw observations")
@@ -163,7 +171,9 @@ def _validate_observations(path: Path, accounting: dict[str, int]) -> dict[str, 
     return counts
 
 
-def _validate_summary(path: Path, accounting: dict[str, int]) -> dict[str, Any]:
+def _validate_summary(
+    path: Path, accounting: dict[str, int], observation_counts: dict[str, Any]
+) -> dict[str, Any]:
     summary = _load_json_object(path, "summary artifact")
     schema = _load_json_object(SUMMARY_SCHEMA_PATH, "summary report schema")
     errors = sorted(
@@ -184,9 +194,16 @@ def _validate_summary(path: Path, accounting: dict[str, int]) -> dict[str, Any]:
     }
     if summary["sampleAccounting"] != expected:
         raise ValueError("summary sample accounting does not match raw observations")
+    if set(summary["metrics"]) != set(observation_counts["metrics"]):
+        raise ValueError("summary metric names do not match raw observations")
     for name, metric in summary["metrics"].items():
-        if metric["sampleCount"] + metric["failedCount"] + metric["missingCount"] != accounting["measuredSamples"]:
-            raise ValueError(f"metric sample accounting is incomplete: {name}")
+        observed = observation_counts["metrics"][name]
+        if (
+            metric["sampleCount"] != observed["success"]
+            or metric["failedCount"] != observed["failed"]
+            or metric["missingCount"] != observed["missing"]
+        ):
+            raise ValueError("metric sample accounting does not match raw observations: " + name)
         distribution = [metric[key] for key in ("p50", "p95", "p99", "mean", "variance")]
         if metric["sampleCount"] == 0:
             if any(value is not None for value in distribution):
@@ -219,7 +236,7 @@ def validate_bundle(root: str | Path, manifest_name: str = "manifest.json") -> d
     artifacts = _verify_artifacts(root_path, manifest)
     _load_json_object(artifacts["configuration"], "configuration artifact")
     counts = _validate_observations(artifacts["rawObservations"], manifest["sampleAccounting"])
-    summary = _validate_summary(artifacts["summary"], manifest["sampleAccounting"])
+    summary = _validate_summary(artifacts["summary"], manifest["sampleAccounting"], counts)
     declared_classes = manifest["evidenceClassification"]["metrics"]
     for name, metric in summary["metrics"].items():
         if declared_classes.get(name) != metric["evidenceClass"]:
