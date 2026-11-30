@@ -287,6 +287,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--baseline", default="paired no-prefetch and ungoverned-prefetch arms")
     parser.add_argument("--workload-id", default=None)
     args = parser.parse_args(argv)
+    if (args.supersedes_manifest is not None or args.correction_reason is not None) and args.bundle_dir is None:
+        parser.error("--supersedes-manifest and --correction-reason require --bundle-dir")
+    if (args.supersedes_manifest is None) != (args.correction_reason is None):
+        parser.error("--supersedes-manifest and --correction-reason must be provided together")
     records = load_jsonl(args.workload)
     started_at = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
     report = run_experiment(
