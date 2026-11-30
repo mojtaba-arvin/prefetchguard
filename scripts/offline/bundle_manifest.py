@@ -30,13 +30,17 @@ def artifact_metadata(path: Path) -> dict[str, str]:
     if path.suffix == ".whl":
         kind = "python-wheel"
         with ZipFile(path) as archive:
-            metadata_files = [item for item in archive.namelist() if item.endswith(".dist-info/METADATA")]
+            metadata_files = [
+                item for item in archive.namelist() if item.endswith(".dist-info/METADATA")
+            ]
             if len(metadata_files) != 1:
                 raise ValueError(f"wheel must contain exactly one METADATA: {name}")
             metadata = Parser().parsestr(archive.read(metadata_files[0]).decode("utf-8"))
             name = metadata.get("Name", name)
             version = metadata.get("Version", "unknown")
-            license_name = metadata.get("License-Expression") or metadata.get("License") or "unknown"
+            license_name = (
+                metadata.get("License-Expression") or metadata.get("License") or "unknown"
+            )
     elif path.name.endswith(".tgz"):
         kind = "npm-tarball"
         with tarfile.open(path, "r:gz") as archive:
@@ -50,7 +54,11 @@ def artifact_metadata(path: Path) -> dict[str, str]:
             name = metadata.get("name", name)
             version = metadata.get("version", "unknown")
             license_value = metadata.get("license", "unknown")
-            license_name = license_value if isinstance(license_value, str) else json.dumps(license_value, sort_keys=True)
+            license_name = (
+                license_value
+                if isinstance(license_value, str)
+                else json.dumps(license_value, sort_keys=True)
+            )
     return {"name": str(name), "version": str(version), "license": str(license_name), "kind": kind}
 
 
@@ -167,7 +175,9 @@ def main(argv: list[str] | None = None) -> int:
             args.output.write_text(
                 json.dumps(manifest, sort_keys=True, indent=2) + "\n", encoding="utf-8"
             )
-            print(json.dumps({"artifactCount": manifest["artifactCount"], "manifest": str(args.output)}))
+            print(
+                json.dumps({"artifactCount": manifest["artifactCount"], "manifest": str(args.output)})
+            )
             return 0
         manifest = json.loads(args.manifest.read_text(encoding="utf-8"))
         errors = verify_manifest(args.root, manifest)
