@@ -316,6 +316,7 @@ def main(argv: list[str] | None = None) -> int:
                     "policyComplexities": list(complexities),
                 },
                 workload_bytes=workload_bytes,
+                workload_filename="workload.json",
                 source_commit=args.source_commit,
                 experiment_name="prefetchguard-policy-performance",
                 hypothesis=args.hypothesis,
