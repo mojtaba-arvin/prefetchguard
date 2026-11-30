@@ -1,0 +1,73 @@
+"""Tests for release package metadata consistency checks."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+import tempfile
+import unittest
+
+from verify_metadata import verify
+
+
+class ReleaseMetadataTests(unittest.TestCase):
+    def _root(self, temporary: str, package_version: str = "0.1.0") -> Path:
+        root = Path(temporary)
+        (root / "release").mkdir()
+        (root / "release" / "versions.json").write_text(
+            json.dumps({
+                "releaseStatus": "pre-1.0",
+                "packageVersion": "0.1.0",
+                "contractVersion": "1.0.0",
+                "license": "MIT",
+            }),
+            encoding="utf-8",
+        )
+        python = root / "packages" / "python" / "core"
+        python.mkdir(parents=True)
+        (python / "pyproject.toml").write_text(
+            "[project]\nname='prefetchguard-core'\n"
+            f"version='{package_version}'\nlicense='MIT'\n",
+            encoding="utf-8",
+        )
+        npm = root / "packages" / "typescript" / "core"
+        npm.mkdir(parents=True)
+        package = {"name": "@prefetchguard/core", "version": "0.1.0", "license": "MIT"}
+        (npm / "package.json").write_text(json.dumps(package), encoding="utf-8")
+        (npm / "package-lock.json").write_text(
+            json.dumps({"packages": {"": package}}), encoding="utf-8"
+        )
+        (root / "LICENSE").write_text("MIT License\n", encoding="utf-8")
+        return root
+
+    def test_accepts_consistent_python_npm_and_lock_metadata(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            result = verify(self._root(temporary))
+        self.assertTrue(result["valid"])
+        self.assertEqual(result["packageManifestCount"], 2)
+        self.assertEqual(result["contractVersion"], "1.0.0")
+
+    def test_rejects_python_version_drift(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = self._root(temporary, package_version="0.2.0")
+            with self.assertRaisesRegex(ValueError, "Python package version mismatch"):
+                verify(root)
+
+    def test_rejects_npm_lockfile_version_drift(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = self._root(temporary)
+            lock = root / "packages" / "typescript" / "core" / "package-lock.json"
+            lock.write_text(
+                json.dumps({"packages": {"": {
+                    "name": "@prefetchguard/core",
+                    "version": "0.2.0",
+                    "license": "MIT",
+                }}}),
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ValueError, "npm package or lockfile version mismatch"):
+                verify(root)
+
+
+if __name__ == "__main__":
+    unittest.main()
