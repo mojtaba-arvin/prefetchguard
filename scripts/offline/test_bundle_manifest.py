@@ -23,11 +23,13 @@ class OfflineManifestTests(unittest.TestCase):
             archive.writestr("sample_package-1.2.3.dist-info/METADATA", metadata)
 
     def make_npm_tarball(self, path: Path):
-        package = json.dumps({
-            "name": "@sample/package",
-            "version": "2.0.0",
-            "license": "Apache-2.0",
-        }).encode()
+        package = json.dumps(
+            {
+                "name": "@sample/package",
+                "version": "2.0.0",
+                "license": "Apache-2.0",
+            }
+        ).encode()
         with tarfile.open(path, "w:gz") as archive:
             info = tarfile.TarInfo("package/package.json")
             info.size = len(package)
@@ -76,12 +78,14 @@ class OfflineManifestTests(unittest.TestCase):
             manifest = {
                 "manifestVersion": "1.0.0",
                 "artifactCount": 1,
-                "artifacts": [{
-                    "path": "../outside.whl",
-                    "sizeBytes": 0,
-                    "sha256": "0" * 64,
-                    "license": "MIT",
-                }],
+                "artifacts": [
+                    {
+                        "path": "../outside.whl",
+                        "sizeBytes": 0,
+                        "sha256": "0" * 64,
+                        "license": "MIT",
+                    }
+                ],
             }
             self.assertEqual(
                 verify_manifest(root, manifest),
@@ -102,12 +106,16 @@ class OfflineManifestTests(unittest.TestCase):
             manifest = {
                 "manifestVersion": "1.0.0",
                 "artifactCount": 1,
-                "artifacts": [{
-                    "path": "linked/sample_package-1.2.3-py3-none-any.whl",
-                    "sizeBytes": (outside / "sample_package-1.2.3-py3-none-any.whl").stat().st_size,
-                    "sha256": "0" * 64,
-                    "license": "MIT",
-                }],
+                "artifacts": [
+                    {
+                        "path": "linked/sample_package-1.2.3-py3-none-any.whl",
+                        "sizeBytes": (outside / "sample_package-1.2.3-py3-none-any.whl")
+                        .stat()
+                        .st_size,
+                        "sha256": "0" * 64,
+                        "license": "MIT",
+                    }
+                ],
             }
             self.assertEqual(
                 verify_manifest(root, manifest),
