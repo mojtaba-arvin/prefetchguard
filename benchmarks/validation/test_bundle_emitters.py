@@ -172,6 +172,52 @@ class EvidenceBundleEmitterTests(unittest.TestCase):
                     **common,
                 )
 
+    def test_dataset_manifest_cannot_repoint_to_another_generator(self):
+        raw = [{
+            "sampleId": "sample-1",
+            "metric": "latencyMs",
+            "phase": "measured",
+            "status": "success",
+            "repetition": 0,
+            "latencyMs": 1.25,
+        }]
+        details = {"limitations": ["synthetic dataset manifest fixture"]}
+        with tempfile.TemporaryDirectory() as temporary:
+            bundle = Path(temporary) / "bundle"
+            create_bundle(
+                bundle_dir=bundle,
+                raw_observations=raw,
+                details=details,
+                configuration={"run": "dataset-manifest-test"},
+                workload_bytes=b'{"workload":"synthetic"}\\n',
+                generator_bytes=b"# generator",
+                source_commit="c" * 40,
+                experiment_name="dataset-manifest-test",
+                hypothesis="Dataset manifest hashes must match the bundled files.",
+                baseline="synthetic baseline",
+                workload_id="dataset-manifest-test",
+                command="python dataset-manifest-test.py",
+                started_at=datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+                repetitions=1,
+                samples_per_repetition=1,
+                overall_evidence="synthetic_fixture",
+                metric_evidence_classes={"latencyMs": "measured"},
+                metric_units={"latencyMs": "ms"},
+                limitations=details["limitations"],
+            )
+            dataset_path = bundle / "dataset-manifest.json"
+            dataset = json.loads(dataset_path.read_text(encoding="utf-8"))
+            dataset["generator"]["sha256"] = "0" * 64
+            dataset_bytes = (json.dumps(dataset, sort_keys=True, indent=2) + "\\n").encode("utf-8")
+            dataset_path.write_bytes(dataset_bytes)
+            manifest_path = bundle / "manifest.json"
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            manifest["artifacts"]["datasetManifest"]["sizeBytes"] = len(dataset_bytes)
+            manifest["artifacts"]["datasetManifest"]["sha256"] = hashlib.sha256(dataset_bytes).hexdigest()
+            manifest_path.write_text(json.dumps(manifest, sort_keys=True, indent=2) + "\\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "dataset manifest generator sha256"):
+                validate_bundle(bundle)
+
     def test_comparative_runner_emits_raw_observations_and_bundle(self):
         records = load_jsonl(FIXTURE)
         report = run_experiment(
