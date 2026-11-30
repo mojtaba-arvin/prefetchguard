@@ -22,13 +22,13 @@ python3 scripts/validate_branch_name.py --branch feat/issue-123-add-request-pref
 Install local pre-commit and pre-push checks:
 
 ```bash
-./scripts/install-agent-hooks.sh
+sh scripts/install-agent-hooks.sh
 ```
 
 Install commit-message validation:
 
 ```bash
-./scripts/install-commit-msg-hook.sh
+sh scripts/install-commit-msg-hook.sh
 ```
 
 The installers refuse to overwrite unrelated existing hooks. Hooks are advisory local checks; CI and GitHub branch protection are authoritative.
