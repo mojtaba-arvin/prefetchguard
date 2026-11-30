@@ -1,6 +1,5 @@
 """Graph integrity, lifecycle and round-trip tests for provenance bundles."""
 
-import json
 import unittest
 
 from prefetchguard_provenance import (
