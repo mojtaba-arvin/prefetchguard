@@ -111,9 +111,9 @@ def _validate_observations(path: Path, accounting: dict[str, int]) -> dict[str, 
         if not isinstance(sample_id, str) or not sample_id or sample_id in seen:
             raise ValueError(f"missing or duplicate sampleId at line {line_number}")
         seen.add(sample_id)
-        if phase not in {"warmup", "measured"}:
+        if not isinstance(phase, str) or phase not in {"warmup", "measured"}:
             raise ValueError(f"invalid sample phase at line {line_number}")
-        if status not in {"success", "failed", "missing"}:
+        if not isinstance(status, str) or status not in {"success", "failed", "missing"}:
             raise ValueError(f"invalid sample status at line {line_number}")
         if isinstance(repetition, bool) or not isinstance(repetition, int) or repetition < 0:
             raise ValueError(f"invalid repetition at line {line_number}")
