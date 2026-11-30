@@ -20,7 +20,6 @@ from prefetchguard_core.decision import (  # noqa: E402
     Candidate,
     CostEstimate,
     Decision,
-    DecisionRecord,
     DecisionResult,
     DecisionValidationError,
     Outcome,
