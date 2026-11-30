@@ -9,7 +9,8 @@ import os
 import re
 import sqlite3
 import tempfile
-from collections.abc import Callable, Iterable, Mapping, Protocol, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from typing import Protocol
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -37,7 +38,10 @@ class AuditRecord:
     record: Mapping[str, Any]
 
     def __post_init__(self) -> None:
-        if not isinstance(self.record_type, str) or self.record_type not in {"decision", "provenance"}:
+        if (
+            not isinstance(self.record_type, str)
+            or self.record_type not in {"decision", "provenance"}
+        ):
             raise AuditError("record_type must be decision or provenance")
         if not isinstance(self.record_id, str) or not _IDENTIFIER.fullmatch(self.record_id):
             raise AuditError("record_id must be a bounded opaque identifier")
@@ -312,7 +316,9 @@ def import_jsonl(
         require_signature=require_signature,
     )
     if not result["valid"]:
-        raise AuditVerificationError("audit export verification failed: " + ",".join(result["errors"]))
+        raise AuditVerificationError(
+            "audit export verification failed: " + ",".join(result["errors"])
+        )
     records = []
     for line in jsonl.splitlines():
         entry = json.loads(line)
