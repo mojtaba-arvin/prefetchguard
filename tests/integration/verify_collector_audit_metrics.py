@@ -87,10 +87,12 @@ def main() -> int:
     events = []
     for prefix, records in (("langchain", langchain_records), ("mcp", mcp_records)):
         for record in records:
-            events.append({
-                "eventId": f"{prefix}-{record['decisionId']}",
-                "decisionRecord": record,
-            })
+            events.append(
+                {
+                    "eventId": f"{prefix}-{record['decisionId']}",
+                    "decisionRecord": record,
+                }
+            )
 
     store = SQLiteEventStore(":memory:")
     app = create_app(
@@ -122,12 +124,8 @@ def main() -> int:
             collector_result = queried.json()
 
         audit_records = [
-            AuditRecord("decision", event["eventId"], event["decisionRecord"])
-            for event in events
-        ] + [
-            AuditRecord("provenance", bundle["bundleId"], bundle)
-            for bundle in provenance_bundles
-        ]
+            AuditRecord("decision", event["eventId"], event["decisionRecord"]) for event in events
+        ] + [AuditRecord("provenance", bundle["bundleId"], bundle) for bundle in provenance_bundles]
         audit_jsonl, audit_manifest = export_jsonl(audit_records)
         verification = verify_jsonl(audit_jsonl, audit_manifest)
         if not verification["valid"] or verification["entryCount"] != len(audit_records):
@@ -169,13 +167,18 @@ def main() -> int:
 
         write_json(args.collector_output, collector_result)
         write_json(args.metrics_output, metrics)
-        print(json.dumps({
-            "collectorEvents": len(collector_result["items"]),
-            "auditEntries": verification["entryCount"],
-            "metricDecisions": metrics["decisionCount"],
-            "auditValid": verification["valid"],
-            "privacySafe": True,
-        }, sort_keys=True))
+        print(
+            json.dumps(
+                {
+                    "collectorEvents": len(collector_result["items"]),
+                    "auditEntries": verification["entryCount"],
+                    "metricDecisions": metrics["decisionCount"],
+                    "auditValid": verification["valid"],
+                    "privacySafe": True,
+                },
+                sort_keys=True,
+            )
+        )
     finally:
         store.close()
     return 0
