@@ -1,3 +1,5 @@
+# ruff: noqa: E501
+
 """Embedded canonical decision-record schema for metric event validation."""
 import json
 
