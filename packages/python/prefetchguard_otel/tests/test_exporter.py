@@ -134,7 +134,9 @@ class OtelExporterTests(unittest.TestCase):
     def test_export_failure_is_reported_but_not_raised(self):
         errors = []
         exporter = OtelExporter(
-            enabled=True, tracer=Tracer(fail=True), meter=Meter(),
+            enabled=True,
+            tracer=Tracer(fail=True),
+            meter=Meter(),
             error_handler=errors.append,
         )
         result = exporter.export(sample_record())
@@ -145,9 +147,7 @@ class OtelExporterTests(unittest.TestCase):
     def test_invalid_costs_are_isolated_as_export_failures(self):
         errors = []
         exporter, tracer, _meter = self.make_exporter(error_handler=errors.append)
-        result = exporter.export(
-            sample_record(), cost_estimates={"tokens": (5, "byte")}
-        )
+        result = exporter.export(sample_record(), cost_estimates={"tokens": (5, "byte")})
         self.assertFalse(result.exported)
         self.assertEqual(result.error_code, "telemetry_export_failed")
         self.assertEqual(tracer.spans, [])
