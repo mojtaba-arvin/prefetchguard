@@ -22,7 +22,7 @@ Use Node.js 22 or newer for the CI-supported TypeScript package workflows. A suc
 ## Policy parse errors or unexpected decisions
 
 - Confirm `schemaVersion`, `policyId`, `version`, unique rule IDs and supported rule fields.
-- Check the policy package README and [policy language schema](../schemas/policy/policy.schema.json) for the exact contract.
+- Check the policy package README and [policy language schema](../schemas/policy/policy-document.schema.json) for the exact contract.
 - Supply runtime facts explicitly. Missing confidence, freshness, resource category or budget data is not silently treated as a safe default.
 - Review the stable `reasonCode`, matched rule IDs, policy version and policy hash. Do not infer a prefetch occurred from an `allow` decision alone.
 - `deny` and `defer` must prevent speculative execution in the integration layer. If the handler ran, treat it as an integration defect and preserve a minimal synthetic reproduction.
