@@ -1,0 +1,29 @@
+{
+  "schemaVersion": "1.0.0",
+  "policyId": "default-policy",
+  "version": "1",
+  "defaultAction": "deny",
+  "denyList": [
+    "restricted_record"
+  ],
+  "rules": [
+    {
+      "id": "allow-high-confidence",
+      "priority": 10,
+      "enabled": true,
+      "when": {
+        "maxEstimatedCosts": [
+          {
+            "resource": "memory",
+            "amount": 1024,
+            "unit": "token"
+          }
+        ]
+      },
+      "then": {
+        "result": "allow",
+        "reasonCode": "confidence_threshold_met"
+      }
+    }
+  ]
+}
