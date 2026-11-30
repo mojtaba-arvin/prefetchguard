@@ -15,7 +15,8 @@ FENCE = re.compile(r"^\s*(`{3,}|~{3,})")
 def markdown_files() -> list[Path]:
     ignored = {".git", "node_modules", ".venv", "dist", "build"}
     return [
-        path for path in ROOT.rglob("*.md")
+        path
+        for path in ROOT.rglob("*.md")
         if not any(part in ignored for part in path.relative_to(ROOT).parts)
     ]
 
@@ -24,7 +25,9 @@ def check_file(path: Path) -> list[str]:
     errors: list[str] = []
     in_fence = False
     fence_char = ""
-    for line_number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+    for line_number, line in enumerate(
+        path.read_text(encoding="utf-8").splitlines(), 1
+    ):
         marker = FENCE.match(line)
         if marker:
             current = marker.group(1)[0]
