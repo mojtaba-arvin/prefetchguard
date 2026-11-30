@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import asyncio
 import hashlib
 import json
 from pathlib import Path
@@ -18,6 +19,8 @@ OUTCOMES = {
     "hit": OutcomeStatus.HIT,
     "miss": OutcomeStatus.MISS,
     "unused": OutcomeStatus.UNUSED,
+    "cancelled": OutcomeStatus.CANCELLED,
+    "failed": OutcomeStatus.FAILED,
 }
 
 
@@ -89,10 +92,38 @@ def evaluate_record(record: dict[str, Any]) -> dict[str, Any]:
     )
 
     blocked = False
-    try:
+    outcome = expected.get("outcomeStatus")
+    if expected_result := expected["result"] != "allow":
+        try:
+            adapter.invoke(candidate, policy_context, retriever.invoke)
+        except PolicyBlockedError:
+            blocked = True
+    elif outcome == "cancelled":
+        async def run_cancelled():
+            async def callback():
+                retriever.calls += 1
+                await asyncio.Event().wait()
+
+            task = asyncio.create_task(adapter.ainvoke(candidate, policy_context, callback))
+            await asyncio.sleep(0)
+            task.cancel()
+            try:
+                await task
+            except asyncio.CancelledError:
+                pass
+
+        asyncio.run(run_cancelled())
+    elif outcome == "failed":
+        def fail_callback():
+            retriever.calls += 1
+            raise RuntimeError("synthetic retriever failure")
+
+        try:
+            adapter.invoke(candidate, policy_context, fail_callback)
+        except RuntimeError:
+            pass
+    else:
         adapter.invoke(candidate, policy_context, retriever.invoke)
-    except PolicyBlockedError:
-        blocked = True
 
     expected_result = expected["result"]
     if decision.result != expected_result:
