@@ -1,0 +1,49 @@
+{
+  "schemaVersion": "1.0.0",
+  "decisionId": "dec-allow-001",
+  "occurredAt": "2026-01-15T10:00:00Z",
+  "candidate": {
+    "candidateId": "cand-001",
+    "predictor": {
+      "name": "synthetic-ranker",
+      "version": "0.1.0"
+    },
+    "resourceCategory": "public_catalog",
+    "confidence": 0.93,
+    "estimatedCosts": [
+      {
+        "resource": "tokens",
+        "amount": 120,
+        "unit": "token"
+      },
+      {
+        "resource": "memory",
+        "amount": 65536,
+        "unit": "byte"
+      }
+    ]
+  },
+  "policyContext": {
+    "policyId": "default-policy",
+    "version": "1",
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "decision": {
+    "result": "allow",
+    "reasonCode": "confidence_and_budget_ok",
+    "matchedRuleIds": [
+      "confidence_minimum",
+      "token_budget"
+    ]
+  },
+  "adapter": {
+    "name": "fixture-adapter",
+    "version": "1.0.0",
+    "actionId": "act-001"
+  },
+  "outcome": {
+    "status": "hit",
+    "observedAt": "2026-01-15T10:00:01Z",
+    "latencyMs": 12.5
+  }
+}
