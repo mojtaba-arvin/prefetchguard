@@ -1,5 +1,7 @@
 """Operational alert rules, privacy, bounded delivery and sink failure tests."""
 
+# ruff: noqa: I001
+
 import datetime
 import threading
 import time
