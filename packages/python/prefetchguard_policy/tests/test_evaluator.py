@@ -4,15 +4,18 @@
 
 import json
 import unittest
+from pathlib import Path
 
 from prefetchguard_policy import (
     EvaluationContext,
     PolicyValidationError,
     canonical_policy_sha256,
     evaluate_policy,
+    evaluate_policy_core,
     parse_policy,
     validate_policy,
 )
+from prefetchguard_policy.schema import POLICY_SCHEMA
 
 
 POLICY = {
@@ -217,6 +220,25 @@ rules:
             validate_policy(default_allow)
         with self.assertRaises(PolicyValidationError):
             validate_policy(wrong_unit)
+
+    def test_embedded_schema_matches_canonical_repository_contract(self):
+        root = Path(__file__).resolve().parents[3]
+        canonical = json.loads(
+            (root / "schemas/policy/policy-document.schema.json").read_text(
+                encoding="utf-8"
+            )
+        )
+        self.assertEqual(POLICY_SCHEMA, canonical)
+
+    def test_policy_result_adapts_to_shared_python_core_types(self):
+        decision, policy_context = evaluate_policy_core(
+            POLICY,
+            EvaluationContext(confidence=0.95, resource_category="public_catalog"),
+        )
+        self.assertEqual(decision.result.value, "allow")
+        self.assertEqual(decision.reason_code, "confidence_threshold_met")
+        self.assertEqual(policy_context.policy_id, "test-policy")
+        self.assertEqual(len(policy_context.sha256), 64)
 
     def test_disabled_rules_are_ignored_and_policy_hash_is_emitted(self):
         disabled = {**POLICY, "rules": [{**POLICY["rules"][0], "enabled": False}]}
