@@ -1,0 +1,137 @@
+{
+  "schemaVersion": "1.0.0",
+  "bundleId": "bundle-success",
+  "generatedAt": "2026-02-01T10:00:00Z",
+  "completeness": {
+    "state": "complete",
+    "missingElements": []
+  },
+  "entities": [
+    {
+      "id": "cand-1",
+      "type": "candidate",
+      "createdAt": "2026-02-01T10:00:00Z",
+      "attributes": {
+        "resourceCategory": "public_catalog"
+      }
+    },
+    {
+      "id": "policy-1",
+      "type": "policy",
+      "createdAt": "2026-02-01T10:00:00Z",
+      "attributes": {
+        "policyVersion": "1"
+      }
+    },
+    {
+      "id": "decision-1",
+      "type": "decision",
+      "createdAt": "2026-02-01T10:00:00Z",
+      "attributes": {
+        "decisionResult": "allow",
+        "reasonCode": "policy_allow"
+      }
+    },
+    {
+      "id": "action-1",
+      "type": "adapter_action",
+      "createdAt": "2026-02-01T10:00:00Z",
+      "attributes": {}
+    },
+    {
+      "id": "outcome-1",
+      "type": "outcome",
+      "createdAt": "2026-02-01T10:00:00Z",
+      "attributes": {
+        "outcomeStatus": "hit"
+      }
+    }
+  ],
+  "activities": [
+    {
+      "id": "eval-1",
+      "type": "policy_evaluation",
+      "startedAt": "2026-02-01T10:00:00Z",
+      "endedAt": "2026-02-01T10:00:01Z"
+    },
+    {
+      "id": "exec-1",
+      "type": "adapter_execution",
+      "startedAt": "2026-02-01T10:00:00Z",
+      "endedAt": "2026-02-01T10:00:01Z"
+    },
+    {
+      "id": "observe-1",
+      "type": "outcome_observation",
+      "startedAt": "2026-02-01T10:00:00Z",
+      "endedAt": "2026-02-01T10:00:01Z"
+    }
+  ],
+  "agents": [
+    {
+      "id": "predictor-1",
+      "type": "predictor",
+      "name": "synthetic-ranker",
+      "version": "1.0.0"
+    },
+    {
+      "id": "engine-1",
+      "type": "policy_engine",
+      "name": "prefetchguard-policy",
+      "version": "1.0.0"
+    },
+    {
+      "id": "adapter-1",
+      "type": "adapter",
+      "name": "fixture-adapter",
+      "version": "1.0.0"
+    }
+  ],
+  "relations": [
+    {
+      "type": "used",
+      "from": "eval-1",
+      "to": "cand-1"
+    },
+    {
+      "type": "used",
+      "from": "eval-1",
+      "to": "policy-1"
+    },
+    {
+      "type": "wasGeneratedBy",
+      "from": "decision-1",
+      "to": "eval-1"
+    },
+    {
+      "type": "wasAssociatedWith",
+      "from": "eval-1",
+      "to": "engine-1"
+    },
+    {
+      "type": "used",
+      "from": "exec-1",
+      "to": "decision-1"
+    },
+    {
+      "type": "wasGeneratedBy",
+      "from": "action-1",
+      "to": "exec-1"
+    },
+    {
+      "type": "wasAssociatedWith",
+      "from": "exec-1",
+      "to": "adapter-1"
+    },
+    {
+      "type": "used",
+      "from": "observe-1",
+      "to": "action-1"
+    },
+    {
+      "type": "wasGeneratedBy",
+      "from": "outcome-1",
+      "to": "observe-1"
+    }
+  ]
+}
