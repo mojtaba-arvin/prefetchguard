@@ -66,6 +66,17 @@ class ReleaseMetadataTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "contract version mismatch"):
                 verify(root)
 
+    def test_rejects_hardcoded_offline_package_version(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = self._root(temporary)
+            installer = root / "scripts" / "offline" / "install_and_test.sh"
+            installer.write_text(
+                'CORE_TARBALL="$BUNDLE/npm/prefetchguard-core-0.1.0.tgz"\\n',
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ValueError, "offline installer must resolve"):
+                verify(root)
+
     def test_rejects_npm_lockfile_version_drift(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = self._root(temporary)
