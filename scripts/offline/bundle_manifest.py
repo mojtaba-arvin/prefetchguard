@@ -176,7 +176,9 @@ def main(argv: list[str] | None = None) -> int:
                 json.dumps(manifest, sort_keys=True, indent=2) + "\n", encoding="utf-8"
             )
             print(
-                json.dumps({"artifactCount": manifest["artifactCount"], "manifest": str(args.output)})
+                json.dumps(
+                    {"artifactCount": manifest["artifactCount"], "manifest": str(args.output)}
+                )
             )
             return 0
         manifest = json.loads(args.manifest.read_text(encoding="utf-8"))
