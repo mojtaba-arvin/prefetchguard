@@ -179,6 +179,3 @@ def create_app(
 
 def _api_error(status_code: int, code: str) -> HTTPException:
     return HTTPException(status_code=status_code, detail={"code": code})
-
-
-app = create_app(auth_hook=_environment_auth)
