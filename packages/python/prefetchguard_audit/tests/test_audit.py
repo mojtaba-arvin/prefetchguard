@@ -46,9 +46,7 @@ def records():
 class AuditExportTests(unittest.TestCase):
     def test_embedded_schemas_match_canonical_repository_contracts(self):
         decision = json.loads(
-            (ROOT / "schemas/decision/decision-record.schema.json").read_text(
-                encoding="utf-8"
-            )
+            (ROOT / "schemas/decision/decision-record.schema.json").read_text(encoding="utf-8")
         )
         provenance = json.loads(
             (ROOT / "schemas/provenance/provenance-bundle.schema.json").read_text(
