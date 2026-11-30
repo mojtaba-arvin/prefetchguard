@@ -33,9 +33,10 @@ POLICY = {
             "id": "deny-data-saver",
             "priority": 10,
             "enabled": True,
-            "when": {"dataSaverMode": True, "maxEstimatedCosts": [
-                {"resource": "tokens", "amount": 1000, "unit": "token"}
-            ]},
+            "when": {
+                "dataSaverMode": True,
+                "maxEstimatedCosts": [{"resource": "tokens", "amount": 1000, "unit": "token"}],
+            },
             "then": {"result": "deny", "reasonCode": "data_saver_budget"},
         },
     ],
@@ -87,13 +88,19 @@ class PolicyEvaluatorTests(unittest.TestCase):
     def test_missing_cost_and_wrong_unit_fail_closed(self):
         rule_policy = {
             **POLICY,
-            "rules": [{
-                "id": "cost-cap", "priority": 1, "enabled": True,
-                "when": {"maxEstimatedCosts": [
-                    {"resource": "memory", "amount": 4096, "unit": "byte"}
-                ]},
-                "then": {"result": "allow", "reasonCode": "within_memory_budget"},
-            }],
+            "rules": [
+                {
+                    "id": "cost-cap",
+                    "priority": 1,
+                    "enabled": True,
+                    "when": {
+                        "maxEstimatedCosts": [
+                            {"resource": "memory", "amount": 4096, "unit": "byte"}
+                        ]
+                    },
+                    "then": {"result": "allow", "reasonCode": "within_memory_budget"},
+                }
+            ],
         }
         missing = evaluate_policy(rule_policy, EvaluationContext())
         self.assertEqual(missing.result, "defer")
@@ -103,11 +110,15 @@ class PolicyEvaluatorTests(unittest.TestCase):
     def test_freshness_and_remaining_ttl_predicates(self):
         rule_policy = {
             **POLICY,
-            "rules": [{
-                "id": "fresh", "priority": 1, "enabled": True,
-                "when": {"maxCandidateAgeMs": 500, "minRemainingTtlMs": 100},
-                "then": {"result": "allow", "reasonCode": "candidate_fresh"},
-            }],
+            "rules": [
+                {
+                    "id": "fresh",
+                    "priority": 1,
+                    "enabled": True,
+                    "when": {"maxCandidateAgeMs": 500, "minRemainingTtlMs": 100},
+                    "then": {"result": "allow", "reasonCode": "candidate_fresh"},
+                }
+            ],
         }
         good = evaluate_policy(
             rule_policy, EvaluationContext(candidate_age_ms=500, remaining_ttl_ms=100)
@@ -160,12 +171,17 @@ rules:
         self.assertEqual(canonical_policy_sha256(POLICY), canonical_policy_sha256(reversed_policy))
 
     def test_duplicate_priorities_and_rule_ids_are_rejected(self):
-        duplicate_priority = {**POLICY, "rules": [POLICY["rules"][0], {
-            **POLICY["rules"][1], "priority": POLICY["rules"][0]["priority"]
-        }]}
-        duplicate_id = {**POLICY, "rules": [POLICY["rules"][0], {
-            **POLICY["rules"][1], "id": POLICY["rules"][0]["id"]
-        }]}
+        duplicate_priority = {
+            **POLICY,
+            "rules": [
+                POLICY["rules"][0],
+                {**POLICY["rules"][1], "priority": POLICY["rules"][0]["priority"]},
+            ],
+        }
+        duplicate_id = {
+            **POLICY,
+            "rules": [POLICY["rules"][0], {**POLICY["rules"][1], "id": POLICY["rules"][0]["id"]}],
+        }
         with self.assertRaises(PolicyValidationError):
             validate_policy(duplicate_priority)
         with self.assertRaises(PolicyValidationError):
@@ -173,9 +189,7 @@ rules:
 
     def test_unsafe_expressions_and_unknown_fields_are_rejected(self):
         unsafe = {**POLICY, "expression": "__import__('os').system('id')"}
-        unsupported = {**POLICY, "rules": [{
-            **POLICY["rules"][0], "when": {"python": "True"}
-        }]}
+        unsupported = {**POLICY, "rules": [{**POLICY["rules"][0], "when": {"python": "True"}}]}
         with self.assertRaises(PolicyValidationError):
             validate_policy(unsafe)
         with self.assertRaises(PolicyValidationError):
@@ -183,22 +197,29 @@ rules:
 
     def test_default_allow_and_cost_unit_mismatch_are_rejected(self):
         default_allow = {**POLICY, "defaultAction": "allow"}
-        wrong_unit = {**POLICY, "rules": [{
-            "id": "bad-cost", "priority": 1, "enabled": True,
-            "when": {"maxEstimatedCosts": [
-                {"resource": "tokens", "amount": 10, "unit": "byte"}
-            ]},
-            "then": {"result": "allow", "reasonCode": "budget_ok"},
-        }]}
+        wrong_unit = {
+            **POLICY,
+            "rules": [
+                {
+                    "id": "bad-cost",
+                    "priority": 1,
+                    "enabled": True,
+                    "when": {
+                        "maxEstimatedCosts": [
+                            {"resource": "tokens", "amount": 10, "unit": "byte"}
+                        ]
+                    },
+                    "then": {"result": "allow", "reasonCode": "budget_ok"},
+                }
+            ],
+        }
         with self.assertRaises(PolicyValidationError):
             validate_policy(default_allow)
         with self.assertRaises(PolicyValidationError):
             validate_policy(wrong_unit)
 
     def test_disabled_rules_are_ignored_and_policy_hash_is_emitted(self):
-        disabled = {**POLICY, "rules": [{
-            **POLICY["rules"][0], "enabled": False
-        }]}
+        disabled = {**POLICY, "rules": [{**POLICY["rules"][0], "enabled": False}]}
         result = evaluate_policy(
             disabled, EvaluationContext(confidence=1, resource_category="public_catalog")
         )
