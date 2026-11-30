@@ -37,6 +37,10 @@ class ReleaseMetadataTests(unittest.TestCase):
         (npm / "package-lock.json").write_text(
             json.dumps({"packages": {"": package}}), encoding="utf-8"
         )
+        for relative in CONTRACT_VERSION_SOURCES:
+            path = root / relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text('SCHEMA_VERSION = "1.0.0"\n', encoding="utf-8")
         (root / "LICENSE").write_text("MIT License\n", encoding="utf-8")
         return root
 
