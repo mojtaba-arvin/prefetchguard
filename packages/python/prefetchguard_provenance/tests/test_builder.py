@@ -134,7 +134,8 @@ class ProvenanceBuilderTests(unittest.TestCase):
             item for item in bundle["activities"] if item["type"] != "outcome_observation"
         ]
         bundle["relations"] = [
-            item for item in bundle["relations"]
+            item
+            for item in bundle["relations"]
             if item["from"] not in {"observe-1", "outcome-1"}
             and item["to"] not in {"observe-1", "outcome-1"}
         ]
@@ -148,9 +149,7 @@ class ProvenanceBuilderTests(unittest.TestCase):
         with self.assertRaises(ProvenanceValidationError):
             validate_bundle(bundle)
         bundle = allowed_bundle()
-        bundle["relations"][0] = {
-            "type": "used", "from": "candidate-1", "to": "evaluate-1"
-        }
+        bundle["relations"][0] = {"type": "used", "from": "candidate-1", "to": "evaluate-1"}
         with self.assertRaises(ProvenanceValidationError):
             validate_bundle(bundle)
 
