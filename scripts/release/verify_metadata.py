@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import argparse
 import json
 import sys
 import tomllib
-from pathlib import Path
 
 
 CONTRACT_VERSION_SOURCES = (
