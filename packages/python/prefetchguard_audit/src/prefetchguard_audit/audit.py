@@ -10,11 +10,10 @@ import re
 import sqlite3
 import tempfile
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from typing import Protocol
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, Protocol
 
 from .schemas import DECISION_VALIDATOR, PROVENANCE_VALIDATOR
 
