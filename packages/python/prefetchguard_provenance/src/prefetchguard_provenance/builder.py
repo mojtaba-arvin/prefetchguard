@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import uuid
@@ -419,3 +420,182 @@ def parse_bundle(source: str) -> dict[str, Any]:
     except json.JSONDecodeError as exc:
         raise ProvenanceValidationError("bundle JSON could not be parsed") from exc
     return validate_bundle(parsed)
+
+
+def create_decision_bundle(
+    record: Any,
+    *,
+    evaluation_started_at: str,
+    evaluation_ended_at: str,
+    adapter_started_at: str | None = None,
+    adapter_ended_at: str | None = None,
+    policy_agent_version: str = "0.1.0",
+    generated_at: str | None = None,
+    clock: Callable[[], datetime] | None = None,
+) -> dict[str, Any]:
+    """Build provenance directly from the shared Python core DecisionRecord.
+
+    Activity timestamps are explicit inputs because the core decision record
+    intentionally does not invent evaluation or adapter duration.
+    """
+    try:
+        from prefetchguard_core.decision import DecisionRecord
+    except ImportError as exc:
+        raise ProvenanceValidationError(
+            "install the prefetchguard-core package to adapt decision records"
+        ) from exc
+    if not isinstance(record, DecisionRecord):
+        raise ProvenanceValidationError("record must be a core DecisionRecord")
+    evaluation_start = _timestamp(evaluation_started_at, "evaluation_started_at")
+    evaluation_end = _timestamp(evaluation_ended_at, "evaluation_ended_at")
+    if evaluation_end < evaluation_start:
+        raise ProvenanceValidationError("policy evaluation end cannot precede its start")
+    decision_time = _timestamp(record.occurred_at, "decision occurredAt")
+    if decision_time < evaluation_end:
+        raise ProvenanceValidationError("decision cannot predate policy evaluation completion")
+
+    digest = hashlib.sha256(record.decision_id.encode("utf-8")).hexdigest()[:20]
+    policy_agent_id = f"policy-agent-{digest}"
+    evaluation_id = f"policy-evaluation-{digest}"
+    entities = [
+        {
+            "id": record.candidate.candidate_id,
+            "type": "candidate",
+            "createdAt": evaluation_started_at,
+            "attributes": {"resourceCategory": record.candidate.resource_category},
+        },
+        {
+            "id": record.policy_context.policy_id,
+            "type": "policy",
+            "createdAt": evaluation_started_at,
+            "attributes": {"policyVersion": record.policy_context.version},
+        },
+        {
+            "id": record.decision_id,
+            "type": "decision",
+            "createdAt": record.occurred_at,
+            "attributes": {
+                "decisionResult": record.decision.result.value,
+                "reasonCode": record.decision.reason_code,
+            },
+        },
+    ]
+    activities = [
+        {
+            "id": evaluation_id,
+            "type": "policy_evaluation",
+            "startedAt": evaluation_started_at,
+            "endedAt": evaluation_ended_at,
+        }
+    ]
+    agents = [
+        {
+            "id": policy_agent_id,
+            "type": "prefetchguard_sdk",
+            "name": "prefetchguard-python-core",
+            "version": policy_agent_version,
+        }
+    ]
+    relations = [
+        {"type": "used", "from": evaluation_id, "to": record.candidate.candidate_id},
+        {"type": "used", "from": evaluation_id, "to": record.policy_context.policy_id},
+        {"type": "wasGeneratedBy", "from": record.decision_id, "to": evaluation_id},
+        {"type": "wasAssociatedWith", "from": evaluation_id, "to": policy_agent_id},
+    ]
+
+    action_id = None
+    if record.adapter is not None:
+        if adapter_started_at is None or adapter_ended_at is None:
+            raise ProvenanceValidationError(
+                "adapter_started_at and adapter_ended_at are required when an adapter action exists"
+            )
+        adapter_start = _timestamp(adapter_started_at, "adapter_started_at")
+        adapter_end = _timestamp(adapter_ended_at, "adapter_ended_at")
+        if adapter_end < adapter_start:
+            raise ProvenanceValidationError("adapter execution end cannot precede its start")
+        action_id = record.adapter.action_id
+        execution_id = f"adapter-execution-{digest}"
+        adapter_agent_id = f"adapter-agent-{hashlib.sha256(record.adapter.name.encode()).hexdigest()[:20]}"
+        entities.append(
+            {
+                "id": action_id,
+                "type": "adapter_action",
+                "createdAt": adapter_ended_at,
+            }
+        )
+        activities.append(
+            {
+                "id": execution_id,
+                "type": "adapter_execution",
+                "startedAt": adapter_started_at,
+                "endedAt": adapter_ended_at,
+            }
+        )
+        agents.append(
+            {
+                "id": adapter_agent_id,
+                "type": "adapter",
+                "name": record.adapter.name,
+                "version": record.adapter.version,
+            }
+        )
+        relations.extend(
+            [
+                {"type": "used", "from": execution_id, "to": record.decision_id},
+                {"type": "wasGeneratedBy", "from": action_id, "to": execution_id},
+                {"type": "wasAssociatedWith", "from": execution_id, "to": adapter_agent_id},
+            ]
+        )
+
+    if record.outcome is not None:
+        outcome_id = f"outcome-{digest}"
+        observation_id = f"outcome-observation-{digest}"
+        observed_at = record.outcome.observed_at
+        entities.append(
+            {
+                "id": outcome_id,
+                "type": "outcome",
+                "createdAt": observed_at,
+                "attributes": {"outcomeStatus": record.outcome.status.value},
+            }
+        )
+        activities.append(
+            {
+                "id": observation_id,
+                "type": "outcome_observation",
+                "startedAt": observed_at,
+                "endedAt": observed_at,
+            }
+        )
+        relations.extend(
+            [
+                {
+                    "type": "used",
+                    "from": observation_id,
+                    "to": action_id or record.decision_id,
+                },
+                {"type": "wasGeneratedBy", "from": outcome_id, "to": observation_id},
+                {"type": "wasAssociatedWith", "from": observation_id, "to": policy_agent_id},
+            ]
+        )
+
+    if record.decision.result.value == "allow" and action_id is None and record.outcome is None:
+        completeness = {
+            "state": "partial",
+            "missingElements": ["adapter_action", "outcome"],
+        }
+    elif action_id is not None and record.outcome is None:
+        completeness = {"state": "awaiting_outcome", "missingElements": ["outcome"]}
+    else:
+        completeness = {"state": "complete", "missingElements": []}
+
+    return create_bundle(
+        completeness=completeness,
+        entities=entities,
+        activities=activities,
+        agents=agents,
+        relations=relations,
+        bundle_id=f"bundle-{digest}",
+        generated_at=generated_at,
+        clock=clock,
+    )
