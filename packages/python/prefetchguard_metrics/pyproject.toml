@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "prefetchguard-metrics"
-version = "0.1.0"
+version = "1.0.0-rc.1"
 description = "Bounded, provenance-aware operational metrics for PrefetchGuard"
 requires-python = ">=3.10"
 license = { text = "MIT" }
