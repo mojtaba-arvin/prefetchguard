@@ -6,7 +6,8 @@ import importlib.metadata
 import inspect
 import re
 import time
-from collections.abc import Callable, Sequence
+import uuid
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any, Literal
@@ -58,7 +59,7 @@ class ResourceReference:
     def __post_init__(self) -> None:
         if not isinstance(self.reference_id, str) or not _IDENTIFIER.fullmatch(self.reference_id):
             raise ValueError("resource reference ID must be a bounded opaque identifier")
-        if self.kind not in _RESOURCE_KINDS:
+        if not isinstance(self.kind, str) or self.kind not in _RESOURCE_KINDS:
             raise ValueError("resource reference kind must be document, chunk or embedding")
         if self.redacted is not True:
             raise ValueError("resource references must be explicitly redacted")
@@ -111,7 +112,8 @@ class LangChainPrefetchAdapter:
         self,
         retriever: Any,
         policy_evaluator: Callable[
-            [Candidate, PolicyContext], Decision | DecisionInput
+            [Candidate, PolicyContext],
+            Decision | DecisionInput | Awaitable[Decision | DecisionInput],
         ],
         *,
         timeout_seconds: float = 5.0,
@@ -121,7 +123,11 @@ class LangChainPrefetchAdapter:
         on_record: Callable[[DecisionRecord], Any] | None = None,
         on_resource_references: Callable[[str, list[dict[str, Any]]], Any] | None = None,
     ) -> None:
-        if not isinstance(timeout_seconds, (int, float)) or timeout_seconds <= 0:
+        if (
+            isinstance(timeout_seconds, bool)
+            or not isinstance(timeout_seconds, (int, float))
+            or timeout_seconds <= 0
+        ):
             raise ValueError("timeout_seconds must be positive")
         self.retriever = retriever
         self.policy_evaluator = policy_evaluator
@@ -132,10 +138,22 @@ class LangChainPrefetchAdapter:
         self.on_record = on_record
         self.on_resource_references = on_resource_references
 
-    def _evaluate(
+    def _evaluate_sync(
         self, candidate: Candidate, policy_context: PolicyContext
     ) -> Decision:
         result = self.policy_evaluator(candidate, policy_context)
+        if inspect.isawaitable(result):
+            if inspect.iscoroutine(result):
+                result.close()
+            raise AdapterError("async policy evaluator requires ainvoke")
+        return result if isinstance(result, Decision) else Decision(result)
+
+    async def _evaluate_async(
+        self, candidate: Candidate, policy_context: PolicyContext
+    ) -> Decision:
+        result = self.policy_evaluator(candidate, policy_context)
+        if inspect.isawaitable(result):
+            result = await result
         return result if isinstance(result, Decision) else Decision(result)
 
     def _record(
@@ -165,7 +183,7 @@ class LangChainPrefetchAdapter:
         return create_decision_record(candidate, policy_context, decision, **options)
 
     def _adapter_action(self) -> AdapterAction:
-        action_id = (self.id_provider or __import__("uuid").uuid4)()
+        action_id = (self.id_provider or uuid.uuid4)()
         return AdapterAction(
             name="langchain_retriever",
             version=self._langchain_version_or_adapter(),
@@ -192,8 +210,8 @@ class LangChainPrefetchAdapter:
         if self.on_record is not None:
             try:
                 result = self.on_record(record)
-                if inspect.isawaitable(result):
-                    raise AdapterError("use async adapter callbacks with ainvoke")
+                if inspect.isawaitable(result) and inspect.iscoroutine(result):
+                    result.close()
             except Exception:
                 pass
         if self.on_resource_references is not None and references:
@@ -201,8 +219,8 @@ class LangChainPrefetchAdapter:
                 created_at = _iso_timestamp(self.clock)
                 entities = [reference.to_provenance_entity(created_at) for reference in references]
                 result = self.on_resource_references(record.decision_id, entities)
-                if inspect.isawaitable(result):
-                    raise AdapterError("use async adapter callbacks with ainvoke")
+                if inspect.isawaitable(result) and inspect.iscoroutine(result):
+                    result.close()
             except Exception:
                 pass
 
@@ -243,7 +261,7 @@ class LangChainPrefetchAdapter:
             isinstance(item, ResourceReference) for item in resource_references
         ):
             raise AdapterError("resource_references must contain at most 64 safe references")
-        decision = self._evaluate(candidate, policy_context)
+        decision = self._evaluate_sync(candidate, policy_context)
         if decision.result != DecisionResult.ALLOW:
             record = self._record(
                 candidate, policy_context, decision, adapter=None,
@@ -264,7 +282,12 @@ class LangChainPrefetchAdapter:
                 if inspect.iscoroutine(result):
                     result.close()
                 raise AdapterError("async retriever callback requires ainvoke")
-            status = OutcomeStatus(self.outcome_classifier(result))
+            classified = self.outcome_classifier(result)
+            if inspect.isawaitable(classified):
+                if inspect.iscoroutine(classified):
+                    classified.close()
+                raise AdapterError("async outcome classifier requires ainvoke")
+            status = OutcomeStatus(classified)
             outcome = Outcome(
                 status=status,
                 observed_at=_iso_timestamp(self.clock),
@@ -298,9 +321,7 @@ class LangChainPrefetchAdapter:
             isinstance(item, ResourceReference) for item in resource_references
         ):
             raise AdapterError("resource_references must contain at most 64 safe references")
-        decision = self._evaluate(candidate, policy_context)
-        if inspect.isawaitable(decision):
-            decision = await decision
+        decision = await self._evaluate_async(candidate, policy_context)
         if not isinstance(decision, Decision):
             decision = Decision(decision)
         if decision.result != DecisionResult.ALLOW:
