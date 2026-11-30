@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import os
 import json
 import platform
 import re
@@ -74,6 +75,8 @@ def create_bundle(
         raise ValueError("evidence bundles require retained raw observations")
 
     root = Path(bundle_dir)
+    if root.exists() and any(root.iterdir()):
+        raise ValueError("bundle directory must be new or empty; existing bundles are immutable")
     root.mkdir(parents=True, exist_ok=True)
     (root / "analysis").mkdir(parents=True, exist_ok=True)
     raw_path = root / "raw-observations.jsonl"
@@ -143,7 +146,7 @@ def create_bundle(
             "os": platform.platform(),
             "architecture": platform.machine() or "unknown",
             "processor": platform.processor() or "unknown",
-            "cpuCount": __import__("os").cpu_count() or 1,
+            "cpuCount": os.cpu_count() or 1,
             "memoryBytes": None,
             "runtime": "Python",
             "runtimeVersion": platform.python_version(),
