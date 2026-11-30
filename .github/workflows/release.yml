@@ -1,0 +1,133 @@
+name: Tagged Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: verify-and-publish-release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Require an explicitly approved release version and notes
+        id: version
+        run: |
+          python scripts/release/verify_metadata.py
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          metadata = json.loads(Path("release/versions.json").read_text(encoding="utf-8"))
+          tag = os.environ["GITHUB_REF_NAME"]
+          version = metadata["packageVersion"]
+          if metadata["releaseStatus"] != "released":
+              raise SystemExit("releaseStatus must be 'released' before publishing")
+          if tag != f"v{version}":
+              raise SystemExit("tag must exactly match the canonical packageVersion")
+          release_notes_heading = f"## {version}"
+          if release_notes_heading not in Path("CHANGELOG.md").read_text(encoding="utf-8"):
+              raise SystemExit(f"CHANGELOG.md must contain {release_notes_heading}")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write(f"package_version={version}\n")
+              output.write(f"contract_version={metadata['contractVersion']}\n")
+          PY
+      - name: Install Python build and audit tools
+        run: |
+          python -m pip install build pip-audit pip-licenses "ruff==0.14.6" "jsonschema==4.25.1"
+          python -m pip install -e packages/python/prefetchguard_core
+          python -m pip install -e packages/python/prefetchguard_policy
+          python -m pip install -e packages/python/prefetchguard_provenance
+          python -m pip install -e packages/python/prefetchguard_privacy
+          python -m pip install -e packages/python/prefetchguard_metrics
+          python -m pip install -e packages/python/prefetchguard_otel
+          python -m pip install -e packages/python/prefetchguard_audit
+          python -m pip install -e packages/python/prefetchguard_alerts
+          python -m pip install -e packages/adapters/python/langchain
+          python -m pip install -e "services/collector[test]"
+      - name: Re-run static, documentation, schema and release-metadata checks
+        run: |
+          ruff check packages/python tests scripts
+          ruff format --check packages/python tests scripts
+          python scripts/check_doc_links.py
+          python -m unittest discover -s scripts/release -p "test_*.py" -v
+          if compgen -G "tests/test_*_schema.py" > /dev/null; then
+            python -m unittest discover -s tests -p "test_*_schema.py" -v
+          fi
+      - name: Re-scan repository for secrets
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Re-run Python tests and package builds
+        run: |
+          python -m unittest discover -s tests -p "test_*.py" -v
+          for package in packages/python/prefetchguard_core packages/python/prefetchguard_policy packages/python/prefetchguard_provenance packages/python/prefetchguard_privacy; do
+            python -m build --wheel "$package"
+          done
+      - name: Re-run cross-language synthetic integration acceptance
+        run: |
+          python tests/contract/verify_python.py
+          python tests/integration/prepare_synthetic_erp.py --output /tmp/prefetchguard-synthetic-erp-decisions.jsonl
+          for package in packages/typescript/prefetchguard-core packages/adapters/typescript/mcp; do
+            (cd "$package" && npm ci && npm test)
+          done
+          node tests/contract/verify_typescript.mjs
+          node tests/integration/verify_synthetic_erp_mcp.mjs /tmp/prefetchguard-synthetic-erp-decisions.jsonl
+          python tests/integration/verify_collector_audit_metrics.py
+          node tests/integration/verify_synthetic_erp_dashboard.mjs
+      - name: Re-run security, dependency and license audits
+        run: |
+          bash scripts/security/test_collector_container.sh
+          mkdir -p release-artifacts
+          python -m pip freeze --exclude-editable > release-artifacts/python-requirements.txt
+          pip-audit --strict --requirement release-artifacts/python-requirements.txt --format cyclonedx-json --output release-artifacts/python-sbom.cdx.json
+          pip-licenses --format=json --output-file release-artifacts/python-licenses.json
+          for package in packages/typescript/prefetchguard-core packages/adapters/typescript/mcp; do
+            (
+              cd "$package"
+              npm ci --no-audit --no-fund
+              npm audit --audit-level=high
+              name="$(basename "$package")"
+              npm sbom --sbom-format cyclonedx > "$GITHUB_WORKSPACE/release-artifacts/$name-sbom.cdx.json"
+            )
+          done
+      - name: Build and verify offline release distribution
+        env:
+          PACKAGE_VERSION: ${{ steps.version.outputs.package_version }}
+          CONTRACT_VERSION: ${{ steps.version.outputs.contract_version }}
+        run: |
+          bash scripts/offline/prepare_bundle.sh
+          python scripts/offline/bundle_manifest.py verify --root deploy/offline/bundle --manifest deploy/offline/bundle/manifest.json
+          python scripts/release/create_sbom.py --root deploy/offline/bundle --manifest deploy/offline/bundle/manifest.json --package-version "$PACKAGE_VERSION" --contract-version "$CONTRACT_VERSION" --output release-artifacts/distribution-sbom.cdx.json
+          docker pull python:3.12
+          docker pull node:22
+          docker run --rm --network none -v "$GITHUB_WORKSPACE:/workspace" -w /workspace python:3.12 bash scripts/offline/install_and_test.sh python
+          docker run --rm --network none -v "$GITHUB_WORKSPACE:/workspace" -w /workspace node:22 bash scripts/offline/install_and_test.sh node
+          sha256sum deploy/offline/prefetchguard-offline-bundle.tar.gz deploy/offline/bundle/manifest.json release-artifacts/*.json > release-artifacts/SHA256SUMS
+      - name: Publish verified artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          assets=(
+            deploy/offline/prefetchguard-offline-bundle.tar.gz
+            deploy/offline/bundle/manifest.json
+            release-artifacts/distribution-sbom.cdx.json
+            release-artifacts/python-sbom.cdx.json
+            release-artifacts/python-licenses.json
+            release-artifacts/prefetchguard-core-sbom.cdx.json
+            release-artifacts/mcp-sbom.cdx.json
+            release-artifacts/SHA256SUMS
+          )
+          gh release create "$GITHUB_REF_NAME" "${assets[@]}" --title "PrefetchGuard $GITHUB_REF_NAME" --notes-file CHANGELOG.md

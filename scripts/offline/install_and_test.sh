@@ -28,9 +28,11 @@ python_smoke() {
 node_smoke() {
   TYPESCRIPT_TARBALL="$(find "$BUNDLE/npm" -maxdepth 1 -name 'typescript-5.9.3.tgz' -print -quit)"
   test -n "$TYPESCRIPT_TARBALL"
+  CORE_TARBALL="$(find "$BUNDLE/npm" -maxdepth 1 -type f -name 'prefetchguard-core-*.tgz' -print -quit)"
+  test -n "$CORE_TARBALL"
   TEMP_NODE_ROOT="$(mktemp -d)"
   npm install --offline --prefix "$TEMP_NODE_ROOT" --no-save --package-lock=false \
-    "$BUNDLE/npm/prefetchguard-core-0.1.0.tgz"
+    "$CORE_TARBALL"
   (
     cd "$TEMP_NODE_ROOT"
     node --input-type=module -e "await import('@prefetchguard/core')"
