@@ -12,7 +12,7 @@ python -m pip wheel --wheel-dir "$BUNDLE/python" \
   "$ROOT/packages/python/prefetchguard_provenance" \
   "$ROOT/packages/python/prefetchguard_privacy" \
   "$ROOT/packages/python/prefetchguard_metrics" \
-  "$ROOT/packages/python/prefetchguard_otel" \
+  "$ROOT/packages/python/prefetchguard_otel[test]" \
   "$ROOT/packages/python/prefetchguard_audit" \
   "$ROOT/packages/python/prefetchguard_alerts" \
   "$ROOT/services/collector[test]"
