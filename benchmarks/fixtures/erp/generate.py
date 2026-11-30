@@ -107,7 +107,6 @@ def generate_records(count: int, seed: int) -> list[dict[str, Any]]:
         raise ValueError("seed must be an integer")
     rng = random.Random(seed)
     policy = policy_document()
-    records = []
     for index in range(count):
         scenario = SCENARIOS[index % len(SCENARIOS)]
         values = _scenario_values(scenario)
@@ -153,8 +152,7 @@ def generate_records(count: int, seed: int) -> list[dict[str, Any]]:
                 "groundTruthPrefetchUseful": outcome == "hit",
             },
         }
-        records.append(record)
-    return records
+        yield record
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -164,16 +162,20 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--output", help="optional JSONL output path; stdout is the default")
     args = parser.parse_args(argv)
     try:
-        records = generate_records(args.count, args.seed)
-        rendered = "".join(
-            json.dumps(item, sort_keys=True, separators=(",", ":"), ensure_ascii=False) + "\n"
-            for item in records
+        stream = (
+            open(args.output, "w", encoding="utf-8", newline="\n")
+            if args.output
+            else sys.stdout
         )
-        if args.output:
-            with open(args.output, "w", encoding="utf-8", newline="\n") as stream:
-                stream.write(rendered)
-        else:
-            sys.stdout.write(rendered)
+        try:
+            for item in generate_records(args.count, args.seed):
+                rendered = json.dumps(
+                    item, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+                )
+                stream.write(rendered + "\n")
+        finally:
+            if args.output:
+                stream.close()
     except (OSError, ValueError) as exc:
         parser.error(str(exc))
     return 0
