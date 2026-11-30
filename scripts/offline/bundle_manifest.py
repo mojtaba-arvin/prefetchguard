@@ -5,10 +5,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import os
-import sys
 import tarfile
-import tempfile
 from email.parser import Parser
 from pathlib import Path, PurePosixPath
 from typing import Any
