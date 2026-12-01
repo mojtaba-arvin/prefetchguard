@@ -3,9 +3,14 @@
 from __future__ import annotations
 
 import hashlib
+import hmac
+import os
 import re
+import secrets
 import sqlite3
+import tempfile
 from datetime import datetime, timezone
+from pathlib import Path
 from threading import RLock
 from typing import Any
 
@@ -47,9 +52,14 @@ class SQLiteGrantRegistry:
             database_path, check_same_thread=False, timeout=5.0
         )
         self._connection.execute("PRAGMA busy_timeout = 5000")
+        version = self._connection.execute("PRAGMA user_version").fetchone()[0]
+        if version not in (0, 1):
+            self._connection.close()
+            raise RuntimeError(f"unsupported grant registry schema version: {version}")
         if database_path != ":memory:":
             self._connection.execute("PRAGMA journal_mode = WAL")
         self._initialize_schema()
+        self._connection.execute("PRAGMA user_version = 1")
         self._connection.commit()
 
     def _initialize_schema(self) -> None:
@@ -71,6 +81,12 @@ class SQLiteGrantRegistry:
                 issuer_key TEXT NOT NULL,
                 token_key TEXT NOT NULL,
                 PRIMARY KEY (issuer_key, token_key)
+            );
+            CREATE TABLE IF NOT EXISTS bootstrap_state (
+                singleton_id INTEGER PRIMARY KEY CHECK (singleton_id = 1),
+                token_hash TEXT NOT NULL,
+                consumed INTEGER NOT NULL DEFAULT 0 CHECK (consumed IN (0, 1)),
+                consumed_at TEXT
             );
             CREATE TABLE IF NOT EXISTS grant_audit (
                 audit_id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -115,7 +131,7 @@ class SQLiteGrantRegistry:
     def _audit(
         self,
         action: str,
-        actor: Principal,
+        actor: Principal | str,
         target_key: str | None = None,
         tenant_id: str | None = None,
         role: str | None = None,
@@ -131,7 +147,15 @@ class SQLiteGrantRegistry:
                 tenant_id, role, token_key, occurred_at
             ) VALUES (?, ?, ?, ?, ?, ?, ?)
             """,
-            (action, actor.principal_id, target_key, tenant_id, role, token_key, occurred_at),
+            (
+                action,
+                actor.principal_id if isinstance(actor, Principal) else actor,
+                target_key,
+                tenant_id,
+                role,
+                token_key,
+                occurred_at,
+            ),
         )
 
     def grant_role(
@@ -260,6 +284,117 @@ class SQLiteGrantRegistry:
             except Exception:
                 self._connection.rollback()
                 raise
+
+
+    def issue_bootstrap_token(self) -> str:
+        """Issue a one-time bootstrap secret from a trusted local control-plane process."""
+        token = secrets.token_urlsafe(32)
+        token_hash = _digest(token)
+        with self._lock:
+            self._connection.execute("BEGIN IMMEDIATE")
+            try:
+                populated = self._connection.execute(
+                    "SELECT EXISTS(SELECT 1 FROM principal_status) OR "
+                    "EXISTS(SELECT 1 FROM tenant_role_grants)"
+                ).fetchone()[0]
+                if populated:
+                    raise RuntimeError("bootstrap is only available before the first grant")
+                state = self._connection.execute(
+                    "SELECT consumed FROM bootstrap_state WHERE singleton_id = 1"
+                ).fetchone()
+                if state is not None and state[0] == 1:
+                    raise RuntimeError("grant registry bootstrap has already been consumed")
+                self._connection.execute(
+                    "INSERT INTO bootstrap_state(singleton_id, token_hash, consumed) "
+                    "VALUES (1, ?, 0) ON CONFLICT(singleton_id) DO UPDATE "
+                    "SET token_hash = excluded.token_hash",
+                    (token_hash,),
+                )
+                self._audit("bootstrap_token_issued", "filesystem-bootstrap")
+                self._connection.commit()
+            except Exception:
+                self._connection.rollback()
+                raise
+        return token
+
+    def bootstrap_admin(
+        self, token: str, issuer: str, subject: str, tenant_id: str, role: str
+    ) -> bool:
+        """Consume the one-time local bootstrap token to seed the first admin role."""
+        if not isinstance(token, str) or not token:
+            raise PermissionError("valid bootstrap token required")
+        self._validate_identity(issuer, subject)
+        self._validate_tenant_role(tenant_id, role)
+        target_key = _principal_key(issuer, subject)
+        token_hash = _digest(token)
+        with self._lock:
+            self._connection.execute("BEGIN IMMEDIATE")
+            try:
+                state = self._connection.execute(
+                    "SELECT token_hash, consumed FROM bootstrap_state WHERE singleton_id = 1"
+                ).fetchone()
+                if (
+                    state is None
+                    or state[1] != 0
+                    or not hmac.compare_digest(state[0], token_hash)
+                ):
+                    raise PermissionError("valid unused bootstrap token required")
+                populated = self._connection.execute(
+                    "SELECT EXISTS(SELECT 1 FROM principal_status) OR "
+                    "EXISTS(SELECT 1 FROM tenant_role_grants)"
+                ).fetchone()[0]
+                if populated:
+                    raise RuntimeError("bootstrap is only available before the first grant")
+                self._connection.execute(
+                    "INSERT INTO principal_status(principal_key, disabled) VALUES (?, 0)",
+                    (target_key,),
+                )
+                self._connection.execute(
+                    "INSERT INTO tenant_role_grants(principal_key, tenant_id, role) "
+                    "VALUES (?, ?, ?)",
+                    (target_key, tenant_id, role),
+                )
+                consumed_at = (
+                    datetime.now(timezone.utc)
+                    .isoformat(timespec="microseconds")
+                    .replace("+00:00", "Z")
+                )
+                self._connection.execute(
+                    "UPDATE bootstrap_state SET consumed = 1, consumed_at = ? "
+                    "WHERE singleton_id = 1",
+                    (consumed_at,),
+                )
+                self._audit(
+                    "bootstrap_admin", "filesystem-bootstrap", target_key, tenant_id, role
+                )
+                self._connection.commit()
+                return True
+            except Exception:
+                self._connection.rollback()
+                raise
+
+    def backup_to(self, destination_path: str | Path) -> None:
+        """Create an integrity-checked, no-overwrite grant-registry snapshot."""
+        with self._lock:
+            _atomic_registry_backup(self._connection, destination_path)
+
+    @classmethod
+    def restore_from(
+        cls, backup_path: str | Path, destination_path: str | Path
+    ) -> "SQLiteGrantRegistry":
+        """Restore a verified grant-registry snapshot to a new database path."""
+        source_path = Path(backup_path).expanduser()
+        destination = Path(destination_path).expanduser()
+        if not source_path.is_file():
+            raise FileNotFoundError(source_path)
+        if source_path.resolve() == destination.resolve():
+            raise ValueError("restore destination must differ from backup source")
+        source = sqlite3.connect(f"{source_path.resolve().as_uri()}?mode=ro", uri=True)
+        try:
+            _atomic_registry_backup(source, destination)
+        finally:
+            source.close()
+        return cls(str(destination))
 
     def resolve_grants(
         self, issuer: str, subject: str, token_id: str
