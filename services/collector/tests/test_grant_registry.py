@@ -1,7 +1,10 @@
 """Offline tests for the SQLite tenant grant and revocation registry."""
 
 import hashlib
+import sqlite3
+import tempfile
 import unittest
+from pathlib import Path
 
 from prefetchguard_collector import Principal, SQLiteGrantRegistry, TenantGrant
 
@@ -115,6 +118,110 @@ class SQLiteGrantRegistryTests(unittest.TestCase):
         )
         self.assertIsNotNone(audit[0]["target_principal_key"])
         self.assertIsNotNone(audit[1]["token_key"])
+
+    def test_one_time_bootstrap_seeds_first_admin_and_cannot_be_replayed(self):
+        token = self.registry.issue_bootstrap_token()
+        with self.assertRaises(PermissionError):
+            self.registry.bootstrap_admin(
+                "wrong-token", ISSUER, SUBJECT, "tenant-a", "collector-admin"
+            )
+        self.assertTrue(
+            self.registry.bootstrap_admin(
+                token, ISSUER, SUBJECT, "tenant-a", "collector-admin"
+            )
+        )
+        self.assertEqual(
+            self.registry.resolve_grants(ISSUER, SUBJECT, TOKEN_ID),
+            [TenantGrant("tenant-a", frozenset({"collector-admin"}))],
+        )
+        with self.assertRaises(PermissionError):
+            self.registry.bootstrap_admin(
+                token, ISSUER, "another-subject", "tenant-a", "collector-admin"
+            )
+        with self.assertRaises(RuntimeError):
+            self.registry.issue_bootstrap_token()
+
+    def test_registry_schema_v0_is_upgraded_to_v1(self):
+        with tempfile.TemporaryDirectory() as directory:
+            database = Path(directory) / "grants.sqlite3"
+            first = SQLiteGrantRegistry(str(database))
+            first.close()
+            connection = sqlite3.connect(database)
+            connection.execute("PRAGMA user_version = 0")
+            connection.commit()
+            connection.close()
+
+            upgraded = SQLiteGrantRegistry(str(database))
+            try:
+                version = upgraded._connection.execute("PRAGMA user_version").fetchone()[0]
+                self.assertEqual(version, 1)
+                tables = {
+                    row[0]
+                    for row in upgraded._connection.execute(
+                        "SELECT name FROM sqlite_master WHERE type = 'table'"
+                    )
+                }
+                self.assertIn("bootstrap_state", tables)
+            finally:
+                upgraded.close()
+
+    def test_backup_restore_preserves_grants_revocation_and_audit(self):
+        with tempfile.TemporaryDirectory() as directory:
+            database = Path(directory) / "grants.sqlite3"
+            backup = Path(directory) / "grants.backup.sqlite3"
+            restored_path = Path(directory) / "grants-restored.sqlite3"
+            registry = SQLiteGrantRegistry(str(database))
+            bootstrap = registry.issue_bootstrap_token()
+            registry.bootstrap_admin(
+                bootstrap, ISSUER, "admin-subject", "control-plane", "collector-admin"
+            )
+            admin_id = "oidc-" + hashlib.sha256(
+                f"{ISSUER}\\0admin-subject".encode("utf-8")
+            ).hexdigest()
+            admin = Principal(
+                principal_id=admin_id,
+                tenant_id="control-plane",
+                permissions=frozenset({"identity:admin"}),
+            )
+            registry.grant_role(
+                admin, ISSUER, SUBJECT, "tenant-a", "collector-reader"
+            )
+            registry.revoke_token(admin, ISSUER, TOKEN_ID)
+            registry.backup_to(backup)
+            restored = SQLiteGrantRegistry.restore_from(backup, restored_path)
+            try:
+                self.assertEqual(
+                    restored.resolve_grants(ISSUER, SUBJECT, TOKEN_ID), []
+                )
+                self.assertEqual(
+                    restored.resolve_grants(ISSUER, SUBJECT, "another-token"),
+                    [TenantGrant("tenant-a", frozenset({"collector-reader"}))],
+                )
+                self.assertEqual(
+                    [item["action"] for item in restored.audit_entries()],
+                    ["bootstrap_token_issued", "bootstrap_admin", "grant_role", "revoke_token"],
+                )
+                integrity = sqlite3.connect(backup).execute(
+                    "PRAGMA integrity_check"
+                ).fetchone()[0]
+                self.assertEqual(integrity, "ok")
+            finally:
+                restored.close()
+                registry.close()
+
+    def test_grant_registry_backup_and_restore_refuse_overwrite(self):
+        with tempfile.TemporaryDirectory() as directory:
+            backup = Path(directory) / "grants.backup.sqlite3"
+            existing = Path(directory) / "existing.sqlite3"
+            existing.write_text("preserve", encoding="utf-8")
+            with self.assertRaises(FileExistsError):
+                self.registry.backup_to(existing)
+            self.assertEqual(existing.read_text(encoding="utf-8"), "preserve")
+
+            self.registry.backup_to(backup)
+            with self.assertRaises(FileExistsError):
+                SQLiteGrantRegistry.restore_from(backup, existing)
+            self.assertEqual(existing.read_text(encoding="utf-8"), "preserve")
 
     def test_identity_admin_is_distinct_from_event_permissions(self):
         event_reader = Principal(
