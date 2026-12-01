@@ -86,9 +86,13 @@ class SQLiteGrantRegistry:
         )
 
     @staticmethod
-    def _validate_identity(issuer: str, subject: str) -> None:
+    def _validate_issuer(issuer: str) -> None:
         if not isinstance(issuer, str) or not issuer.startswith("https://"):
             raise ValueError("issuer must be an HTTPS identifier")
+
+    @classmethod
+    def _validate_identity(cls, issuer: str, subject: str) -> None:
+        cls._validate_issuer(issuer)
         if not isinstance(subject, str) or not subject:
             raise ValueError("subject must be non-empty")
 
@@ -237,7 +241,7 @@ class SQLiteGrantRegistry:
     ) -> bool:
         """Revoke a token ID without storing the raw identifier."""
         self._require_admin(actor)
-        self._validate_identity(issuer, "token-subject-placeholder")
+        self._validate_issuer(issuer)
         if not isinstance(token_id, str) or not token_id:
             raise ValueError("token_id must be non-empty")
         issuer_key = _issuer_key(issuer)
