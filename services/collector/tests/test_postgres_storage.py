@@ -1,12 +1,20 @@
 """PostgreSQL tenant-store conformance tests; skipped without an admin DSN."""
 
+import copy
+import json
 import os
 import secrets
 import unittest
+from pathlib import Path
 from uuid import uuid4
 
 from fastapi.testclient import TestClient
 from prefetchguard_collector import PostgresEventStore, Principal, create_app
+
+ROOT = Path(__file__).resolve().parents[3]
+VALID_RECORD = json.loads(
+    (ROOT / "schemas/decision/fixtures/valid/allow.json").read_text(encoding="utf-8")
+)
 
 
 class PostgresEventStoreTests(unittest.TestCase):
@@ -127,11 +135,7 @@ class PostgresEventStoreTests(unittest.TestCase):
         self.tenant_a = "tenant-" + uuid4().hex[:12]
         self.tenant_b = "tenant-" + uuid4().hex[:12]
         self.event_id = "event-" + uuid4().hex[:12]
-        self.record = {
-            "occurredAt": "2026-01-01T00:00:00Z",
-            "policyContext": {"policyId": "policy-a"},
-            "decision": {"result": "allow"},
-        }
+        self.record = copy.deepcopy(VALID_RECORD)
 
     def test_rls_isolation_survives_single_connection_pool_reuse(self):
         self.assertTrue(self.store.put(self.tenant_a, self.event_id, self.record))
