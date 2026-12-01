@@ -1,9 +1,11 @@
 """Offline API contract tests for the optional tenant-scoped collector service."""
 
+import asyncio
 import json
 import unittest
 from pathlib import Path
 
+import httpx
 from fastapi.testclient import TestClient
 
 from prefetchguard_collector import Principal, SQLiteEventStore, create_app
@@ -281,6 +283,74 @@ class CollectorApiTests(unittest.TestCase):
             json=envelope(event("1"), event("2"), event("3"), event("4")),
         )
         self.assertEqual(response.status_code, 422)
+
+
+
+class CollectorAdmissionTests(unittest.IsolatedAsyncioTestCase):
+    async def test_excess_requests_are_rejected_before_body_auth_or_storage(self):
+        store = SQLiteEventStore(":memory:")
+        auth_entered = asyncio.Event()
+        release_auth = asyncio.Event()
+        auth_calls = 0
+
+        async def slow_auth(_request):
+            nonlocal auth_calls
+            auth_calls += 1
+            if auth_calls == 1:
+                auth_entered.set()
+                await release_auth.wait()
+            return principal()
+
+        app = create_app(
+            store,
+            auth_hook=slow_auth,
+            max_concurrent_requests=1,
+        )
+        transport = httpx.ASGITransport(app=app)
+        try:
+            async with httpx.AsyncClient(
+                transport=transport, base_url="http://collector.test"
+            ) as client:
+                first_request = asyncio.create_task(
+                    client.post(
+                        "/v1/events:batch",
+                        json=envelope(event("first")),
+                    )
+                )
+                await asyncio.wait_for(auth_entered.wait(), timeout=2)
+
+                overloaded = await client.post(
+                    "/v1/events:batch",
+                    json=envelope(event("rejected-before-body")),
+                )
+                self.assertEqual(overloaded.status_code, 503)
+                self.assertEqual(overloaded.json()["detail"]["code"], "overloaded")
+                self.assertEqual(overloaded.headers["retry-after"], "1")
+                self.assertEqual(auth_calls, 1)
+
+                # Health probes bypass admission and remain useful under overload.
+                self.assertEqual((await client.get("/healthz")).status_code, 200)
+                self.assertEqual((await client.get("/readyz")).status_code, 200)
+
+                release_auth.set()
+                first = await first_request
+                self.assertEqual(first.status_code, 200)
+
+                after_release = await client.post(
+                    "/v1/events:batch",
+                    json=envelope(event("after-release")),
+                )
+                self.assertEqual(after_release.status_code, 200)
+                queried = await client.get("/v1/events", params={"limit": 10})
+                self.assertEqual(queried.status_code, 200)
+                self.assertEqual(queried.json()["total"], 2)
+        finally:
+            release_auth.set()
+            store.close()
+
+    def test_request_admission_limit_must_be_positive(self):
+        with self.assertRaises(ValueError):
+            create_app(auth_hook=lambda _request: principal(), max_concurrent_requests=0)
 
 
 if __name__ == "__main__":
