@@ -29,6 +29,26 @@ _INGEST_PERMISSION = "events:ingest"
 _READ_PERMISSION = "events:read"
 
 
+async def _run_blocking(operation, *args, **kwargs):
+    """Keep admission occupied until a cancelled request's worker actually exits.
+
+    Cancelling an await of asyncio.to_thread does not stop its worker thread.
+    Waiting for that task before propagating cancellation prevents repeated
+    client disconnects from releasing admission slots while I/O keeps running.
+    """
+    worker = asyncio.create_task(asyncio.to_thread(operation, *args, **kwargs))
+    try:
+        return await asyncio.shield(worker)
+    except asyncio.CancelledError:
+        try:
+            await asyncio.shield(worker)
+        except Exception:
+            # The request is already cancelled; preserve cancellation as the
+            # caller-visible outcome while ensuring the worker has terminated.
+            pass
+        raise
+
+
 def _environment_auth(request: Request) -> Principal | None:
     """Local single-tenant bearer auth; production deployments inject a verifier."""
     configured = os.environ.get("PREFETCHGUARD_API_TOKEN")
@@ -206,7 +226,7 @@ def create_app(
     @app.get("/readyz")
     async def readyz():
         try:
-            ready = await asyncio.to_thread(store.health)
+            ready = await _run_blocking(store.health)
         except Exception:
             ready = False
         if not ready:
