@@ -48,8 +48,11 @@ The SQLite backend provides trusted maintenance methods for deterministic tenant
 Example:
 
 ```python
+from pathlib import Path
+
 from prefetchguard_collector import SQLiteEventStore
 
+Path("./archives").mkdir(mode=0o700, parents=True, exist_ok=True)
 store = SQLiteEventStore("./events.sqlite3")
 # Obtain these from the authenticated control-plane; never build them from request claims.
 exporter = authenticated_exporter_principal
