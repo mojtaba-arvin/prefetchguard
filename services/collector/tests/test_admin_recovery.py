@@ -138,7 +138,9 @@ class OfflineAdminRecoveryTests(unittest.TestCase):
             self.assertEqual(audit[-1]["action"], "break_glass_admin_recovered")
             self.assertNotIn(self.payload["subject"], repr(audit))
             self.assertNotIn("new-token-id", repr(audit))
-            self.assertTrue(audit[-1]["actor_principal_id"].startswith("offline-recovery:"))
+            self.assertTrue(
+                audit[-1]["actor_principal_id"].startswith("offline-recovery:")
+            )
             self.assertIn("incident:INC-2026-001", audit[-1]["actor_principal_id"])
         finally:
             registry.close()
