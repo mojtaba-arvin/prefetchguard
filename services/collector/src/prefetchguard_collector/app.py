@@ -155,7 +155,12 @@ def create_app(
 
 
     async def admin_payload(request: Request, fields: set[str]) -> dict[str, str]:
-        content_type = request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+        content_type = (
+            request.headers.get("content-type", "")
+            .split(";", 1)[0]
+            .strip()
+            .lower()
+        )
         if content_type != "application/json":
             raise _api_error(415, "unsupported_media_type")
         body = await bounded_body(request)
@@ -166,7 +171,10 @@ def create_app(
         if (
             not isinstance(payload, dict)
             or set(payload) != fields
-            or any(not isinstance(value, str) or not value for value in payload.values())
+            or any(
+                not isinstance(value, str) or not value
+                for value in payload.values()
+            )
         ):
             raise _api_error(422, "invalid_admin_request")
         return payload
@@ -305,10 +313,16 @@ def create_app(
             raise _api_error(404, "admin_not_enabled")
         actor = await authorize(request, "identity:admin")
         registry = admin_service()
-        payload = await admin_payload(request, {"issuer", "subject", "tenantId", "role"})
+        payload = await admin_payload(
+            request, {"issuer", "subject", "tenantId", "role"}
+        )
         changed = admin_mutation(
             lambda: registry.grant_role(
-                actor, payload["issuer"], payload["subject"], payload["tenantId"], payload["role"]
+                actor,
+                payload["issuer"],
+                payload["subject"],
+                payload["tenantId"],
+                payload["role"],
             )
         )
         return {"changed": changed}
@@ -335,7 +349,9 @@ def create_app(
         registry = admin_service()
         payload = await admin_payload(request, {"issuer", "subject"})
         changed = admin_mutation(
-            lambda: registry.disable_principal(actor, payload["issuer"], payload["subject"])
+            lambda: registry.disable_principal(
+                actor, payload["issuer"], payload["subject"]
+            )
         )
         return {"changed": changed}
 
@@ -347,7 +363,9 @@ def create_app(
         registry = admin_service()
         payload = await admin_payload(request, {"issuer", "subject"})
         changed = admin_mutation(
-            lambda: registry.enable_principal(actor, payload["issuer"], payload["subject"])
+            lambda: registry.enable_principal(
+                actor, payload["issuer"], payload["subject"]
+            )
         )
         return {"changed": changed}
 
@@ -359,7 +377,9 @@ def create_app(
         registry = admin_service()
         payload = await admin_payload(request, {"issuer", "tokenId"})
         changed = admin_mutation(
-            lambda: registry.revoke_token(actor, payload["issuer"], payload["tokenId"])
+            lambda: registry.revoke_token(
+                actor, payload["issuer"], payload["tokenId"]
+            )
         )
         return {"changed": changed}
 
@@ -377,7 +397,9 @@ def create_app(
         if cursor is not None:
             try:
                 padded = cursor + "=" * ((4 - len(cursor) % 4) % 4)
-                decoded = base64.b64decode(padded, altchars=b"-_", validate=True).decode("ascii")
+                decoded = base64.b64decode(
+                    padded, altchars=b"-_", validate=True
+                ).decode("ascii")
                 after_id = int(decoded)
                 if after_id < 0:
                     raise ValueError("negative cursor")
@@ -392,7 +414,11 @@ def create_app(
         next_cursor = None
         if has_more and items:
             raw_cursor = str(items[-1]["audit_id"]).encode("ascii")
-            next_cursor = base64.urlsafe_b64encode(raw_cursor).decode("ascii").rstrip("=")
+            next_cursor = (
+                base64.urlsafe_b64encode(raw_cursor)
+                .decode("ascii")
+                .rstrip("=")
+            )
         return {"items": items, "nextCursor": next_cursor}
 
     return app
