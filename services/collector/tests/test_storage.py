@@ -4,9 +4,10 @@ import json
 import sqlite3
 import tempfile
 import unittest
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from prefetchguard_collector.storage import SQLiteEventStore
+from prefetchguard_collector.storage import SQLiteEventStore, TenantRetentionPolicy
 
 
 class SQLiteEventStoreTests(unittest.TestCase):
@@ -189,6 +190,55 @@ class SQLiteEventStoreTests(unittest.TestCase):
                 self.assertIn("occurred_at_epoch_us", columns)
             finally:
                 migrated.close()
+
+
+    def test_retention_policy_uses_utc_cutoff_and_strict_tenant_scope(self):
+        def record(occurred_at):
+            return {
+                "occurredAt": occurred_at,
+                "policyContext": {"policyId": "policy-a"},
+                "decision": {"result": "allow"},
+            }
+
+        self.store.put("tenant-a", "expired", record("2026-01-01T08:59:59Z"))
+        self.store.put("tenant-a", "boundary", record("2026-01-01T09:00:00Z"))
+        self.store.put("tenant-a", "new", record("2026-01-01T09:00:01Z"))
+        self.store.put("tenant-b", "other-expired", record("2026-01-01T08:00:00Z"))
+        policy = TenantRetentionPolicy(retention_seconds=3600)
+        now = datetime(2026, 1, 1, 10, 0, tzinfo=timezone.utc)
+
+        self.assertEqual(self.store.apply_retention_policy("tenant-a", policy, now=now), 1)
+        self.assertEqual(self.store.query("tenant-a", limit=10, offset=0)[1], 2)
+        self.assertEqual(self.store.query("tenant-b", limit=10, offset=0)[1], 1)
+
+    def test_retention_policy_normalizes_offset_aware_clock_to_utc(self):
+        policy = TenantRetentionPolicy(retention_seconds=3600)
+        now = datetime(2026, 1, 1, 10, 0, tzinfo=timezone(timedelta(hours=2)))
+        self.assertEqual(policy.cutoff(now), "2026-01-01T07:00:00.000000Z")
+
+    def test_disabled_retention_policy_is_a_noop(self):
+        record = {
+            "occurredAt": "2020-01-01T00:00:00Z",
+            "policyContext": {"policyId": "policy-a"},
+            "decision": {"result": "allow"},
+        }
+        self.store.put("tenant-a", "old-event", record)
+        policy = TenantRetentionPolicy(retention_seconds=1, enabled=False)
+        self.assertEqual(
+            self.store.apply_retention_policy(
+                "tenant-a", policy, now=datetime(2026, 1, 1, tzinfo=timezone.utc)
+            ),
+            0,
+        )
+        self.assertEqual(self.store.query("tenant-a", limit=10, offset=0)[1], 1)
+
+    def test_retention_policy_rejects_invalid_duration_and_naive_clock(self):
+        with self.assertRaises(ValueError):
+            TenantRetentionPolicy(retention_seconds=0)
+        with self.assertRaises(ValueError):
+            TenantRetentionPolicy(retention_seconds=True)
+        with self.assertRaises(ValueError):
+            TenantRetentionPolicy(retention_seconds=60).cutoff(datetime(2026, 1, 1))
 
     def test_backup_and_restore_preserve_tenant_isolation(self):
         with tempfile.TemporaryDirectory() as directory:
