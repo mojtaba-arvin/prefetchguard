@@ -122,79 +122,9 @@ Fresh verification against `main` confirmed all 55 merged-PR-head matches, all 1
 - `test/issue-30-synthetic-erp-adapter-flow`
 - `docs/issue-142-branch-audit-current` (active PR #166; preserve)
 
-## Safe deletion commands
+## Safe deletion commands — superseded by authoritative refresh below
 
-The commands below target only the 68 confirmed-safe branches. Re-run a fresh branch inventory before execution; do not delete any branch that has since received new commits or an open PR.
-
-```sh
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-33-release-branch-workflow
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-33-release-readiness-clean-format
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-33-release-readiness-finalized
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-33-v1-rc1-final
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-33-v1-rc1-verified
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-98-mcp-standalone-package
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-149-stable-v1-0-0
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-154-release-branch-naming
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-158-idempotent-release-publish
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/chore/issue-55-python-formatting
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/chore/issue-55-python-formatting-v3
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/ci/issue-90-commit-style-type
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/ci/issue-95-security-branch-prefix
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/docs/issue-31-adoption-guides
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/docs/issue-31-operator-troubleshooting-v2
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/docs/issue-130-operator-agreement-template
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/docs/issue-131-pilot-environment-inventory
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/docs/issue-132-pilot-workload-protocol
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/docs/issue-133-anythingllm-hook-assessment
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/docs/issue-133-prefetch-boundary-audit
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/docs/issue-134-collector-deployment-runbook
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/docs/issue-135-pilot-safety-policy-template
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/docs/issue-142-branch-audit
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/docs/issue-142-branch-audit-refresh
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/docs/issue-142-branch-audit-final
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/docs/issue-149-ga-release-record
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/docs/issue-162-pilot-candidate-selection
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/fix/issue-164-bound-telemetry-callbacks
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/feat/issue-12-python-sdk-v2
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/feat/issue-13-typescript-sdk-rebased
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/feat/issue-14-policy-evaluator-clean
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/feat/issue-15-provenance-v2
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/feat/issue-17-opentelemetry-exporter
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/feat/issue-18-langchain-adapter
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/feat/issue-19-mcp-middleware
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/feat/issue-20-synthetic-erp-workload
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/feat/issue-21-collector-api
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/feat/issue-22-readonly-dashboard
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/feat/issue-23-operational-metrics
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/feat/issue-24-audit-export
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/feat/issue-25-policy-alerts
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/feat/issue-26-comparative-evaluation
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/feat/issue-28-offline-deployment
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/feat/issue-32-evidence-artifact-and-corrections
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/feat/issue-102-benchmark-evidence-bundles
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/fix/issue-50-privacy-test-lint
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/fix/issue-50-privacy-test-lint-v2
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/perf/issue-27-decision-overhead-benchmark
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/release/issue-149-stable-v1.0.0
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/security/issue-29-runtime-hardening
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/test/issue-30-cross-language-acceptance
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/test/issue-30-synthetic-erp-acceptance-final
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/test/issue-30-synthetic-erp-acceptance-rerun
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/test/issue-32-evidence-integrity
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-33-release-readiness
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-33-release-readiness-final-checks
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-33-release-readiness-final-ci
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-33-release-readiness-final-import-fix
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-33-release-readiness-final-lint
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-33-release-readiness-final-lint-py310
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-33-release-readiness-release-gate
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-33-release-readiness-ruff-fix
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-33-release-readiness-verification
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-33-v1-rc1
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/test/issue-30-synthetic-erp-acceptance-v2
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-33-release-v1.0.0
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-158-release-v1-0-0
-```
+The historical commands from the earlier audit are withdrawn. Do not execute that historical list: fresh branch-tip comparisons found 29 branches with unique commits that must be retained. The only current deletion candidates are the 38 branches listed in the authoritative refresh below. Re-run the exact inventory and compare immediately before deleting; any moved tip invalidates its command.
 
 ## Release integrity
 
@@ -221,3 +151,162 @@ gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-15
 - PR #165 is merged at `d730494fc9369c58988fcbc49a053101bb398f03`; its merged head branch `fix/issue-164-bound-telemetry-callbacks` remains among the safe deletion candidates.
 - PR #171 is merged at `a7f884fd258e9c344a840212be2ccc50ad15a530`; its head branch is absent from the current inventory.
 - No branch refs were deleted by this refresh. Execute the remaining commands only after an immediate fresh tip/inventory check; preserve all 19 retained branches and `main`.
+
+
+## Authoritative fresh branch-tip audit — 2026-12-01 (supersedes prior inventory and deletion list)
+
+Audit base: `main` at `99d75d9cd3156ae971248b38108637cf9e46d6bd`. The current branch search returned 87 refs total. All 67 branches previously called deletion candidates were compared individually against main using GitHub's compare endpoint. The result is:
+
+- **38 safe candidates:** `ahead_by=0`; each branch tip is an ancestor of current main. Tip SHA is the merge-base SHA shown below.
+- **29 preserved branches:** each has one or more commits ahead of main; preserve until its unique work is inspected and deliberately reconciled. These are not deletion candidates even if an earlier PR was merged or closed.
+- **19 legacy branches:** preserve; the prior audit lists these as unique/unproven.
+- **main:** preserve.
+- No branch refs were deleted. No open PRs exist at this snapshot.
+
+Inventory arithmetic: 38 + 29 + 19 + 1 = 87.
+
+### Safe candidates — exact current tip SHA and rationale
+
+Each row has `ahead_by=0` against main; no unique commit is lost by deleting the branch. This does not imply the old branch is up to date.
+
+| Branch | Tip SHA | Evidence |
+|---|---|---|
+| `build/issue-33-release-branch-workflow` | `a72f77ff8f86793c788de64067c3cbf3dc6c4239` | `ahead_by=0`; tip ancestor of main |
+| `build/issue-33-release-readiness-clean-format` | `f761808d016bacdae7159a6f9b75a4787f31bf89` | `ahead_by=0`; tip ancestor of main |
+| `build/issue-33-release-readiness-finalized` | `f761808d016bacdae7159a6f9b75a4787f31bf89` | `ahead_by=0`; tip ancestor of main |
+| `build/issue-33-v1-rc1-final` | `cf465786dc96c86140bb71ba6d47da10162a8320` | `ahead_by=0`; tip ancestor of main |
+| `build/issue-33-v1-rc1-verified` | `cf465786dc96c86140bb71ba6d47da10162a8320` | `ahead_by=0`; tip ancestor of main |
+| `build/issue-149-stable-v1-0-0` | `2277cfe173f8508dae010d4a0e6beecc63b7df3c` | `ahead_by=0`; tip ancestor of main |
+| `build/issue-154-release-branch-naming` | `a974de117762ae636ce119cd1d6e119472e8f041` | `ahead_by=0`; tip ancestor of main |
+| `build/issue-158-idempotent-release-publish` | `129149055a0202ec7dbf651e88c8291b905778bf` | `ahead_by=0`; tip ancestor of main |
+| `docs/issue-31-operator-troubleshooting-v2` | `0d388f5344dd4985700e15cdeb1edf592606a115` | `ahead_by=0`; tip ancestor of main |
+| `docs/issue-130-operator-agreement-template` | `43def6ae31bc1841804b93f948da18817eecb311` | `ahead_by=0`; tip ancestor of main |
+| `docs/issue-131-pilot-environment-inventory` | `9d2be724cab6179e1be5b42f294f6b3316bdc8a0` | `ahead_by=0`; tip ancestor of main |
+| `docs/issue-132-pilot-workload-protocol` | `92e7f2d8d4347304fdf5ea95a5ea66adba6b8dfa` | `ahead_by=0`; tip ancestor of main |
+| `docs/issue-133-anythingllm-hook-assessment` | `c4ad612a6b932005d00de3256bfc16ee85778c20` | `ahead_by=0`; tip ancestor of main |
+| `docs/issue-133-prefetch-boundary-audit` | `a8fd6edc6e569d55f74503cbef53d971ff9b21aa` | `ahead_by=0`; tip ancestor of main |
+| `docs/issue-134-collector-deployment-runbook` | `1953e1f00bacab3f52437384955f531be4fa5547` | `ahead_by=0`; tip ancestor of main |
+| `docs/issue-135-pilot-safety-policy-template` | `13512aa0a588b7dd9c47060fd6b564ce4fecb3c8` | `ahead_by=0`; tip ancestor of main |
+| `docs/issue-142-branch-audit` | `7f7d8292228396f156c0143c7918adfe87cb1aa8` | `ahead_by=0`; tip ancestor of main |
+| `docs/issue-142-branch-audit-refresh` | `90c2f6de04e3c77a47f96bfbc09a9704f59d3f9a` | `ahead_by=0`; tip ancestor of main |
+| `docs/issue-142-branch-audit-final` | `1c4fbe8277603be986fdd3317fbc15442fc5e404` | `ahead_by=0`; tip ancestor of main |
+| `docs/issue-149-ga-release-record` | `acb778e8106aa8df34a4528b6279d603ff864ae3` | `ahead_by=0`; tip ancestor of main |
+| `docs/issue-162-pilot-candidate-selection` | `7c0d1ebcca5f5acd65867d3e3b9c95b89bf5c25d` | `ahead_by=0`; tip ancestor of main |
+| `fix/issue-164-bound-telemetry-callbacks` | `ecc0dd30eab92c597cd9933c80fd094de2f72673` | `ahead_by=0`; tip ancestor of main |
+| `feat/issue-32-evidence-artifact-and-corrections` | `3c955ead256c8780d2d69fd8fce1e1f5b8a45d8c` | `ahead_by=0`; tip ancestor of main |
+| `feat/issue-102-benchmark-evidence-bundles` | `f9b2477ce1552a4f6f57672fee11bf679d4dd871` | `ahead_by=0`; tip ancestor of main |
+| `release/issue-149-stable-v1.0.0` | `2277cfe173f8508dae010d4a0e6beecc63b7df3c` | `ahead_by=0`; tip ancestor of main |
+| `test/issue-30-synthetic-erp-acceptance-final` | `e72edf541e7c1c72e11226c7458e80750b1ca0c2` | `ahead_by=0`; tip ancestor of main |
+| `test/issue-30-synthetic-erp-acceptance-rerun` | `e72edf541e7c1c72e11226c7458e80750b1ca0c2` | `ahead_by=0`; tip ancestor of main |
+| `build/issue-33-release-readiness` | `7bc051ad2d42c52f4b9f0b8f4bc65d945b4b0820` | `ahead_by=0`; tip ancestor of main |
+| `build/issue-33-release-readiness-final-checks` | `2270dc1cae2ab045c1f83a41ea1470fd3175a9f2` | `ahead_by=0`; tip ancestor of main |
+| `build/issue-33-release-readiness-final-ci` | `51ce27e2ffe26be418e168099e79b901db3255ab` | `ahead_by=0`; tip ancestor of main |
+| `build/issue-33-release-readiness-final-import-fix` | `2d6f54ba2bb7d8405cee9b27a7cee4b89537f5b6` | `ahead_by=0`; tip ancestor of main |
+| `build/issue-33-release-readiness-final-lint` | `72680a3dd16e705460709ccfe99f72e57bfa3526` | `ahead_by=0`; tip ancestor of main |
+| `build/issue-33-release-readiness-final-lint-py310` | `602643b2a9a023d09855084845a3ef0b645e5ac5` | `ahead_by=0`; tip ancestor of main |
+| `build/issue-33-release-readiness-release-gate` | `532ca40a62b99406b39fcc3314116ddafa91c9d7` | `ahead_by=0`; tip ancestor of main |
+| `build/issue-33-release-readiness-ruff-fix` | `fc4b1d8628da859802f6e8b7776a2c0dfced9a20` | `ahead_by=0`; tip ancestor of main |
+| `build/issue-33-release-readiness-verification` | `81209e455bbad9bd72d5bd7aecd31c8e55e3b764` | `ahead_by=0`; tip ancestor of main |
+| `build/issue-33-v1-rc1` | `a751896e6e00c8244409f6ace3bc80353b6b4dca` | `ahead_by=0`; tip ancestor of main |
+| `test/issue-30-synthetic-erp-acceptance-v2` | `34ef7a069d164cc47b40111689b59c69ac581832` | `ahead_by=0`; tip ancestor of main |
+
+### Preserve — branches with unique commits ahead of main
+
+Do not delete or overwrite these refs. SHA is the exact branch tip observed during this audit; ahead count is relative to main at the audit base.
+
+| Branch | Tip SHA | Commits ahead |
+|---|---|---:|
+| `build/issue-98-mcp-standalone-package` | `54852e44f334fe28e42ce2e7cf2a6b9e273b3d05` | 6 |
+| `chore/issue-55-python-formatting` | `9f3c6245978276ae50aa977ffd00381bfdc0ab1f` | 5 |
+| `chore/issue-55-python-formatting-v3` | `f2250fa977d2768e573ecc867a350b1f603d57bc` | 1 |
+| `ci/issue-90-commit-style-type` | `0a0e02aee129b942f6b43e09629185f18a40dc5d` | 1 |
+| `ci/issue-95-security-branch-prefix` | `239b6292bf8284e187fb5df6e162d5c410448118` | 2 |
+| `docs/issue-31-adoption-guides` | `476622a9015c4033e5a6dd8a8c8c4049d18a48a7` | 9 |
+| `feat/issue-12-python-sdk-v2` | `1555089b47c0380c674b1a66baa0c4a8bf5e4cba` | 3 |
+| `feat/issue-13-typescript-sdk-rebased` | `73876c89f38a19c544026b21289a6c05c24b5a32` | 7 |
+| `feat/issue-14-policy-evaluator-clean` | `d61e6fc71b7e8e3170fdc9f431f9b9c5026f49d3` | 16 |
+| `feat/issue-15-provenance-v2` | `616b004e7abcfa77fe3c735c88bbbe5dbc3a626a` | 17 |
+| `feat/issue-17-opentelemetry-exporter` | `ce2d10b3d11c5c96187f3cd71ff4e38d051e90d7` | 10 |
+| `feat/issue-18-langchain-adapter` | `b2b1fcdd86b0a7ad1579798d6c356a142b3745c9` | 11 |
+| `feat/issue-19-mcp-middleware` | `f7006d63cf559d67f710d118ecc5b37826ee1b70` | 10 |
+| `feat/issue-20-synthetic-erp-workload` | `86382c3b8d0d2d1964e6176e049206ab7e1516ea` | 9 |
+| `feat/issue-21-collector-api` | `b4c3d3ec99b453be2587acad01caefdf019d8e6f` | 14 |
+| `feat/issue-22-readonly-dashboard` | `2e501f2babc85a5f197e00d9d568a404b6571aee` | 12 |
+| `feat/issue-23-operational-metrics` | `afd628375aff871f1ca46892472d41fea42bde4e` | 17 |
+| `feat/issue-24-audit-export` | `063a90851f8d9b73f005a759ecf6497591fb931b` | 20 |
+| `feat/issue-25-policy-alerts` | `c6aaec78b180ffcca16312821daadf9fad3dc602` | 17 |
+| `feat/issue-26-comparative-evaluation` | `8d5c996de0ab7b5e2a1327d878fa6c977dcdb98c` | 6 |
+| `feat/issue-28-offline-deployment` | `16309dfdbacd3554957c286274f0a4314c813332` | 40 |
+| `fix/issue-50-privacy-test-lint` | `f13e4a5c11071f56c740afe6edaa882827d28d1e` | 1 |
+| `fix/issue-50-privacy-test-lint-v2` | `d99a56c4b5a5e5f56dea6a5a24016ca34f1a341c` | 1 |
+| `perf/issue-27-decision-overhead-benchmark` | `3292517b4833ee8caf31049228e31f6fdc486c9c` | 6 |
+| `security/issue-29-runtime-hardening` | `957f57f39ec8ba0e247d7e8f3b87ae6523d46e32` | 9 |
+| `test/issue-30-cross-language-acceptance` | `5050e1912ee4bcfa53bb7733a15eeff2778bf2e3` | 7 |
+| `test/issue-32-evidence-integrity` | `66165cca7bc7752623fce9cb077c9b9d97ae6e4a` | 13 |
+| `build/issue-33-release-v1.0.0` | `f257552698cf869e61403781dd68cea9198becdb` | 1 |
+| `build/issue-158-release-v1-0-0` | `342a41b0a62dee8d39e7009752add91d81d7cea9` | 1 |
+
+### Current safe deletion commands
+
+Only these 38 refs passed the fresh ancestry test. The repository setting is currently `delete_branch_on_merge=false`; merge does not automatically delete refs. Run only after rechecking the branch inventory and confirming the exact tip SHA still matches the table above.
+
+```sh
+gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-33-release-branch-workflow
+gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-33-release-readiness-clean-format
+gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-33-release-readiness-finalized
+gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-33-v1-rc1-final
+gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-33-v1-rc1-verified
+gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-149-stable-v1-0-0
+gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-154-release-branch-naming
+gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-158-idempotent-release-publish
+gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/docs/issue-31-operator-troubleshooting-v2
+gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/docs/issue-130-operator-agreement-template
+gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/docs/issue-131-pilot-environment-inventory
+gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/docs/issue-132-pilot-workload-protocol
+gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/docs/issue-133-anythingllm-hook-assessment
+gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/docs/issue-133-prefetch-boundary-audit
+gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/docs/issue-134-collector-deployment-runbook
+gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/docs/issue-135-pilot-safety-policy-template
+gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/docs/issue-142-branch-audit
+gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/docs/issue-142-branch-audit-refresh
+gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/docs/issue-142-branch-audit-final
+gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/docs/issue-149-ga-release-record
+gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/docs/issue-162-pilot-candidate-selection
+gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/fix/issue-164-bound-telemetry-callbacks
+gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/feat/issue-32-evidence-artifact-and-corrections
+gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/feat/issue-102-benchmark-evidence-bundles
+gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/release/issue-149-stable-v1.0.0
+gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/test/issue-30-synthetic-erp-acceptance-final
+gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/test/issue-30-synthetic-erp-acceptance-rerun
+gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-33-release-readiness
+gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-33-release-readiness-final-checks
+gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-33-release-readiness-final-ci
+gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-33-release-readiness-final-import-fix
+gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-33-release-readiness-final-lint
+gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-33-release-readiness-final-lint-py310
+gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-33-release-readiness-release-gate
+gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-33-release-readiness-ruff-fix
+gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-33-release-readiness-verification
+gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-33-v1-rc1
+gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/test/issue-30-synthetic-erp-acceptance-v2
+```
+
+### Issue-to-branch status mapping
+
+- #109: no branch; parent external-pilot epic remains open.
+- #130: `docs/issue-130-operator-agreement-template` — `ahead_by=0`, merged preparation only; no operator opt-in recorded.
+- #131: `docs/issue-131-pilot-environment-inventory` — `ahead_by=0`, merged template only; no environment provisioned.
+- #132: `docs/issue-132-pilot-workload-protocol` — `ahead_by=0`, merged protocol; operator-specific values remain TBD.
+- #133: `docs/issue-133-anythingllm-hook-assessment` and `docs/issue-133-prefetch-boundary-audit` — both `ahead_by=0`; completed no-go for the inspected AnythingLLM path.
+- #134: `docs/issue-134-collector-deployment-runbook` — `ahead_by=0`, runbook template only; no live collector deployment.
+- #135: `docs/issue-135-pilot-safety-policy-template` — `ahead_by=0`, default-deny template only; no operator-approved policy or runtime proof.
+- #136–#141: no issue-specific branch currently exists; all remain open and downstream of operator admission/environment.
+- #142: `docs/issue-142-branch-audit`, `docs/issue-142-branch-audit-refresh`, and `docs/issue-142-branch-audit-final` — all `ahead_by=0`; current audit work is being consolidated separately.
+- #162: `docs/issue-162-pilot-candidate-selection` — `ahead_by=0`; technical prescreen complete, no operator admission.
+- #164: `fix/issue-164-bound-telemetry-callbacks` — `ahead_by=0`; implementation merged.
+- #167: no current branch; implementation merged by PR #171.
+- No open PRs were returned by the repository-wide open-PR search.
+
+### Decision
+
+Do not close #142 until the 38 safe refs are actually deleted and deletion outcomes plus unchanged main/release tags are verified. Preserve the 29 unique-work refs and 19 legacy refs. The earlier 67-command list is superseded and must not be used.
