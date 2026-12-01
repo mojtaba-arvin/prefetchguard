@@ -251,3 +251,70 @@ The deployment owner is responsible for encryption and signing key ownership, ge
 ### Bounded request admission
 
 `create_app(max_concurrent_requests=16)` admits at most 16 active requests per process by default. Excess requests are rejected immediately with HTTP 503 (`detail.code=overloaded`) and `Retry-After: 1` before the body is read; the collector does not queue them. `/healthz` and `/readyz` bypass the admission counter. This is a per-process limit, so the effective host limit depends on Uvicorn worker count and any reverse proxy/server queues. Keep the 1 MiB request-body limit and 100-event batch limit in place; do not treat this middleware as a global connection or memory limit.
+
+
+## Opt-in OIDC deployment and tenant administration
+
+The ASGI entrypoint remains local-first unless explicitly configured. The remote administrative API is **disabled by default**. Do not set `PREFETCHGUARD_ADMIN_ENABLED=true` until the deployment has an operator-owned identity provider, protected grant-registry storage, TLS/network controls, backups, and at least two independently controlled administrator identities.
+
+Install the optional identity dependency:
+
+```sh
+python -m pip install -e "services/collector[oidc]"
+```
+
+Configure all four OIDC settings. The role map is deployment-owned JSON and is the only mapping from server-side registry roles to collector permissions; JWT role claims are not trusted as authorization input.
+
+```sh
+export PREFETCHGUARD_DB=/var/lib/prefetchguard/events.sqlite3
+export PREFETCHGUARD_GRANTS_DB=/var/lib/prefetchguard/grants.sqlite3
+export PREFETCHGUARD_OIDC_ISSUER=https://identity.example.com/
+export PREFETCHGUARD_OIDC_AUDIENCE=prefetchguard-collector
+export PREFETCHGUARD_OIDC_JWKS_URL=https://identity.example.com/.well-known/jwks.json
+export PREFETCHGUARD_OIDC_ALGORITHMS=RS256
+export PREFETCHGUARD_OIDC_ROLE_PERMISSIONS='{"collector-reader":["events:read"],"collector-writer":["events:read","events:ingest"],"collector-admin":["identity:admin"]}'
+export PREFETCHGUARD_ADMIN_ENABLED=true
+uvicorn prefetchguard_collector.asgi:app --host 0.0.0.0 --port 8000 --workers 1
+```
+
+The role mapping must be reviewed as a privileged deployment artifact. In particular, map `identity:admin` only to a separately governed administrator role; do not combine it with ordinary reader/writer roles. When administration is enabled, startup fails closed if OIDC settings are incomplete, the role map is malformed, or no role explicitly maps to `identity:admin`. The setting accepts only the literal values `true` or `false`. If OIDC settings are absent and administration is disabled, the original fixed-local-tenant bearer-token profile is retained.
+
+The registry is local SQLite and is supported as a single-node control plane only. Run one Uvicorn worker for this profile; do not share the database file across hosts or replicas. Multi-replica administration requires the separately qualified backend in #241. The OIDC adapter verifies signature, issuer, audience, expiry and required claims; role grants, principal disablement and token revocation are re-read from the server-side registry on every request. Identity/JWKS/registry failures fail closed. Configure TLS, reverse-proxy request limits, network access, database filesystem permissions, and deployment secrets outside this package.
+
+### First administrator bootstrap
+
+Run bootstrap on the host that owns the grant database, using an owner-only directory on a local filesystem. The token is not printed or passed as a command-line argument:
+
+```sh
+install -d -m 0700 /run/prefetchguard
+python -m prefetchguard_collector.admin \
+  --database "$PREFETCHGUARD_GRANTS_DB" \
+  issue-bootstrap-token \
+  --token-file /run/prefetchguard/bootstrap.token
+python -m prefetchguard_collector.admin \
+  --database "$PREFETCHGUARD_GRANTS_DB" \
+  bootstrap-admin \
+  --token-file /run/prefetchguard/bootstrap.token
+```
+
+The interactive command prompts for the exact OIDC issuer, the administrator's immutable subject, a control-plane tenant identifier, and the role name `collector-admin`. Confirm the subject with the identity-provider administrator through a trusted channel before running it. The CLI consumes the token transactionally and removes its file only after commit. Verify that the identity provider issues a token for that subject and that the server-side grant resolves to the intended administrator permissions before enabling the API.
+
+Provision at least two separately controlled administrator identities before enabling remote administration. Keep emergency identities disabled or tightly governed at the identity provider, monitor their use, and periodically test that the normal role assignment and revocation path works. Do not share administrator credentials or use one service account as the only recovery principal.
+
+### Backup and administrator recovery
+
+The grant registry contains authorization state and minimized audit records and must be backed up separately from event data. Use the registry's online backup API from a trusted local maintenance process; publish to a new, owner-only destination and protect the backup with the deployment's encryption/access controls:
+
+```python
+from prefetchguard_collector import SQLiteGrantRegistry
+
+registry = SQLiteGrantRegistry("/var/lib/prefetchguard/grants.sqlite3")
+try:
+    registry.backup_to("/var/lib/prefetchguard/backups/grants-before-change.sqlite3")
+finally:
+    registry.close()
+```
+
+For routine administrator turnover, use the authenticated admin API to grant the approved role to a second verified identity, verify its access, and only then revoke or disable the departing identity. For a lost identity-provider administrator, recover the identity-provider role assignment through that provider's own audited break-glass process; do not bypass PrefetchGuard authorization or edit JWT claims. For a damaged grant database, stop all collector processes, preserve the damaged file for investigation, restore a verified protected backup to a new path, run integrity checks, and validate both administrator identities and revocation state before switching the deployment back. Never overwrite the only backup or restore a database into a live process.
+
+A complete break-glass path for the case where **all** administrator grants are lost (or no valid backup remains) is not provided by the current CLI. Do not improvise SQL edits or expose an unauthenticated recovery endpoint. Keep remote administration disabled and treat that scenario as a controlled maintenance incident until a separately reviewed offline recovery utility and operator procedure are available. This is a known limitation tracked by #240. The SQLite registry is not an HA control plane; do not infer multi-node availability from these procedures.
