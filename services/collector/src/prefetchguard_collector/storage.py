@@ -80,7 +80,7 @@ def _atomic_backup(source: sqlite3.Connection, destination_path: str | Path) -> 
 
 
 def _archive_line(value: dict[str, Any]) -> str:
-    return json.dumps(value, sort_keys=True, separators=(",", ":")) + "\\n"
+    return json.dumps(value, sort_keys=True, separators=(",", ":")) + "\n"
 
 
 def _parse_archive_manifest(line: str) -> dict[str, Any]:
@@ -456,11 +456,11 @@ class SQLiteEventStore:
         previous_sort_key: tuple[int, str] | None = None
         with open(Path(archive_path).expanduser(), "r", encoding="utf-8", newline="") as archive:
             manifest_line = archive.readline()
-            if not manifest_line.endswith("\\n"):
+            if not manifest_line.endswith("\n"):
                 raise ValueError("archive manifest is truncated")
             manifest = _parse_archive_manifest(manifest_line)
             for line in archive:
-                if not line.endswith("\\n"):
+                if not line.endswith("\n"):
                     raise ValueError("archive record is truncated")
                 record, canonical, sort_key = _parse_archive_record(line)
                 event_id = record["eventId"]
@@ -490,7 +490,7 @@ class SQLiteEventStore:
         previous_sort_key: tuple[int, str] | None = None
         with open(Path(archive_path).expanduser(), "r", encoding="utf-8", newline="") as archive:
             manifest_line = archive.readline()
-            if not manifest_line.endswith("\\n"):
+            if not manifest_line.endswith("\n"):
                 raise ValueError("archive manifest is truncated")
             manifest = _parse_archive_manifest(manifest_line)
             if manifest["tenantId"] != target_tenant_id:
@@ -499,7 +499,7 @@ class SQLiteEventStore:
                 self._connection.execute("BEGIN IMMEDIATE")
                 try:
                     for line in archive:
-                        if not line.endswith("\\n"):
+                        if not line.endswith("\n"):
                             raise ValueError("archive record is truncated")
                         record, canonical, sort_key = _parse_archive_record(line)
                         event_id = record["eventId"]
