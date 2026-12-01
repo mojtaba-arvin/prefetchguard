@@ -210,6 +210,23 @@ class LangChainAdapterTests(unittest.TestCase):
 
         asyncio.run(run())
 
+    def test_async_telemetry_exception_is_counted_without_changing_result(self):
+        async def run():
+            async def broken_sink(_record):
+                raise RuntimeError("collector unavailable")
+
+            adapter, _retriever, _records, _refs = self.make_adapter(
+                on_record=broken_sink,
+                telemetry_timeout_seconds=0.2,
+            )
+            result = await adapter.ainvoke(
+                candidate(), policy_context(), lambda: _async_value(["retrieved"])
+            )
+            self.assertEqual(result, ["retrieved"])
+            self.assertEqual(adapter.telemetry_failed_count, 1)
+
+        asyncio.run(run())
+
     def test_denied_async_call_remains_denied_when_telemetry_hangs(self):
         async def run():
             entered = asyncio.Event()
