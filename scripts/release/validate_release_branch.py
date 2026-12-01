@@ -42,7 +42,7 @@ def main() -> int:
         metadata = json.loads(
             (args.root / "release" / "versions.json").read_text(encoding="utf-8")
         )
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
         print("release/versions.json must be valid UTF-8 JSON", file=sys.stderr)
         return 1
 
