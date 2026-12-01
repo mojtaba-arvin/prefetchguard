@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 import hmac
 import inspect
 import json
@@ -49,6 +50,8 @@ def create_app(
     max_batch_events: int = 100,
     max_query_limit: int = 1000,
     max_concurrent_requests: int = 16,
+    grant_registry: Any | None = None,
+    admin_enabled: bool = False,
 ) -> FastAPI:
     """Create an isolated app with bounded per-process request admission.
 
@@ -62,6 +65,7 @@ def create_app(
         or max_batch_events < 1
         or max_query_limit < 1
         or max_concurrent_requests < 1
+        or not isinstance(admin_enabled, bool)
     ):
         raise ValueError("collector limits must be positive")
     configured_store = (
@@ -79,6 +83,8 @@ def create_app(
         description="Optional ingestion and query service for privacy-filtered decision metadata.",
     )
     app.state.storage = store
+    app.state.grant_registry = grant_registry
+    app.state.admin_enabled = admin_enabled
 
     # A per-process non-queueing admission bound. Health endpoints bypass it so
     # overload does not make liveness/readiness indistinguishable from failure.
@@ -146,6 +152,44 @@ def create_app(
                 raise _api_error(413, "body_too_large")
             chunks.append(chunk)
         return b"".join(chunks)
+
+
+    async def admin_payload(request: Request, fields: set[str]) -> dict[str, str]:
+        content_type = request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+        if content_type != "application/json":
+            raise _api_error(415, "unsupported_media_type")
+        body = await bounded_body(request)
+        try:
+            payload = json.loads(body)
+        except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+            raise _api_error(400, "invalid_json") from exc
+        if (
+            not isinstance(payload, dict)
+            or set(payload) != fields
+            or any(not isinstance(value, str) or not value for value in payload.values())
+        ):
+            raise _api_error(422, "invalid_admin_request")
+        return payload
+
+    def admin_service():
+        if not admin_enabled:
+            raise _api_error(404, "admin_not_enabled")
+        registry = app.state.grant_registry
+        if registry is None:
+            raise _api_error(503, "admin_registry_not_configured")
+        return registry
+
+    def admin_mutation(operation):
+        try:
+            return operation()
+        except PermissionError as exc:
+            if "self-grant" in str(exc):
+                raise _api_error(403, "self_grant_prohibited") from exc
+            raise _api_error(403, "forbidden") from exc
+        except ValueError as exc:
+            raise _api_error(422, "invalid_admin_request") from exc
+        except Exception as exc:
+            raise _api_error(503, "admin_registry_unavailable") from exc
 
     @app.get("/healthz")
     async def healthz():
@@ -253,6 +297,103 @@ def create_app(
             "offset": offset,
         }
 
+
+
+    @app.post("/v1/admin/grants")
+    async def admin_grant_role(request: Request):
+        if not admin_enabled:
+            raise _api_error(404, "admin_not_enabled")
+        actor = await authorize(request, "identity:admin")
+        registry = admin_service()
+        payload = await admin_payload(request, {"issuer", "subject", "tenantId", "role"})
+        changed = admin_mutation(
+            lambda: registry.grant_role(
+                actor, payload["issuer"], payload["subject"], payload["tenantId"], payload["role"]
+            )
+        )
+        return {"changed": changed}
+
+    @app.delete("/v1/admin/grants")
+    async def admin_revoke_role(request: Request):
+        if not admin_enabled:
+            raise _api_error(404, "admin_not_enabled")
+        actor = await authorize(request, "identity:admin")
+        registry = admin_service()
+        payload = await admin_payload(request, {"issuer", "subject", "tenantId", "role"})
+        changed = admin_mutation(
+            lambda: registry.revoke_role(
+                actor, payload["issuer"], payload["subject"], payload["tenantId"], payload["role"]
+            )
+        )
+        return {"changed": changed}
+
+    @app.post("/v1/admin/principals:disable")
+    async def admin_disable_principal(request: Request):
+        if not admin_enabled:
+            raise _api_error(404, "admin_not_enabled")
+        actor = await authorize(request, "identity:admin")
+        registry = admin_service()
+        payload = await admin_payload(request, {"issuer", "subject"})
+        changed = admin_mutation(
+            lambda: registry.disable_principal(actor, payload["issuer"], payload["subject"])
+        )
+        return {"changed": changed}
+
+    @app.post("/v1/admin/principals:enable")
+    async def admin_enable_principal(request: Request):
+        if not admin_enabled:
+            raise _api_error(404, "admin_not_enabled")
+        actor = await authorize(request, "identity:admin")
+        registry = admin_service()
+        payload = await admin_payload(request, {"issuer", "subject"})
+        changed = admin_mutation(
+            lambda: registry.enable_principal(actor, payload["issuer"], payload["subject"])
+        )
+        return {"changed": changed}
+
+    @app.post("/v1/admin/tokens:revoke")
+    async def admin_revoke_token(request: Request):
+        if not admin_enabled:
+            raise _api_error(404, "admin_not_enabled")
+        actor = await authorize(request, "identity:admin")
+        registry = admin_service()
+        payload = await admin_payload(request, {"issuer", "tokenId"})
+        changed = admin_mutation(
+            lambda: registry.revoke_token(actor, payload["issuer"], payload["tokenId"])
+        )
+        return {"changed": changed}
+
+    @app.get("/v1/admin/audit")
+    async def admin_audit(
+        request: Request,
+        limit: int = Query(default=100, ge=1, le=1000),
+        cursor: str | None = None,
+    ):
+        if not admin_enabled:
+            raise _api_error(404, "admin_not_enabled")
+        actor = await authorize(request, "identity:admin")
+        registry = admin_service()
+        after_id = 0
+        if cursor is not None:
+            try:
+                padded = cursor + "=" * ((4 - len(cursor) % 4) % 4)
+                decoded = base64.b64decode(padded, altchars=b"-_", validate=True).decode("ascii")
+                after_id = int(decoded)
+                if after_id < 0:
+                    raise ValueError("negative cursor")
+            except (ValueError, UnicodeDecodeError) as exc:
+                raise _api_error(422, "invalid_audit_cursor") from exc
+        try:
+            entries = registry.audit_entries(limit=limit + 1, after_id=after_id)
+        except Exception as exc:
+            raise _api_error(503, "admin_registry_unavailable") from exc
+        has_more = len(entries) > limit
+        items = entries[:limit]
+        next_cursor = None
+        if has_more and items:
+            raw_cursor = str(items[-1]["audit_id"]).encode("ascii")
+            next_cursor = base64.urlsafe_b64encode(raw_cursor).decode("ascii").rstrip("=")
+        return {"items": items, "nextCursor": next_cursor}
 
     return app
 
