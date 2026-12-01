@@ -1,6 +1,8 @@
 name: PR Commit Message Policy
 
 on:
+  push:
+    branches: ["**"]
   pull_request:
     types: [opened, synchronize, reopened, edited, ready_for_review]
 
@@ -8,8 +10,15 @@ permissions:
   pull-requests: read
 
 jobs:
+  push-context:
+    name: push-context
+    runs-on: ubuntu-latest
+    steps:
+      - name: Mark push event as intentionally out of scope
+        run: echo "Commit-message validation is pull-request-only; push event is a successful no-op."
 
   commit-message-policy:
+    if: github.event_name == 'pull_request'
     name: commit-message-policy
     runs-on: ubuntu-latest
     steps:
@@ -107,7 +116,7 @@ validate("style(core): format decision helpers", "valid style commit fixture", t
   required:
     name: required
     needs: [commit-message-policy]
-    if: always()
+    if: always() && github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - name: Propagate validation result
