@@ -403,6 +403,8 @@ class SQLiteEventStore:
             archive_fd, archive_temp_path = tempfile.mkstemp(
                 prefix=f".{destination.name}.", suffix=".tmp", dir=destination.parent
             )
+            digest = hashlib.sha256()
+            count = 0
             data_file_handle = os.fdopen(data_fd, "w", encoding="utf-8", newline="")
             data_fd = None
             with data_file_handle as data_file:
