@@ -78,14 +78,20 @@ The repository workflow at .github/workflows/collector-sqlite-recovery-drill.yml
 
 ## Hosted-runner measurements — 2026-12-01
 
-The exact-head recovery workflow for PR [#254](https://github.com/mojtaba-arvin/prefetchguard/pull/254) completed successfully in run [#46731654109](https://github.com/mojtaba-arvin/prefetchguard/actions/runs/46731654109). Artifact ID `15534025918` (`collector-recovery-2b0a1fd33a470334ee7c976a27f9d3bf27ceefd0`) contains the raw JSON reports and expires 2026-12-31. The run's merge SHA was `2b0a1fd33a470334ee7c976a27f9d3bf27ceefd0`. Environment: GitHub-hosted Linux x86_64 / Azure runner, Python 3.12.16, SQLite 3.46.1. The earlier report did not yet record filesystem type, disk capacity/free space, CPU count, or memory limit; the recovery harness now captures these where the host exposes them and redacts absolute output paths.
+The exact-head recovery workflow for PR [#258](https://github.com/mojtaba-arvin/prefetchguard/pull/258) completed successfully in run [#46734507063](https://github.com/mojtaba-arvin/prefetchguard/actions/runs/46734507063). Artifact ID `15535940992` (`collector-recovery-f6c62145c9fdad9f242a1c339c8c6ff4cb4757a7`) expires 2026-12-31. The report's `GITHUB_SHA` is merge commit `f6c62145c9fdad9f242a1c339c8c6ff4cb4757a7`. The three sanitized machine-readable reports are also committed in this directory:
 
-| Synthetic workload | Snapshot events | Final source events | Backup size | Backup time | Restore time | Source/backup integrity |
-|---|---:|---:|---:|---:|---:|---|
-| 3 × 1,000 | 1,501 | 3,000 | 1,859,584 B | 0.019771 s | 0.020246 s | ok / ok |
-| 3 × 10,000 | 15,001 | 30,000 | 18,305,024 B | 0.190414 s | 0.188633 s | ok / ok |
-| 3 × 100,000 | 150,002 | 300,000 | 183,095,296 B | 1.835645 s | 1.879412 s | ok / ok |
+- [3 × 1,000 report](results/collector-recovery-1k-2026-12-01.json)
+- [3 × 10,000 report](results/collector-recovery-10k-2026-12-01.json)
+- [3 × 100,000 report](results/collector-recovery-100k-2026-12-01.json)
 
-At 100,000 events per tenant, the snapshot contained 50,001 / 50,001 / 50,000 events across the three tenants; the completed source contained 100,000 per tenant. After closing and reopening the source store, all 300,000 events remained queryable and source integrity was `ok`. The backup contained no more events than the completed source, passed integrity checks, restored successfully, and passed per-tenant sample checks. The snapshot is a consistent point-in-time boundary selected by lock acquisition; it is not an assertion that all later writes should be in the backup.
+Environment: GitHub-hosted Linux x86_64 / Azure runner, kernel `7.0.0-1020-azure`, glibc `2.43`, Python `3.12.16`, SQLite `3.46.1`, ext4 filesystem, 4 reported CPUs, total disk capacity 154,993,672,192 bytes. Available disk space varied by run and is retained in each raw report. The runner did not expose a cgroup memory limit (`memoryLimitBytes: null`); this is unknown, not a claim of unlimited memory. Absolute output paths are redacted.
 
-Observed ingestion-plus-backup time for the 300,000-event run was 99.327403 s. This measurement is specific to the ephemeral GitHub-hosted runner and its synthetic fixture. It is not a disk-full/read-only test, abrupt-process-kill test, target filesystem measurement, or approved RPO/RTO target. The workflow report is the source of truth for the exact measured values; do not compare these numbers as a production capacity guarantee.
+| Synthetic workload | Snapshot events | Final source events | Backup size | Backup time | Restore time | Ingestion + backup |
+|---|---:|---:|---:|---:|---:|---:|
+| 3 × 1,000 | 1,502 | 3,000 | 1,867,776 B | 0.018074 s | 0.015229 s | 1.084092 s |
+| 3 × 10,000 | 15,003 | 30,000 | 18,305,024 B | 0.125291 s | 0.126899 s | 10.069043 s |
+| 3 × 100,000 | 150,003 | 300,000 | 182,947,840 B | 1.338888 s | 1.319555 s | 100.335525 s |
+
+At 100,000 events per tenant, the snapshot contained 50,001 events per tenant; the completed source contained 100,000 per tenant. After closing and reopening the source store, all 300,000 events remained queryable and source integrity was `ok`. The backup contained no more events than the completed source, passed integrity checks, restored successfully, and passed per-tenant count/sample checks. Snapshot counts vary slightly with lock acquisition order; this is a consistent point-in-time boundary, not a promise that later writes appear in the backup.
+
+These are measurements from an ephemeral GitHub-hosted runner and a synthetic fixture. They are not target-filesystem qualification, physical disk-full/read-only tests, abrupt-process-kill/power-loss tests, RPO/RTO targets, SLAs, or production capacity guarantees. The artifact and committed reports are evidence of these exact synthetic runs only.

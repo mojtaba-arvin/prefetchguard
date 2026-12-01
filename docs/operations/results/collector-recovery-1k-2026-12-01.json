@@ -1,0 +1,54 @@
+{
+  "commit": "f6c62145c9fdad9f242a1c339c8c6ff4cb4757a7",
+  "environment": {
+    "cpuCount": 4,
+    "diskFreeBytes": 92988887040,
+    "diskTotalBytes": 154993672192,
+    "filesystemType": "ext4",
+    "memoryLimitBytes": null,
+    "outputDirectory": "sqlite-recovery-1k",
+    "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.43",
+    "python": "3.12.16 (main, Oct 26 2026, 02:48:44) [GCC 15.2.0]",
+    "sqlite": "3.46.1"
+  },
+  "interpretation": "The backup is serialized with writes by the store lock. Its per-tenant counts are the committed snapshot boundary. This synthetic run is not an RPO/RTO target, SLA, or production-readiness evidence.",
+  "metrics": {
+    "backupBytes": 1867776,
+    "backupEventCount": 1502,
+    "backupIntegrity": "ok",
+    "backupSeconds": 0.018074,
+    "backupTenantEventCounts": {
+      "drill-tenant-000": 500,
+      "drill-tenant-001": 501,
+      "drill-tenant-002": 501
+    },
+    "completedWriterInsertCounts": [
+      1000,
+      1000,
+      1000
+    ],
+    "finalEventCount": 3000,
+    "finalTenantEventCounts": {
+      "drill-tenant-000": 1000,
+      "drill-tenant-001": 1000,
+      "drill-tenant-002": 1000
+    },
+    "ingestionAndBackupSeconds": 1.084092,
+    "restoreSeconds": 0.015229,
+    "sourceRestartIntegrity": "ok",
+    "sourceRestartTenantEventCounts": {
+      "drill-tenant-000": 1000,
+      "drill-tenant-001": 1000,
+      "drill-tenant-002": 1000
+    }
+  },
+  "schemaVersion": "1.0.0",
+  "workload": {
+    "eventsPerTenant": 1000,
+    "requestedEvents": 3000,
+    "snapshotCheckpointEventsPerTenant": 500,
+    "syntheticFixture": "schemas/decision/fixtures/valid/allow.json",
+    "tenants": 3,
+    "writerWorkers": 3
+  }
+}
