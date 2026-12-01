@@ -1,23 +1,26 @@
-# Branch cleanup audit — canonical snapshot
+# Branch cleanup audit — canonical post-merge snapshot
 
 **Issue:** [#142](https://github.com/mojtaba-arvin/prefetchguard/issues/142)  
-**Snapshot:** 2026-12-01 13:29 (UTC+04:00)  
-**Default branch:** `main` at `1df2ae768149277945b52744a29554380ad41f42`  
+**Snapshot:** 2026-12-01 13:38 (UTC+04:00)  
+**Default branch:** `main` at `7caba373bed2db7180236ce43a2b55c6637bc7cd`  
 **Manifest:** [branch-cleanup-manifest-2026-12-01.json](branch-cleanup-manifest-2026-12-01.json)
 
 ## Authoritative inventory
 
-A fresh Git refs inventory was reconciled against the final squash-aware proof table, using exact branch names and tip SHAs.
+A fresh Git refs inventory was reconciled against the final squash-aware proof table and the post-merge branch refs.
 
 | Classification | Count | Action |
 |---|---:|---|
 | Proven cleanup candidates currently present | 60 | Eligible for deletion after immediate SHA revalidation |
+| Superseded temporary branch from closed PR #186 | 1 | Eligible for deletion; tree identical to merged PR #187 |
 | Previously audited candidates already absent | 7 | No action |
 | Legacy / unique / unproven branches | 19 | Preserve |
 | Protected default branch | 1 | Preserve |
-| **Total refs** | **80** | |
+| **Total refs** | **81** | |
 
-The 67 audited candidates consist of 38 ancestry-proven branches, 27 branches whose exact tips match merged PR heads, and 2 documentation branches whose only content was preserved in merged PR #174. Seven of the 67 are already absent. All 60 currently present candidates match their recorded SHA exactly; there are zero mismatches.
+The original 67 audited candidates consist of 38 ancestry-proven branches, 27 branches whose exact tips match merged PR heads, and 2 documentation branches whose only content was preserved in merged PR #174. Seven of the 67 are already absent. All 60 currently present original candidates match their recorded SHA exactly; there are zero mismatches.
+
+The extra temporary branch `audit/issue-142-canonical-manifest` belongs to closed, unmerged PR #186. Its tip commit `836a7a515de0d0c046096f56c345e9bd28ec352c` has the same Git tree `e0f88b346cff6ed1efa5eae80ef3056fcb3821ac` as merged PR #187's head `2b5e74e85ed2b7cd9551e865dffd9312639a1b9c`. It contains no unique file state and is not one of the 19 preserved branches.
 
 ## Current deletion candidates — exact SHA and proof
 
@@ -84,6 +87,12 @@ The 67 audited candidates consist of 38 ancestry-proven branches, 27 branches wh
 | `test/issue-30-synthetic-erp-acceptance-v2` | `34ef7a069d164cc47b40111689b59c69ac581832` | ancestry |
 | `test/issue-32-evidence-integrity` | `66165cca7bc7752623fce9cb077c9b9d97ae6e4a` | merged-pr-head |
 
+## Superseded temporary branch
+
+| Branch | Current tip SHA | Proof |
+|---|---|---|
+| `audit/issue-142-canonical-manifest` | `836a7a515de0d0c046096f56c345e9bd28ec352c` | Tree identical to merged PR #187 head |
+
 ## Previously absent candidates
 
 - `docs/issue-130-operator-agreement-template` — recorded SHA `43def6ae31bc1841804b93f948da18817eecb311`; ref is already absent
@@ -120,13 +129,13 @@ The 67 audited candidates consist of 38 ancestry-proven branches, 27 branches wh
 
 - `v1.0.0`: `5b4908b2ed336e00da29414ad7dabf60a3bec594`
 - `v1.0.0-rc.1`: `174d09ef4743829ae35726f61771b352d775363c`
-- `main` is protected and remains at `1df2ae768149277945b52744a29554380ad41f42`.
+- `main` is protected and remains at `7caba373bed2db7180236ce43a2b55c6637bc7cd`.
 
 ## Deletion procedure
 
-No branch refs were deleted by this audit. The 60 candidates are proven redundant at this snapshot, but GitHub's ref-delete API does not provide an atomic compare-and-delete by SHA. Therefore, before executing the commands below, re-read each branch's current ref and compare it with the SHA in the table. Stop if any ref has moved. Delete only the 60 listed branches; never delete `main`, the 19 preserved branches, or an unlisted ref.
+No branch refs were deleted by this audit. Before executing the commands below, re-read each of the 60 candidate refs and the superseded temporary ref, and compare their live tips with the manifest SHA. Stop if any ref has moved. Delete only these 61 refs; never delete `main`, the 19 preserved branches, or an unlisted ref.
 
-The commands are intentionally explicit and idempotence is not assumed: GitHub returns an error for an already-absent ref. Run them only after the pre-delete comparison.
+The GitHub ref-delete API does not provide an atomic compare-and-delete by SHA, so there is a small race between the final SHA read and deletion. The list is safe at this snapshot; repeat the SHA check immediately before each deletion.
 
 ```sh
 gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-149-stable-v1-0-0
@@ -189,18 +198,19 @@ gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/test/issue-30-
 gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/test/issue-30-synthetic-erp-acceptance-rerun
 gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/test/issue-30-synthetic-erp-acceptance-v2
 gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/test/issue-32-evidence-integrity
+gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/audit/issue-142-canonical-manifest
 ```
 
 ## Post-delete acceptance
 
-1. Re-query all branch refs; expected inventory after deleting all 60: 20 refs (19 preserved + `main`).
-2. Confirm every preserved branch still exists at its snapshot SHA unless deliberately advanced by new work.
+1. Re-query all branch refs; expected inventory after deleting these 61 refs: 20 refs (19 preserved + `main`).
+2. Confirm every preserved branch still exists; if any has advanced since this snapshot, preserve its new tip.
 3. Confirm `main` and both release tag SHAs are unchanged.
-4. Record the actual deletion results and post-delete inventory here, then close #142.
+4. Record actual deletion results and post-delete inventory here, then close #142.
 
 ## Scope and caveats
 
 - This is repository maintenance only; it does not establish pilot readiness.
-- The active issues #109, #130, #131, #134–#141, and #177 have no active implementation branches in the current inventory. The branch for the merged #142 audit PR is absent after merge.
+- The active pilot issues #109, #130, #131, #134–#141, and #177 have no active implementation branches in the current inventory.
 - #130 remains blocked on written opt-in from an independent operator. Repository-owner permission to modify this repository is not operator consent.
 - No live host was accessed, provisioned, contacted, or instrumented.

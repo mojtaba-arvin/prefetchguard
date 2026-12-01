@@ -1,13 +1,14 @@
 {
   "schemaVersion": 1,
   "repository": "mojtaba-arvin/prefetchguard",
-  "snapshotAt": "2026-12-01T13:29:00+04:00",
-  "snapshotMainSha": "1df2ae768149277945b52744a29554380ad41f42",
+  "snapshotAt": "2026-12-01T13:38:00+04:00",
+  "snapshotMainSha": "7caba373bed2db7180236ce43a2b55c6637bc7cd",
   "inventory": {
-    "branchRefs": 80,
+    "branchRefs": 81,
     "cleanupCandidatesPresent": 60,
     "previouslyAbsentCandidates": 7,
     "preservedLegacyBranches": 19,
+    "supersededTemporaryBranches": 1,
     "protectedMain": true
   },
   "releaseTags": {
@@ -433,5 +434,13 @@
     "feat/issue-15-provenance-builder-validator",
     "feat/issue-8-decision-schema",
     "test/issue-30-synthetic-erp-adapter-flow"
+  ],
+  "supersededBranches": [
+    {
+      "ref": "audit/issue-142-canonical-manifest",
+      "expectedSha": "836a7a515de0d0c046096f56c345e9bd28ec352c",
+      "proof": "superseded-pr-branch",
+      "source": "Closed PR #186 branch; its Git tree is identical to merged PR #187 head tree e0f88b346cff6ed1efa5eae80ef3056fcb3821ac"
+    }
   ]
 }
