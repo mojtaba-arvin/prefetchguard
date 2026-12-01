@@ -118,7 +118,16 @@ class PostgresEventStore:
                     """
                     CREATE TABLE IF NOT EXISTS events (
                         tenant_id TEXT NOT NULL CHECK (
-                            tenant_id ~ '^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}                        occurred_at TEXT NOT NULL,
+                            tenant_id ~ '^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$'
+                        ),
+                        event_id TEXT NOT NULL CHECK (
+                            event_id ~ '^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$'
+                        ),
+                        policy_id TEXT NOT NULL,
+                        decision_result TEXT NOT NULL CHECK (
+                            decision_result IN ('allow', 'deny', 'defer')
+                        ),
+                        occurred_at TEXT NOT NULL,
                         occurred_at_epoch_us BIGINT NOT NULL,
                         payload JSONB NOT NULL,
                         PRIMARY KEY (tenant_id, event_id)
@@ -160,9 +169,7 @@ class PostgresEventStore:
                               AND tablename = 'events'
                               AND policyname = 'prefetchguard_tenant_isolation'
                         ) THEN
-                            EXECUTE 'CREATE POLICY prefetchguard_tenant_isolation ON events '
-                                'USING (tenant_id = current_setting(''prefetchguard.tenant_id'', true)) '
-                                'WITH CHECK (tenant_id = current_setting(''prefetchguard.tenant_id'', true))';
+                            EXECUTE 'CREATE POLICY prefetchguard_tenant_isolation ON events USING (tenant_id = current_setting(''prefetchguard.tenant_id'', true)) WITH CHECK (tenant_id = current_setting(''prefetchguard.tenant_id'', true))';
                         END IF;
                     END;
                     $$
