@@ -36,6 +36,21 @@ class SQLiteEventStoreTests(unittest.TestCase):
         self.assertEqual(total, 1)
         self.assertEqual(items[0]["eventId"], "event-b")
 
+    def test_legacy_call_shapes_remain_bound_to_local_tenant(self):
+        record = {
+            "occurredAt": "2026-01-01T00:00:00Z",
+            "policyContext": {"policyId": "legacy-policy"},
+            "decision": {"result": "allow"},
+        }
+        self.assertTrue(self.store.put("legacy-event", record))
+        items, total = self.store.query(limit=10, offset=0)
+        self.assertEqual(total, 1)
+        self.assertEqual(items[0]["eventId"], "legacy-event")
+        self.assertEqual(
+            self.store.query("tenant-b", limit=10, offset=0)[1],
+            0,
+        )
+
     def test_event_ids_are_unique_within_tenant_not_across_tenants(self):
         record = {
             "occurredAt": "2026-01-01T00:00:00Z",
