@@ -1,0 +1,71 @@
+# Template only. Replace TBD values only in an operator-approved, sanitized copy.
+# Never commit credentials, tokens, private endpoints, customer identifiers, or payloads.
+schema_version: 1
+status: not_provisioned
+authorization:
+  issue: "https://github.com/mojtaba-arvin/prefetchguard/issues/130"
+  approval_reference: TBD
+  approved_scope_hash: TBD
+  approval_timestamp_utc: TBD
+  expiry_utc: TBD
+operator:
+  organization_or_team: TBD
+  authority_verified: false
+  rollback_owner_role: TBD
+application:
+  product: AnythingLLM
+  repository_or_product_reference: TBD
+  version: TBD
+  source_commit: TBD
+  deployment_identifier: TBD
+  image_digest: TBD
+  runtime: TBD
+  operating_system: TBD
+  architecture: TBD
+  topology_summary: TBD
+  retrieval_boundary_reference: TBD
+dependencies:
+  model_provider_and_version: TBD
+  vector_store_and_version: TBD
+  database_and_version: TBD
+  relevant_package_lock_digest: TBD
+prefetchguard:
+  release: TBD
+  source_commit: TBD
+  sdk_package_versions: TBD
+  adapter_revision: TBD
+  collector_version: TBD
+  policy_sha256: TBD
+configuration:
+  sanitized_config_fingerprint: TBD
+  prefetch_default_state: TBD
+  kill_switch_reference: TBD
+  resource_limits: TBD
+  network_boundary_summary: TBD
+workload:
+  protocol_version: TBD
+  manifest_sha256: TBD
+  corpus_reference: TBD
+  corpus_is_synthetic_or_approved_non_sensitive: false
+  request_manifest_sha256: TBD
+baseline:
+  captured_at_utc: TBD
+  application_health_check_reference: TBD
+  primary_request_smoke_result: TBD
+  resource_snapshot_reference: TBD
+  configuration_backup_reference: TBD
+  restore_owner_confirmed: false
+  restore_test_reference: TBD
+security:
+  secrets_in_repository: false
+  sensitive_payloads_in_telemetry: false
+  telemetry_allowlist_reference: TBD
+  retention_policy_reference: TBD
+  access_control_reference: TBD
+evidence:
+  inventory_sha256: TBD
+  sanitized_artifact_reference: TBD
+  captured_by_role: TBD
+  reviewer_role: TBD
+  known_deviations: []
+  unresolved_risks: []
