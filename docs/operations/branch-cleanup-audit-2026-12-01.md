@@ -225,3 +225,15 @@ Expected post-cleanup inventory remains exactly 20 refs: 19 preserved branches p
 - No branch refs have been deleted. The guarded owner-run command in this document is the remaining operation; re-run the full preflight after PR #234 merges before executing it.
 
 Expected post-cleanup inventory: exactly 20 refs (19 preserved branches + `main`). Keep #142 open until the owner-run deletion and all postconditions are confirmed.
+
+
+## Post-merge live revalidation — 2026-12-01 21:52 UTC+04:00
+
+- PR [#234](https://github.com/mojtaba-arvin/prefetchguard/pull/234) merged as `8d4e0bb2acc220f631347c7e678991a761c44fb8`; its temporary branch was automatically removed.
+- Current main at revalidation: `8d4e0bb2acc220f631347c7e678991a761c44fb8`.
+- Live branch refs: 84. The complete manifest branch-name set matched exactly: 60 present cleanup candidates + 4 superseded temporary refs + 19 preserved legacy refs + protected `main`.
+- All 64 present deletion targets matched their expected SHAs exactly. Zero missing refs, zero mismatches, zero unexpected refs; all 19 preserve refs were present. The seven `alreadyAbsent` entries remained absent.
+- Release tags remained unchanged: `v1.0.0=5b4908b2ed336e00da29414ad7dabf60a3bec594`; `v1.0.0-rc.1=174d09ef4743829ae35726f61771b352d775363c`.
+- No branch refs have been deleted. The only remaining operation is the owner-run guarded cleanup command above. It rechecks each target SHA immediately before deletion, verifies the full remaining branch set is exactly 19 preserved refs + `main`, and confirms main and both release tags did not move during deletion.
+
+This audit PR branch is temporary and intentionally not part of the manifest. Re-run the complete preflight after this PR merges and its branch is removed. Keep #142 open until the owner-run deletion and all postconditions are confirmed.
