@@ -11,6 +11,8 @@ import copy
 import json
 import os
 import platform
+import re
+import shutil
 import sqlite3
 import sys
 import threading
@@ -38,6 +40,47 @@ def _record(index: int) -> dict:
 
 def _count(store: SQLiteEventStore, tenant_id: str) -> int:
     return store.query(tenant_id, limit=1, offset=0)[1]
+
+
+
+def _filesystem_type(path: Path) -> str | None:
+    """Return the filesystem type for the longest matching Linux mount point."""
+    mountinfo = Path("/proc/self/mountinfo")
+    if not mountinfo.is_file():
+        return None
+    target = str(path.resolve())
+    matches: list[tuple[int, str]] = []
+    for line in mountinfo.read_text(encoding="utf-8").splitlines():
+        try:
+            left, right = line.split(" - ", 1)
+            mount_point = left.split()[4]
+            mount_point = re.sub(
+                r"\\([0-7]{3})",
+                lambda match: chr(int(match.group(1), 8)),
+                mount_point,
+            )
+            if target == mount_point or target.startswith(
+                mount_point.rstrip("/") + "/"
+            ):
+                matches.append((len(mount_point), right.split()[0]))
+        except (IndexError, ValueError):
+            continue
+    return max(matches)[1] if matches else None
+
+
+def _memory_limit_bytes() -> int | None:
+    """Read a cgroup memory limit when the runner exposes one."""
+    for candidate in (
+        Path("/sys/fs/cgroup/memory.max"),
+        Path("/sys/fs/cgroup/memory/memory.limit_in_bytes"),
+    ):
+        try:
+            raw = candidate.read_text(encoding="ascii").strip()
+        except OSError:
+            continue
+        if raw.isdigit():
+            return int(raw)
+    return None
 
 
 def run_drill(events_per_tenant: int, tenants: int, output_dir: Path) -> dict:
@@ -154,7 +197,12 @@ def run_drill(events_per_tenant: int, tenants: int, output_dir: Path) -> dict:
                 "python": sys.version,
                 "sqlite": sqlite3.sqlite_version,
                 "platform": platform.platform(),
-                "filesystemPath": str(output_dir.resolve()),
+                "outputDirectory": output_dir.name,
+                "filesystemType": _filesystem_type(output_dir),
+                "diskTotalBytes": shutil.disk_usage(output_dir).total,
+                "diskFreeBytes": shutil.disk_usage(output_dir).free,
+                "cpuCount": os.cpu_count(),
+                "memoryLimitBytes": _memory_limit_bytes(),
             },
             "workload": {
                 "tenants": tenants,
