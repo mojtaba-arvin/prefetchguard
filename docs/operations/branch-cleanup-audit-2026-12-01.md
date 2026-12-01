@@ -202,3 +202,26 @@ printf 'Verified: exactly 19 preserved branches + main; main and release tags un
 - The active pilot issues #109, #130, #131, #134–#141, and #177 have no active implementation branches in the current inventory.
 - #130 remains blocked on written opt-in from an independent operator. Repository-owner permission to modify this repository is not operator consent.
 - No live host was accessed, provisioned, contacted, or instrumented.
+
+
+## Final live preflight refresh — 2026-12-01 21:48 UTC+04:00
+
+- Main at preflight: `e1f010cc2f3ee66f18d9bc237f7afe7b3cdde03f`.
+- Live branch refs: 84 including this open audit PR branch. Excluding the temporary `docs/issue-142-final-branch-preflight` branch, the complete manifest branch-name set matched exactly: 60 present cleanup candidates + 3 superseded temporary refs + 19 preserved legacy refs + protected `main`.
+- All 63 present deletion targets matched their manifest `expectedSha` values exactly. Zero missing refs, zero mismatches, zero unexpected refs; all 19 preserve refs were present. The seven `alreadyAbsent` entries remained absent.
+- Release tags remained unchanged: `v1.0.0=5b4908b2ed336e00da29414ad7dabf60a3bec594`; `v1.0.0-rc.1=174d09ef4743829ae35726f61771b352d775363c`.
+- No branch refs have been deleted. The guarded cleanup procedure remains owner-executed because this connected GitHub interface has no ref-delete action.
+- This audit refresh is being prepared on temporary branch `docs/issue-142-final-branch-preflight`; that is the only extra ref and must disappear after its PR merges. Re-run the complete preflight after merge before executing cleanup.
+
+Expected post-cleanup inventory remains exactly 20 refs: 19 preserved branches plus `main`. Do not close #142 until the owner-run deletion and all postconditions are confirmed.
+
+
+## Replacement audit snapshot — 2026-12-01 21:50 UTC+04:00
+
+- Main at snapshot: `e1f010cc2f3ee66f18d9bc237f7afe7b3cdde03f`.
+- The 84-ref manifest inventory comprises 60 present cleanup candidates, 4 superseded temporary branches, 19 preserved legacy refs, and protected `main`. The newly created PR #234 branch is the only extra live ref during this review and is intentionally not part of the snapshot.
+- All 64 present deletion targets match their expected SHAs exactly; zero mismatches, zero missing manifest refs, zero unexpected refs after excluding the current PR branch; all 19 preserve refs are present. The seven previously absent refs remain absent.
+- Release tags remain unchanged: `v1.0.0=5b4908b2ed336e00da29414ad7dabf60a3bec594`; `v1.0.0-rc.1=174d09ef4743829ae35726f61771b352d775363c`.
+- No branch refs have been deleted. The guarded owner-run command in this document is the remaining operation; re-run the full preflight after PR #234 merges before executing it.
+
+Expected post-cleanup inventory: exactly 20 refs (19 preserved branches + `main`). Keep #142 open until the owner-run deletion and all postconditions are confirmed.
