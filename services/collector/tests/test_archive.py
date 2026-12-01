@@ -3,6 +3,7 @@
 import copy
 import hashlib
 import json
+import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
@@ -319,6 +320,57 @@ class TenantArchiveTests(unittest.TestCase):
                 self.assertEqual(restored.query("tenant-a", limit=10, offset=0)[1], 0)
             finally:
                 restored.close()
+
+
+    def test_restore_missing_backup_fails_without_creating_destination(self):
+        with tempfile.TemporaryDirectory() as directory:
+            backup = Path(directory) / "missing.sqlite3"
+            destination = Path(directory) / "restored.sqlite3"
+            with self.assertRaises(FileNotFoundError):
+                SQLiteEventStore.restore_from(backup, destination)
+            self.assertFalse(destination.exists())
+
+    def test_restore_rejects_corrupt_backup_without_publishing_destination(self):
+        with tempfile.TemporaryDirectory() as directory:
+            backup = Path(directory) / "corrupt.sqlite3"
+            destination = Path(directory) / "restored.sqlite3"
+            backup.write_bytes(b"not a SQLite database")
+            with self.assertRaises(sqlite3.DatabaseError):
+                SQLiteEventStore.restore_from(backup, destination)
+            self.assertFalse(destination.exists())
+            self.assertEqual(
+                sorted(path.name for path in Path(directory).iterdir()),
+                ["corrupt.sqlite3"],
+            )
+
+    def test_restore_refuses_existing_destination_without_overwriting(self):
+        with tempfile.TemporaryDirectory() as directory:
+            backup = Path(directory) / "backup.sqlite3"
+            destination = Path(directory) / "restored.sqlite3"
+            self.store.backup_to(backup)
+            destination.write_text("preserve existing file", encoding="utf-8")
+            with self.assertRaises(FileExistsError):
+                SQLiteEventStore.restore_from(backup, destination)
+            self.assertEqual(
+                destination.read_text(encoding="utf-8"), "preserve existing file"
+            )
+
+    def test_restore_refuses_backup_as_its_own_destination(self):
+        with tempfile.TemporaryDirectory() as directory:
+            backup = Path(directory) / "backup.sqlite3"
+            self.store.backup_to(backup)
+            with self.assertRaisesRegex(ValueError, "must differ"):
+                SQLiteEventStore.restore_from(backup, backup)
+
+    def test_backup_refuses_existing_destination_without_overwriting(self):
+        with tempfile.TemporaryDirectory() as directory:
+            destination = Path(directory) / "backup.sqlite3"
+            destination.write_text("preserve existing file", encoding="utf-8")
+            with self.assertRaises(FileExistsError):
+                self.store.backup_to(destination)
+            self.assertEqual(
+                destination.read_text(encoding="utf-8"), "preserve existing file"
+            )
 
 if __name__ == "__main__":
     unittest.main()
