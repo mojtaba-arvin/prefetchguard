@@ -127,7 +127,6 @@ Fresh verification against `main` confirmed all 55 merged-PR-head matches, all 1
 The commands below target only the 68 confirmed-safe branches. Re-run a fresh branch inventory before execution; do not delete any branch that has since received new commits or an open PR.
 
 ```sh
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-11-monorepo-bootstrap-clean
 gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-33-release-branch-workflow
 gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-33-release-readiness-clean-format
 gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-33-release-readiness-finalized
@@ -212,3 +211,13 @@ gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-15
 - All 68 existing deletion commands still resolve to branch refs. The former `docs/issue-142-branch-audit-current` ref is no longer present, so do not issue its earlier extra deletion command.
 - The merged #164 implementation branch remains among the 68 safe candidates because its head was merged by PR #165; do not delete any of the 19 preserved legacy refs.
 - No branch refs were deleted by this refresh. This is a verified candidate inventory, not a deletion result.
+
+
+## Live refresh — current branch inventory
+
+- A fresh branch search returned 87 refs: 67 of the 68 previously listed deletion candidates remain present, 19 preserved legacy/unique-work refs remain, and `main` is present.
+- `build/issue-11-monorepo-bootstrap-clean` is already absent. Its previously listed DELETE command has been removed; do not attempt to delete it.
+- The other 67 deletion candidates still exist. The 19 preserved branches remain outside the deletion list.
+- PR #165 is merged at `d730494fc9369c58988fcbc49a053101bb398f03`; its merged head branch `fix/issue-164-bound-telemetry-callbacks` remains among the safe deletion candidates.
+- PR #171 is merged at `a7f884fd258e9c344a840212be2ccc50ad15a530`; its head branch is absent from the current inventory.
+- No branch refs were deleted by this refresh. Execute the remaining commands only after an immediate fresh tip/inventory check; preserve all 19 retained branches and `main`.
