@@ -41,16 +41,16 @@ class PostgresEventStoreTests(unittest.TestCase):
         ).fetchone()[0]
         try:
             cls.admin_connection.execute(
-                cls._sql.SQL("CREATE ROLE {} LOGIN PASSWORD %s").format(
-                    cls._sql.Identifier(cls.migrator_role)
-                ),
-                (cls.migrator_password,),
+                cls._sql.SQL("CREATE ROLE {} LOGIN PASSWORD {}").format(
+                    cls._sql.Identifier(cls.migrator_role),
+                    cls._sql.Literal(cls.migrator_password),
+                )
             )
             cls.admin_connection.execute(
-                cls._sql.SQL("CREATE ROLE {} LOGIN PASSWORD %s").format(
-                    cls._sql.Identifier(cls.app_role)
-                ),
-                (cls.app_password,),
+                cls._sql.SQL("CREATE ROLE {} LOGIN PASSWORD {}").format(
+                    cls._sql.Identifier(cls.app_role),
+                    cls._sql.Literal(cls.app_password),
+                )
             )
             for role in (cls.migrator_role, cls.app_role):
                 cls.admin_connection.execute(
