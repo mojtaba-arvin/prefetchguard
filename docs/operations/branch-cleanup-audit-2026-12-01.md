@@ -346,3 +346,32 @@ Keep #142 open until the 67 safe refs are actually deleted and deletion outcomes
 ### Post-merge branch deletion behavior correction — 2026-12-01
 
 After PRs #173, #174, and #175 merged, fresh exact-name branch searches returned no matching head refs for those PR branches. Automatic deletion was therefore observed for those PR heads in this execution. The prior assertion that `delete_branch_on_merge=false` was in effect is withdrawn because current repository metadata does not expose that setting and observed behavior contradicts it. This does not imply the 67 historical candidate refs have been deleted; the fresh inventory still returns 87 refs. Recheck each target after any merge or deletion action.
+
+
+## Live issue-branch refresh — 2026-12-01 11:00 local
+
+A fresh comparison of each currently listed open-issue branch against main returned ahead_by=0 for all seven refs below. These branches contain no branch-only commits and are safe stale-ref cleanup candidates; this check does not revalidate the other 60 candidates in the broader 67-ref list.
+
+| Open issue | Branch | Current comparison |
+|---|---|---|
+| #130 | docs/issue-130-operator-agreement-template | ahead_by=0 |
+| #131 | docs/issue-131-pilot-environment-inventory | ahead_by=0 |
+| #134 | docs/issue-134-collector-deployment-runbook | ahead_by=0 |
+| #135 | docs/issue-135-pilot-safety-policy-template | ahead_by=0 |
+| #142 | docs/issue-142-branch-audit | ahead_by=0 |
+| #142 | docs/issue-142-branch-audit-final | ahead_by=0 |
+| #142 | docs/issue-142-branch-audit-refresh | ahead_by=0 |
+
+The current compare integration does not return the branch tip SHA and does not expose a ref-delete operation. Before deleting, rerun the comparison immediately and confirm ahead_by=0. Commands for these seven stale refs:
+
+```sh
+gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/docs/issue-130-operator-agreement-template
+gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/docs/issue-131-pilot-environment-inventory
+gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/docs/issue-134-collector-deployment-runbook
+gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/docs/issue-135-pilot-safety-policy-template
+gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/docs/issue-142-branch-audit
+gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/docs/issue-142-branch-audit-final
+gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/docs/issue-142-branch-audit-refresh
+```
+
+No refs were deleted by this audit. Preserve main and all 19 legacy/unique-or-unproven refs. Keep #142 open until the complete candidate set is revalidated, actual deletions are recorded, and post-delete inventory plus release-tag integrity are checked.
