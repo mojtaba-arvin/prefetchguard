@@ -22,7 +22,7 @@ This document defines the missing service/API boundary. It does not imply that t
 
 ## Proposed route contract
 
-All routes are under /v1/admin and are registered only when the explicit administrative feature flag is enabled.
+All routes are under /v1/admin. When administration is disabled (the default), each route returns a stable 404 not-enabled response before authentication or registry access. A deployment must explicitly enable the feature and inject a trusted verifier and registry.
 
 | Method and route | Required permission | Request fields | Behavior |
 |---|---|---|---|
@@ -37,8 +37,8 @@ The implementation must define stable error codes for unauthenticated, forbidden
 
 ## Bootstrap and recovery
 
-1. The deployment operator runs a trusted local administration command against the grant-registry database. It creates a one-time bootstrap secret through issue_bootstrap_token; the secret is shown once and is never written to logs or the database in plaintext.
-2. The operator supplies the secret to the one-time bootstrap operation through a protected input channel (not a command-line argument, shell history, URL, or environment dump). The operation binds the first administrator's verified issuer/subject to the control-plane administrator role.
+1. The deployment operator runs a trusted local administration command against the grant-registry database. It creates a one-time bootstrap secret through issue_bootstrap_token; the secret is written once to a protected owner-only file and is never printed, logged, or stored in the database in plaintext.
+2. The operator invokes the local bootstrap CLI, which reads the secret from the protected token file (not a command-line argument, shell history, URL, or environment dump). The operation binds the first administrator's verified issuer/subject to the control-plane administrator role.
 3. The bootstrap secret is consumed transactionally and cannot be replayed. Bootstrap is unavailable after the first grant has been created.
 4. The first administrator authenticates through the configured identity provider. The provider maps only the explicitly configured administrator role to identity:admin.
 5. Recovery from a lost administrator is an offline, operator-controlled process with an auditable break-glass procedure. It must not be implemented as a public unauthenticated reset endpoint.
