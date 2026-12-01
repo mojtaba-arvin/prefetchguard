@@ -48,11 +48,12 @@ The SQLite backend provides trusted maintenance methods for deterministic tenant
 Example:
 
 ```python
-from prefetchguard_collector import Principal, SQLiteEventStore
+from prefetchguard_collector import SQLiteEventStore
 
 store = SQLiteEventStore("./events.sqlite3")
-exporter = Principal("exporter", "workspace-1", frozenset({"events:export"}))
-importer = Principal("importer", "workspace-1", frozenset({"events:import"}))
+# Obtain these from the authenticated control-plane; never build them from request claims.
+exporter = authenticated_exporter_principal
+importer = authenticated_importer_principal
 try:
     store.export_tenant_archive(exporter, "workspace-1", "./archives/workspace-1.jsonl")
     manifest = SQLiteEventStore.verify_tenant_archive("./archives/workspace-1.jsonl")
