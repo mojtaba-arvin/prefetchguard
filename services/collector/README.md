@@ -71,6 +71,39 @@ app = create_app(SQLiteEventStore("./events.sqlite3"), auth_hook=provider)
 
 Do not map unverified JWT role claims directly to permissions. The resolver must check revocation and grants on each request; this adapter intentionally does not cache positive authorization. Configure the resolver with bounded network/database operations and treat timeout as unavailable. The adapter does not provide a built-in grant database, role administration UI, token issuance, or identity-provider service. Test key rotation, revocation bounds, provider outages, and tenant-grant changes against the actual deployment before production use.
 
+## Server-side tenant grants and revocation registry
+
+`SQLiteGrantRegistry` provides a separate SQLite-backed source for tenant role grants, principal disablement, and token-ID revocation. Pass its `resolve_grants` method to `OidcPrincipalProvider`; the resolver checks principal status, token revocation, and current tenant roles on every request. It stores hashes of issuer/subject and issuer/token identifiers rather than raw subjects or token IDs. Administrative mutations and their audit records are committed transactionally.
+
+Administrative methods (`grant_role`, `revoke_role`, `disable_principal`, `enable_principal`, and `revoke_token`) require a trusted `Principal` with the distinct `identity:admin` permission. Self-grant is rejected. Obtain the actor Principal from a separately authenticated control-plane boundary; never construct it from caller-supplied role or permission claims. This class is an internal service, not an HTTP router, and no unauthenticated administrative endpoint is provided.
+
+Example wiring:
+
+```python
+from prefetchguard_collector import (
+    OidcPrincipalProvider,
+    SQLiteEventStore,
+    SQLiteGrantRegistry,
+    create_app,
+)
+
+registry = SQLiteGrantRegistry("./prefetchguard-grants.sqlite3")
+provider = OidcPrincipalProvider(
+    issuer="https://identity.example.com/",
+    audience="prefetchguard-collector",
+    jwks_url="https://identity.example.com/.well-known/jwks.json",
+    grant_resolver=registry.resolve_grants,
+    role_permissions={
+        "collector-reader": {"events:read"},
+        "collector-writer": {"events:ingest", "events:read"},
+        "collector-admin": {"events:read", "events:ingest", "identity:admin"},
+    },
+)
+app = create_app(SQLiteEventStore("./events.sqlite3"), auth_hook=provider)
+```
+
+The registry does not expose a network administration API, provide a role-management UI, or select an identity provider. A deployment must protect the grant database and control-plane process, provision the initial administrator through a separately trusted bootstrap procedure, and restrict access to audit records. The registry does not store raw credentials, token IDs, prompts, documents, embeddings, MCP arguments/results, or customer payloads. Back up the grant database separately from event data and test its recovery. No production readiness or compliance claim is implied.
+
 ## Storage and compatibility
 
 SQLite is the lightweight local backend, with WAL mode, a busy timeout, tenant-scoped event IDs, and indexed tenant/policy/result queries. The new `TenantEventStore` interface requires tenant scope on every write and query. The legacy `EventStore` interface remains supported through a local-only adapter; it rejects non-local tenant access. Existing pre-tenant SQLite databases are migrated by assigning existing rows to the fixed `local` tenant; this preserves local data without trusting request metadata. Back up the database before upgrades and verify the migration in a staging copy.
