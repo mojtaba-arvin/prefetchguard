@@ -109,3 +109,72 @@ Assume host process and operating system are trusted for embedded mode. Prefetch
 ## 8. Review triggers
 
 Reassess this threat model when adding new data fields, remote policy authority, multi-tenant storage, new adapters, authentication modes, retention behavior, or a new deployment topology. Material accepted changes require a linked ADR and updated tests.
+
+
+## 9. Production collector profile threat-model supplement (Issue #189)
+
+This section applies only to the proposed opt-in production operating profile in [ADR-009](../architecture/adr/adr-009-production-collector-profile.md). It does not change the default local-first collector's current capabilities or imply that the production profile is implemented.
+
+### 9.1 Security principals and identity boundary
+
+The production profile must distinguish:
+- **Ingestion principal:** may submit bounded, schema-valid telemetry for explicitly authorized workspace(s).
+- **Reader principal:** may query only the workspace(s) granted by server-side authorization.
+- **Operator principal:** may perform deployment and health operations but receives no implicit permission to read event payloads or export data.
+- **Administrator principal:** may grant/revoke roles and manage retention/deployment settings; administrative privilege must not silently bypass auditability.
+- **Service principal:** represents collector-to-storage or collector-to-exporter communication and is scoped to the minimum required operations.
+
+Authentication establishes a principal; authorization determines its allowed operations and workspace scope. A client-supplied tenant/workspace ID is a selector, never proof of membership. The server must resolve the authenticated principal's grants and reject absent, ambiguous, expired, or revoked authorization. Unauthenticated and unrecognized principals fail closed.
+
+### 9.2 Additional assets and trust boundaries
+
+| Asset / boundary | Threat | Required control and evidence |
+|---|---|---|
+| Principal identity and role grants | Forged identity, stale grant, privilege escalation | Verified issuer/audience/expiry and revocation semantics; default-deny role mapping; negative tests for expired, revoked, malformed, and insufficiently privileged identities |
+| Workspace/tenant boundary | Cross-tenant read/write, confused deputy, caller-controlled scope | Derive permitted scope from server-side grants; scope every storage read, mutation, list, aggregate, and export; negative cross-tenant tests at API and storage layers |
+| Administrative control plane | Unauthorized role, retention, or configuration changes | Separate administrative permission; immutable actor/action/target audit metadata; prevent self-escalation and unauthorized grant changes |
+| Service-to-storage identity | Overbroad database credentials or lateral movement | Dedicated least-privilege service identity, secret rotation, network restrictions, and credential-free logs |
+| Backup and archive | Backup leakage, stale deleted data, unauthorized restore | Encrypt and access-control backups; document retention/deletion propagation and restore authorization; test that restore does not widen workspace access |
+| Export and deletion | Cross-workspace export or incomplete deletion | Reauthorize each export; bind export job to immutable authorized scope; deletion workflow tracks primary, index, and archive copies with verifiable completion state |
+| Availability boundary | Noisy tenant, queue exhaustion, retry amplification | Per-principal/workspace quotas where justified, global resource bounds, fair scheduling, bounded retries, and observable rejection/drop counters |
+
+### 9.3 Required invariants
+
+1. **No ambient tenant authority:** tenant/workspace scope is never accepted solely from request data, headers, query parameters, or event metadata.
+2. **Complete mediation:** every API operation and storage access path performs authorization; list, count, search, aggregate, export, administrative, and background-job paths are included.
+3. **Storage-layer scoping:** repository/storage interfaces require an authorized scope value or an explicit privileged system operation. An API-only filter is insufficient.
+4. **Default deny:** missing identity, unknown role, unknown workspace, invalid token, revoked grant, authorization-service failure, and malformed scope must not grant access.
+5. **No privilege inheritance by convenience:** operator, service, and administrator identities do not gain payload-read/export rights unless explicitly granted.
+6. **Auditable administration:** role grants, revocations, retention changes, export requests, restore operations, and privileged access are recorded with actor, action, target, time, and outcome; audit records themselves are protected from ordinary mutation.
+7. **Deletion semantics are explicit:** define deletion from primary storage, indexes, caches, exports, and backups; where immediate physical erasure is not possible, document bounded expiry and the residual-data window.
+8. **Availability isolation:** one tenant's traffic or failure cannot cause unbounded resource use or bypass another tenant's quotas; overload behavior is explicit and observable.
+9. **Local-first compatibility:** these controls belong to the opt-in remote/production profile and must not make embedded SDK decisions depend on remote identity, storage, or control-plane reachability.
+10. **Data minimization remains invariant:** production operation does not authorize collecting prompts, documents, embeddings, credentials, tool arguments/results, customer payloads, or PII.
+
+### 9.4 Threat scenarios and mandatory negative tests
+
+| Scenario | Expected secure behavior | Required test evidence |
+|---|---|---|
+| Principal A requests workspace B by changing a path/query/header ID | Reject without disclosing whether B exists | Cross-workspace GET/list/search/export tests |
+| Principal A submits an event claiming workspace B | Reject or bind to A's server-authorized workspace according to an explicit ingestion contract; never trust the event field | Ingestion spoofing tests and persisted-record inspection |
+| Reader attempts write, role grant, retention change, or restore | Reject | Per-operation role matrix tests |
+| Operator attempts payload query/export without grant | Reject; health operations remain available | Separation-of-duties tests |
+| Grant is revoked while a long-running export is queued | Recheck authorization before execution or bind to a documented short-lived authorization lease | Revocation race test |
+| Authorization provider is unavailable | Fail closed for protected operations; do not silently use cached unbounded grants | Dependency-failure tests with bounded cache semantics |
+| Background aggregation omits workspace scope | Query must be rejected by storage contract or remain scoped to an authorized workspace | Storage-level invariant tests |
+| Backup from workspace A is restored into B | Preserve original scope or reject; never merge data across tenants implicitly | Backup/restore isolation test |
+| Deletion is requested while an export/archive is pending | Prevent new exports and track deletion through every defined retention tier | Deletion/export race test |
+| One workspace exhausts quota or floods retries | Apply bounded per-scope and global limits; preserve other scopes' service budget | Noisy-neighbor and retry-amplification tests |
+
+### 9.5 Decisions intentionally unresolved
+
+This threat-model supplement does not choose an identity provider, token format, policy engine, database, tenancy partitioning model, consistency level, HA topology, backup technology, retention duration, or numeric capacity/SLO target. Those decisions require deployment requirements, threat analysis, compatibility review, and measured prototypes. Do not present an implementation target as measured operational evidence.
+
+### 9.6 Evidence required before accepting this supplement
+
+- A reviewed principal/role/operation matrix and trust-boundary diagram.
+- API and storage interfaces that make authorized workspace scope explicit.
+- Negative tests for all mandatory scenarios above, including direct storage-layer access.
+- Demonstrated revocation, deletion, backup/restore, and noisy-neighbor behavior.
+- Compatibility tests proving local-first SDK decisions do not require remote identity or collector availability.
+- A deployment-specific threat review; this document alone is not a security certification.
