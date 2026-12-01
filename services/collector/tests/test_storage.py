@@ -107,6 +107,128 @@ class SQLiteEventStoreTests(unittest.TestCase):
             finally:
                 migrated.close()
 
+    def test_query_orders_by_absolute_instant_across_offsets(self):
+        earlier = {
+            "occurredAt": "2026-01-01T10:00:00+02:00",
+            "policyContext": {"policyId": "policy-a"},
+            "decision": {"result": "allow"},
+        }
+        later = {
+            "occurredAt": "2026-01-01T08:30:00Z",
+            "policyContext": {"policyId": "policy-a"},
+            "decision": {"result": "allow"},
+        }
+        self.store.put("tenant-a", "earlier", earlier)
+        self.store.put("tenant-a", "later", later)
+        items, total = self.store.query("tenant-a", limit=10, offset=0)
+        self.assertEqual(total, 2)
+        self.assertEqual([item["eventId"] for item in items], ["later", "earlier"])
+
+    def test_delete_before_is_tenant_scoped_and_uses_absolute_time(self):
+        def record(occurred_at):
+            return {
+                "occurredAt": occurred_at,
+                "policyContext": {"policyId": "policy-a"},
+                "decision": {"result": "allow"},
+            }
+
+        self.store.put("tenant-a", "old-a", record("2026-01-01T10:00:00+02:00"))
+        self.store.put("tenant-a", "new-a", record("2026-01-01T08:30:00Z"))
+        self.store.put("tenant-b", "old-b", record("2026-01-01T07:00:00Z"))
+        deleted = self.store.delete_before("tenant-a", "2026-01-01T08:15:00Z")
+        self.assertEqual(deleted, 1)
+        self.assertEqual(self.store.query("tenant-a", limit=10, offset=0)[1], 1)
+        self.assertEqual(self.store.query("tenant-b", limit=10, offset=0)[1], 1)
+
+    def test_delete_before_requires_timezone_offset(self):
+        with self.assertRaises(ValueError):
+            self.store.delete_before("tenant-a", "2026-01-01T08:15:00")
+
+    def test_tenant_database_migrates_exact_timestamp_sort_key(self):
+        with tempfile.TemporaryDirectory() as directory:
+            database = Path(directory) / "tenant-legacy.sqlite3"
+            connection = sqlite3.connect(database)
+            connection.execute(
+                """
+                CREATE TABLE events (
+                    tenant_id TEXT NOT NULL,
+                    event_id TEXT NOT NULL,
+                    policy_id TEXT NOT NULL,
+                    decision_result TEXT NOT NULL,
+                    occurred_at TEXT NOT NULL,
+                    payload TEXT NOT NULL,
+                    PRIMARY KEY (tenant_id, event_id)
+                )
+                """
+            )
+            for event_id, occurred_at in (
+                ("earlier", "2026-01-01T10:00:00+02:00"),
+                ("later", "2026-01-01T08:30:00Z"),
+            ):
+                record = {
+                    "occurredAt": occurred_at,
+                    "policyContext": {"policyId": "policy-a"},
+                    "decision": {"result": "allow"},
+                }
+                connection.execute(
+                    "INSERT INTO events VALUES (?, ?, ?, ?, ?, ?)",
+                    ("tenant-a", event_id, "policy-a", "allow", occurred_at, json.dumps(record)),
+                )
+            connection.commit()
+            connection.close()
+
+            migrated = SQLiteEventStore(str(database))
+            try:
+                items, total = migrated.query("tenant-a", limit=10, offset=0)
+                self.assertEqual(total, 2)
+                self.assertEqual([item["eventId"] for item in items], ["later", "earlier"])
+                columns = {
+                    row[1]
+                    for row in migrated._connection.execute("PRAGMA table_info(events)")
+                }
+                self.assertIn("occurred_at_epoch_us", columns)
+            finally:
+                migrated.close()
+
+    def test_backup_and_restore_preserve_tenant_isolation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            database = Path(directory) / "events.sqlite3"
+            backup = Path(directory) / "events.backup.sqlite3"
+            restored_path = Path(directory) / "events-restored.sqlite3"
+            store = SQLiteEventStore(str(database))
+            record = {
+                "occurredAt": "2026-01-01T00:00:00Z",
+                "policyContext": {"policyId": "policy-a"},
+                "decision": {"result": "allow"},
+            }
+            store.put("tenant-a", "event-a", record)
+            store.put("tenant-b", "event-b", record)
+            store.backup_to(backup)
+            restored = SQLiteEventStore.restore_from(backup, restored_path)
+            try:
+                self.assertEqual(restored.query("tenant-a", limit=10, offset=0)[1], 1)
+                self.assertEqual(restored.query("tenant-b", limit=10, offset=0)[1], 1)
+                self.assertEqual(restored.query("tenant-c", limit=10, offset=0)[1], 0)
+                integrity = sqlite3.connect(backup).execute("PRAGMA integrity_check").fetchone()[0]
+                self.assertEqual(integrity, "ok")
+            finally:
+                restored.close()
+                store.close()
+
+    def test_backup_and_restore_refuse_to_overwrite_existing_files(self):
+        with tempfile.TemporaryDirectory() as directory:
+            backup = Path(directory) / "events.backup.sqlite3"
+            existing = Path(directory) / "existing.sqlite3"
+            existing.write_text("preserve", encoding="utf-8")
+            with self.assertRaises(FileExistsError):
+                self.store.backup_to(existing)
+            self.assertEqual(existing.read_text(encoding="utf-8"), "preserve")
+
+            self.store.backup_to(backup)
+            with self.assertRaises(FileExistsError):
+                SQLiteEventStore.restore_from(backup, existing)
+            self.assertEqual(existing.read_text(encoding="utf-8"), "preserve")
+
     def test_health_probe_reports_storage_state(self):
         self.assertTrue(self.store.health())
 
