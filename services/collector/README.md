@@ -59,7 +59,7 @@ finally:
     store.close()
 ```
 
-These are trusted storage maintenance methods, **not HTTP endpoints**. `events:export` and `events:import` are distinct permission names available for a future fully mediated API, but no remote export/import route is exposed by this release. Protect archive files as tenant data (restricted filesystem permissions, encryption-at-rest where required, access logging, and an explicit retention policy). An archive can be imported only into its original tenant; remapping across tenants is prohibited.
+These are trusted storage maintenance methods, **not HTTP endpoints**. `events:export` and `events:import` are distinct permission names available for a future fully mediated API, but no remote export/import route is exposed by this release. Protect archive files as tenant data (restricted filesystem permissions, encryption-at-rest where required, access logging, and an explicit retention policy). The SHA-256 digest detects accidental corruption but is not a signature or authenticity proof; use a trusted/signed transport when archives cross trust boundaries. An archive can be imported only into its original tenant; remapping across tenants is prohibited.
 
 Important limitation: deleting an event from the live SQLite database does not retroactively rewrite previously created archives or SQLite backup snapshots. Archive/backup expiry, deletion propagation, immutable-media limitations, and restore-time tombstone handling remain open work under #199. Do not claim physical erasure or cross-copy retention compliance until those controls are implemented and tested.
 
