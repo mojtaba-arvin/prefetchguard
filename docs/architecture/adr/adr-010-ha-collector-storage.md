@@ -68,6 +68,14 @@ Before accepting this ADR or claiming HA:
 
 No availability percentage, RPO/RTO, SLA, multi-region support, compliance certification, or production-readiness claim follows from the design or a local CI prototype alone.
 
+## Prototype implementation status — 2026-12-01
+
+The first repository-owned prototype is implemented in `services/collector/src/prefetchguard_collector/postgres_storage.py` as an opt-in `PostgresEventStore` behind the existing `TenantEventStore` contract. It provides a bounded psycopg pool and waiter limit, transaction-local tenant context, forced row-level security, tenant/event uniqueness, deterministic idempotency/conflict behavior, indexed queries, bounded statement/pool waits, and readiness checks. Schema migration uses a non-superuser/non-`BYPASSRLS` migration role; the serving role must be a separate non-owner, non-superuser role. Local SQLite remains the default.
+
+The new `.github/workflows/collector-postgres-conformance.yml` runs the PostgreSQL 16 conformance suite using distinct migration and runtime roles. The tests cover RLS across pooled-connection reuse, no-context denial, cross-tenant API isolation, idempotency/conflicting event reuse, and bounded pool configuration. This is a single PostgreSQL service in CI, not a primary/standby or multi-node failover environment.
+
+**Unresolved before this ADR can be accepted as an HA deployment:** the OIDC grant/revocation registry is still SQLite-backed; primary failover, network partition, ambiguous commit retry, pool exhaustion under load, API replica restart, PITR/restore, migration rollback, and representative resource measurements remain unqualified. The prototype must not be used to claim HA, an SLA, RPO/RTO, or production readiness. See follow-up issues #262 and #263 for shared authorization state and managed failover qualification.
+
 ## Consequences
 
 - SQLite remains the lightweight, offline-friendly default and remains independently supported.
