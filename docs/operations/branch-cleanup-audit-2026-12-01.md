@@ -398,7 +398,7 @@ These exact refs are stale and have no unique commits relative to main. Before d
 
 The Git refs endpoint returned exactly **80** branch refs, including protected `main`, at `main=e5b403769060fdcc83972ef997059df25e22a96c`. The 67 unique candidate branch names and tip SHAs in the final squash-aware audit were checked against this live inventory:
 
-- **60 candidates remain present and all 60 current tip SHAs exactly match the audit SHA.** This includes 38 ancestry-proven, 20? Wait, the original classification was 38 ancestry-safe + 27 squash-merged + 2 content-consolidated = 67; the current set is the same classification minus seven absent refs. The exact branch names are listed below.
+- **60 candidates remain present and all 60 current tip SHAs exactly match the audit SHA.** This includes the surviving members of the original 38 ancestry-safe, 27 squash-merged, and 2 content-consolidated categories; the seven absent refs are removed from those groups. The exact branch names are listed below.
 - **7 candidate refs are already absent:** `docs/issue-130-operator-agreement-template`, `docs/issue-131-pilot-environment-inventory`, `docs/issue-134-collector-deployment-runbook`, `docs/issue-135-pilot-safety-policy-template`, `docs/issue-142-branch-audit`, `docs/issue-142-branch-audit-refresh`, and `docs/issue-142-branch-audit-final`.
 - **19 legacy/unique-or-unproven branches remain** and are not deletion candidates.
 - `main` remains present and protected. Inventory arithmetic: 60 safe candidates + 19 preserved branches + main = 80.
