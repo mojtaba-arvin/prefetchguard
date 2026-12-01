@@ -41,6 +41,12 @@ jobs:
             --events-per-tenant 10000 \
             --tenants 3 \
             --output-dir artifacts/sqlite-recovery-10k
+      - name: Run 3-tenant 100,000-event recovery drill
+        run: |
+          python services/collector/scripts/recovery_drill.py \
+            --events-per-tenant 100000 \
+            --tenants 3 \
+            --output-dir artifacts/sqlite-recovery-100k
       - name: Upload recovery report and database artifacts
         if: always()
         uses: actions/upload-artifact@v4
