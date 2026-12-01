@@ -54,8 +54,11 @@ def _read_owner_only_token(token_file: str | Path) -> str:
         metadata = os.fstat(descriptor)
         if not stat.S_ISREG(metadata.st_mode):
             raise PermissionError("bootstrap token must be a regular file")
-        if os.name == "posix" and stat.S_IMODE(metadata.st_mode) & 0o077:
-            raise PermissionError("bootstrap token file permissions must be 0600")
+        if os.name == "posix":
+            if metadata.st_uid != os.getuid():
+                raise PermissionError("bootstrap token file must be owned by the current user")
+            if stat.S_IMODE(metadata.st_mode) & 0o077:
+                raise PermissionError("bootstrap token file permissions must be 0600")
         with os.fdopen(descriptor, "r", encoding="utf-8") as stream:
             descriptor = -1
             token = stream.read().strip()
