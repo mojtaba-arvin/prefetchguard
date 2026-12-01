@@ -1,14 +1,23 @@
 """Tenant-scoped SQLite storage with a local-only legacy adapter."""
 from __future__ import annotations
 
+import hashlib
 import json
 import os
+import re
+import shutil
 import sqlite3
 import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 from threading import RLock
 from typing import Any, Protocol, overload
+
+from .schemas import DECISION_RECORD_VALIDATOR
+
+
+_EVENT_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
+_ARCHIVE_VERSION = "1.0.0"
 
 
 def _timestamp_to_epoch_us(value: str) -> int:
@@ -68,6 +77,55 @@ def _atomic_backup(source: sqlite3.Connection, destination_path: str | Path) -> 
                 os.unlink(temporary_path + suffix)
             except FileNotFoundError:
                 pass
+
+
+def _archive_line(value: dict[str, Any]) -> str:
+    return json.dumps(value, sort_keys=True, separators=(",", ":")) + "\\n"
+
+
+def _parse_archive_manifest(line: str) -> dict[str, Any]:
+    try:
+        manifest = json.loads(line)
+    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+        raise ValueError("invalid archive manifest JSON") from exc
+    if (
+        not isinstance(manifest, dict)
+        or set(manifest) != {"archiveVersion", "tenantId", "recordCount", "sha256"}
+        or manifest.get("archiveVersion") != _ARCHIVE_VERSION
+        or not isinstance(manifest.get("tenantId"), str)
+        or not _EVENT_ID.fullmatch(manifest["tenantId"])
+        or isinstance(manifest.get("recordCount"), bool)
+        or not isinstance(manifest.get("recordCount"), int)
+        or manifest["recordCount"] < 0
+        or not isinstance(manifest.get("sha256"), str)
+        or not re.fullmatch(r"[0-9a-f]{64}", manifest["sha256"])
+    ):
+        raise ValueError("invalid archive manifest fields")
+    if line != _archive_line(manifest):
+        raise ValueError("archive manifest is not canonical")
+    return manifest
+
+
+def _parse_archive_record(line: str) -> tuple[dict[str, Any], str, tuple[int, str]]:
+    try:
+        record = json.loads(line)
+    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+        raise ValueError("invalid archive record JSON") from exc
+    if (
+        not isinstance(record, dict)
+        or set(record) != {"eventId", "decisionRecord"}
+        or not isinstance(record.get("eventId"), str)
+        or not _EVENT_ID.fullmatch(record["eventId"])
+        or not isinstance(record.get("decisionRecord"), dict)
+    ):
+        raise ValueError("invalid archive record envelope")
+    if list(DECISION_RECORD_VALIDATOR.iter_errors(record["decisionRecord"])):
+        raise ValueError("archive contains an invalid decision record")
+    canonical = _archive_line(record)
+    if line != canonical:
+        raise ValueError("archive record is not canonical")
+    sort_key = (_timestamp_to_epoch_us(record["decisionRecord"]["occurredAt"]), record["eventId"])
+    return record, canonical, sort_key
 
 
 class EventStore(Protocol):
