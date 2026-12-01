@@ -1,0 +1,9 @@
+# Preparation template only. Not an approved pilot policy.
+# Schema: schemas/policy/policy-document.schema.json
+# Keep defaultAction deny until operator-approved, measured allow rules are justified.
+schemaVersion: "1.0.0"
+policyId: "external-pilot-default-deny"
+version: "1"
+defaultAction: deny
+denyList: []
+rules: []
