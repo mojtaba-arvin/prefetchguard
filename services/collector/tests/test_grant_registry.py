@@ -176,7 +176,7 @@ class SQLiteGrantRegistryTests(unittest.TestCase):
                 bootstrap, ISSUER, "admin-subject", "control-plane", "collector-admin"
             )
             admin_id = "oidc-" + hashlib.sha256(
-                f"{ISSUER}\\0admin-subject".encode("utf-8")
+                f"{ISSUER}\0admin-subject".encode("utf-8")
             ).hexdigest()
             admin = Principal(
                 principal_id=admin_id,
