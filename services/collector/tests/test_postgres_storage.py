@@ -6,10 +6,6 @@ import unittest
 from uuid import uuid4
 
 from fastapi.testclient import TestClient
-from psycopg import connect
-from psycopg.conninfo import make_conninfo
-from psycopg import sql
-
 from prefetchguard_collector import PostgresEventStore, Principal, create_app
 
 
@@ -19,7 +15,13 @@ class PostgresEventStoreTests(unittest.TestCase):
         admin_dsn = os.environ.get("PREFETCHGUARD_TEST_POSTGRES_ADMIN_DSN")
         if not admin_dsn:
             raise unittest.SkipTest("PostgreSQL conformance DSN is not configured")
+        try:
+            from psycopg import connect, sql
+            from psycopg.conninfo import make_conninfo
+        except ImportError:
+            raise unittest.SkipTest("PostgreSQL test extra is not installed")
 
+        cls._sql = sql
         cls.admin_dsn = admin_dsn
         cls.migrator_role = "pg_migrator_" + uuid4().hex[:12]
         cls.app_role = "pg_app_" + uuid4().hex[:12]
@@ -31,35 +33,35 @@ class PostgresEventStoreTests(unittest.TestCase):
         ).fetchone()[0]
         try:
             cls.admin_connection.execute(
-                sql.SQL("CREATE ROLE {} LOGIN PASSWORD %s").format(
-                    sql.Identifier(cls.migrator_role)
+                cls._sql.SQL("CREATE ROLE {} LOGIN PASSWORD %s").format(
+                    cls._sql.Identifier(cls.migrator_role)
                 ),
                 (cls.migrator_password,),
             )
             cls.admin_connection.execute(
                 sql.SQL("CREATE ROLE {} LOGIN PASSWORD %s").format(
-                    sql.Identifier(cls.app_role)
+                    cls._sql.Identifier(cls.app_role)
                 ),
                 (cls.app_password,),
             )
             for role in (cls.migrator_role, cls.app_role):
                 cls.admin_connection.execute(
-                    sql.SQL("GRANT CONNECT ON DATABASE {} TO {}").format(
-                        sql.Identifier(database_name), sql.Identifier(role)
+                    cls._sql.SQL("GRANT CONNECT ON DATABASE {} TO {}").format(
+                        cls._sql.Identifier(database_name), cls._sql.Identifier(role)
                     )
                 )
             cls.admin_connection.execute(
-                sql.SQL("GRANT USAGE, CREATE ON SCHEMA public TO {}").format(
+                cls._sql.SQL("GRANT USAGE, CREATE ON SCHEMA public TO {}").format(
                     sql.Identifier(cls.migrator_role)
                 )
             )
             cls.admin_connection.execute(
-                sql.SQL("GRANT USAGE ON SCHEMA public TO {}").format(
+                cls._sql.SQL("GRANT USAGE ON SCHEMA public TO {}").format(
                     sql.Identifier(cls.app_role)
                 )
             )
             cls.admin_connection.execute(
-                sql.SQL(
+                cls._sql.SQL(
                     "ALTER DEFAULT PRIVILEGES FOR ROLE {} IN SCHEMA public "
                     "GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO {}"
                 ).format(
@@ -105,10 +107,10 @@ class PostgresEventStoreTests(unittest.TestCase):
                 "SELECT 1 FROM pg_roles WHERE rolname = %s", (role,)
             ).fetchone():
                 cls.admin_connection.execute(
-                    sql.SQL("DROP OWNED BY {}").format(sql.Identifier(role))
+                    cls._sql.SQL("DROP OWNED BY {}").format(sql.Identifier(role))
                 )
                 cls.admin_connection.execute(
-                    sql.SQL("DROP ROLE IF EXISTS {}").format(sql.Identifier(role))
+                    cls._sql.SQL("DROP ROLE IF EXISTS {}").format(sql.Identifier(role))
                 )
 
     @classmethod
