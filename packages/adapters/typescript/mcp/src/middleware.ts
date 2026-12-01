@@ -56,6 +56,8 @@ export interface MiddlewareOptions<TRequest extends McpRequestLike = McpRequestL
   readonly adapterName?: string;
   readonly adapterVersion?: string;
   readonly timeoutMs?: number;
+  readonly policyTimeoutMs?: number;
+  readonly maxConcurrentPolicyEvaluations?: number;
   readonly telemetryTimeoutMs?: number;
   readonly maxRetries?: number;
   readonly idempotent?: boolean;
@@ -93,6 +95,13 @@ export class AdapterTimeoutError extends Error {
   constructor() {
     super("MCP adapter timed out");
     this.name = "AdapterTimeoutError";
+  }
+}
+
+export class PolicyEvaluationTimeoutError extends Error {
+  constructor() {
+    super("MCP policy evaluation timed out; optional prefetch was denied");
+    this.name = "PolicyEvaluationTimeoutError";
   }
 }
 
@@ -251,12 +260,20 @@ export function createMcpPrefetchMiddleware<
   TResult = unknown,
 >(options: MiddlewareOptions<TRequest>) {
   const timeoutMs = options.timeoutMs ?? 5_000;
+  const policyTimeoutMs = options.policyTimeoutMs ?? 1_000;
+  const maxConcurrentPolicyEvaluations = options.maxConcurrentPolicyEvaluations ?? 128;
   const telemetryTimeoutMs = options.telemetryTimeoutMs ?? 100;
   const maxRetries = options.maxRetries ?? 0;
   const maxCacheEntries = options.maxCacheEntries ?? 1_024;
   const idempotent = options.idempotent ?? false;
   if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
     throw new MiddlewareConfigurationError("timeoutMs must be positive and finite");
+  }
+  if (!Number.isFinite(policyTimeoutMs) || policyTimeoutMs <= 0) {
+    throw new MiddlewareConfigurationError("policyTimeoutMs must be positive and finite");
+  }
+  if (!Number.isInteger(maxConcurrentPolicyEvaluations) || maxConcurrentPolicyEvaluations < 1) {
+    throw new MiddlewareConfigurationError("maxConcurrentPolicyEvaluations must be a positive integer");
   }
   if (!Number.isFinite(telemetryTimeoutMs) || telemetryTimeoutMs <= 0) {
     throw new MiddlewareConfigurationError("telemetryTimeoutMs must be positive and finite");
@@ -277,6 +294,10 @@ export function createMcpPrefetchMiddleware<
   let telemetryDropped = 0;
   let telemetryFailed = 0;
   let telemetryTimedOut = 0;
+  let policyInFlight = 0;
+  let policyTimedOut = 0;
+  let policyFailed = 0;
+  let policySaturated = 0;
 
   async function emitRecord(record: DecisionRecord): Promise<void> {
     if (!options.onRecord) return;
@@ -314,8 +335,31 @@ export function createMcpPrefetchMiddleware<
   ): Promise<TResult> {
     const candidate = toCandidate(metadata.candidate);
     const policyContext = toPolicyContext(metadata.policyContext);
-    const evaluated = await options.evaluate(candidate, policyContext, request);
-    const decision = evaluated instanceof Decision ? evaluated : new Decision(evaluated);
+    if (policyInFlight >= maxConcurrentPolicyEvaluations) {
+      policySaturated += 1;
+      throw new MiddlewareConfigurationError("policy evaluator capacity is exhausted; optional prefetch was denied");
+    }
+    policyInFlight += 1;
+    const evaluation = Promise.resolve().then(() => options.evaluate(candidate, policyContext, request));
+    void evaluation.then(
+      () => { policyInFlight -= 1; },
+      () => { policyInFlight -= 1; },
+    );
+    let policyTimer: ReturnType<typeof setTimeout> | undefined;
+    const policyTimeout = new Promise<never>((_resolve, reject) => {
+      policyTimer = setTimeout(() => reject(new PolicyEvaluationTimeoutError()), policyTimeoutMs);
+    });
+    let decision: Decision;
+    try {
+      const evaluated = await Promise.race([evaluation, policyTimeout]);
+      decision = evaluated instanceof Decision ? evaluated : new Decision(evaluated);
+    } catch (error) {
+      if (error instanceof PolicyEvaluationTimeoutError) policyTimedOut += 1;
+      else policyFailed += 1;
+      throw error;
+    } finally {
+      if (policyTimer !== undefined) clearTimeout(policyTimer);
+    }
     const recordOptions = {
       clock,
       ...(options.idProvider ? { idProvider: options.idProvider } : {}),
@@ -438,6 +482,12 @@ export function createMcpPrefetchMiddleware<
       dropped: telemetryDropped,
       failed: telemetryFailed,
       timedOut: telemetryTimedOut,
+    }),
+    getPolicyStats: () => ({
+      inFlight: policyInFlight,
+      failed: policyFailed,
+      saturated: policySaturated,
+      timedOut: policyTimedOut,
     }),
   });
 }
