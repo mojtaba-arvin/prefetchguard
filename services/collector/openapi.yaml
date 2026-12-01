@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: PrefetchGuard Collector API
   version: 1.0.0
-  description: Optional bounded ingestion and query API for privacy-filtered decision records.
+  description: Optional bounded ingestion and query API for privacy-filtered decision records. Tenant scope is resolved by the configured authentication provider and is never supplied in event payloads.
 servers:
   - url: http://127.0.0.1:8000
 paths:
@@ -27,13 +27,15 @@ paths:
       operationId: ingestEventBatch
       summary: Ingest a bounded batch of decision records
       description: |
-        Requires the deployment's authentication hook. Batch size is 1..100
-        events and request body is at most 1 MiB by default. Each event has a
-        caller-supplied opaque eventId and a decisionRecord conforming to the
-        canonical decision-record schema. eventId is idempotent: a repeated ID
-        is reported as a duplicate and is not stored twice. Invalid events are
-        rejected individually; accepted events remain committed and can safely
-        be retried after a partial response.
+        Requires the deployment's authentication hook to return a trusted
+        Principal with events:ingest permission. The Principal's tenant scope
+        is resolved server-side from verified identity and grants; tenant IDs
+        in request data are not accepted. Batch size is 1..100 events and the
+        request body is at most 1 MiB by default. Each event has a caller-supplied
+        opaque eventId and a decisionRecord conforming to the canonical
+        decision-record schema. Idempotency is scoped by tenant ID plus eventId.
+        Invalid events are rejected individually; accepted events remain
+        committed and can safely be retried after a partial response.
       security:
         - bearerAuth: []
       requestBody:
@@ -59,6 +61,8 @@ paths:
           $ref: "#/components/responses/ClientError"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "413":
           $ref: "#/components/responses/ClientError"
         "415":
@@ -70,7 +74,8 @@ paths:
   /v1/events:
     get:
       operationId: queryEvents
-      summary: Query stored decision events
+      summary: Query stored decision events within the authenticated tenant
+      description: Requires the deployment's authentication hook to return a trusted Principal with events:read permission. Results and totals are always tenant-scoped by the server.
       security:
         - bearerAuth: []
       parameters:
@@ -106,6 +111,8 @@ paths:
                 $ref: "#/components/schemas/EventPage"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "422":
           $ref: "#/components/responses/ClientError"
         "503":
@@ -196,8 +203,13 @@ components:
       content:
         application/json:
           schema: {$ref: "#/components/schemas/Error"}
+    Forbidden:
+      description: Authenticated principal lacks the required operation permission
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
     ServiceUnavailable:
-      description: Authentication or storage dependency is unavailable
+      description: Authentication or storage dependency is unavailable or invalid
       content:
         application/json:
           schema: {$ref: "#/components/schemas/Error"}
