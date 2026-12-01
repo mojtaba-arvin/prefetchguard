@@ -215,6 +215,11 @@ test("concurrent duplicate IDs share one in-flight execution", async () => {
   };
   const first = middleware(req, handler);
   await handlerStarted;
+  const firstState = await Promise.race([
+    first.then(() => "settled", () => "settled"),
+    new Promise((resolve) => setTimeout(() => resolve("pending"), 10)),
+  ]);
+  assert.equal(firstState, "pending");
   const second = middleware(req, handler);
   assert.equal(calls, 1);
   release("same-result");
