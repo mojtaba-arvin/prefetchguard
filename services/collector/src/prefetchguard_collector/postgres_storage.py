@@ -44,7 +44,7 @@ class PostgresEventStore:
         try:
             import psycopg
             from psycopg.types.json import Jsonb
-            from psycopg_pool import ConnectionPool, PoolTimeout
+            from psycopg_pool import ConnectionPool, PoolTimeout, TooManyRequests
         except ImportError as exc:
             raise RuntimeError(
                 "install the PostgreSQL extra: pip install "
@@ -53,6 +53,7 @@ class PostgresEventStore:
 
         self._psycopg_error = psycopg.Error
         self._pool_timeout_error = PoolTimeout
+        self._pool_overload_error = TooManyRequests
         self._jsonb = Jsonb
         self._pool_timeout = float(pool_timeout)
         self._statement_timeout_ms = statement_timeout_ms
@@ -73,7 +74,14 @@ class PostgresEventStore:
                 self._verify_schema()
         except Exception as exc:
             self._pool.close()
-            if isinstance(exc, (self._psycopg_error, self._pool_timeout_error)):
+            if isinstance(
+                exc,
+                (
+                    self._psycopg_error,
+                    self._pool_timeout_error,
+                    self._pool_overload_error,
+                ),
+            ):
                 raise RuntimeError("PostgreSQL storage initialization failed") from exc
             raise
 
@@ -191,8 +199,17 @@ class PostgresEventStore:
                       AND policyname = 'prefetchguard_tenant_isolation'
                     """
                 ).fetchone()
+                policy_count = connection.execute(
+                    """
+                    SELECT COUNT(*)
+                    FROM pg_policies
+                    WHERE schemaname = current_schema()
+                      AND tablename = 'events'
+                    """
+                ).fetchone()[0]
                 if (
                     rls != (True, True)
+                    or policy_count != 1
                     or policy is None
                     or "tenant_id" not in (policy[0] or "")
                     or "current_setting" not in (policy[0] or "")
@@ -328,7 +345,11 @@ class PostgresEventStore:
                             "event_id already exists with different decision content"
                         )
                     return False
-        except (self._psycopg_error, self._pool_timeout_error) as exc:
+        except (
+            self._psycopg_error,
+            self._pool_timeout_error,
+            self._pool_overload_error,
+        ) as exc:
             raise self._translate_database_error(exc) from exc
 
     def query(
@@ -390,9 +411,13 @@ class PostgresEventStore:
         try:
             with self._pool.connection(timeout=self._pool_timeout) as connection:
                 with connection.transaction():
-                    connection.execute("SELECT 1").fetchone()
+                    connection.execute("SELECT COUNT(*) FROM events").fetchone()
             return True
-        except (self._psycopg_error, self._pool_timeout_error):
+        except (
+            self._psycopg_error,
+            self._pool_timeout_error,
+            self._pool_overload_error,
+        ):
             return False
 
     def pool_stats(self) -> dict[str, int]:
