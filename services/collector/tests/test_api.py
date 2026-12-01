@@ -1,4 +1,4 @@
-"""Offline API contract tests for the optional collector service."""
+"""Offline API contract tests for the optional tenant-scoped collector service."""
 
 import json
 import unittest
@@ -6,7 +6,7 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from prefetchguard_collector import SQLiteEventStore, create_app
+from prefetchguard_collector import Principal, SQLiteEventStore, create_app
 
 ROOT = Path(__file__).resolve().parents[3]
 VALID_RECORD = json.loads(
@@ -14,10 +14,11 @@ VALID_RECORD = json.loads(
 )
 
 
-def event(event_id="event-1", record=None):
+def event(event_id="event-1", record=None, **extra):
     return {
         "eventId": event_id,
         "decisionRecord": VALID_RECORD if record is None else record,
+        **extra,
     }
 
 
@@ -25,12 +26,22 @@ def envelope(*events):
     return {"schemaVersion": "1.0.0", "events": list(events)}
 
 
+def principal(tenant_id="tenant-a", permissions=None):
+    return Principal(
+        principal_id=f"operator-{tenant_id}",
+        tenant_id=tenant_id,
+        permissions=frozenset(
+            {"events:ingest", "events:read"} if permissions is None else permissions
+        ),
+    )
+
+
 class CollectorApiTests(unittest.TestCase):
     def setUp(self):
         self.store = SQLiteEventStore(":memory:")
         self.app = create_app(
             self.store,
-            auth_hook=lambda _request: True,
+            auth_hook=lambda _request: principal(),
             max_body_bytes=8192,
             max_batch_events=3,
             max_query_limit=10,
@@ -56,12 +67,29 @@ class CollectorApiTests(unittest.TestCase):
         app.state.storage.close()
 
     def test_rejected_authentication_does_not_ingest(self):
-        app = create_app(SQLiteEventStore(":memory:"), auth_hook=lambda _request: False)
+        app = create_app(SQLiteEventStore(":memory:"), auth_hook=lambda _request: None)
         client = TestClient(app)
         response = client.post("/v1/events:batch", json=envelope(event()))
         self.assertEqual(response.status_code, 401)
         self.assertEqual(response.json()["detail"]["code"], "unauthorized")
         app.state.storage.close()
+
+    def test_authentication_hook_must_return_a_trusted_principal(self):
+        app = create_app(SQLiteEventStore(":memory:"), auth_hook=lambda _request: True)
+        client = TestClient(app)
+        response = client.post("/v1/events:batch", json=envelope(event()))
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.json()["detail"]["code"], "auth_invalid_result")
+        app.state.storage.close()
+
+    def test_missing_operation_permission_is_denied(self):
+        app = create_app(
+            self.store,
+            auth_hook=lambda _request: principal(permissions={"events:ingest"}),
+        )
+        response = TestClient(app).get("/v1/events")
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.json()["detail"]["code"], "forbidden")
 
     def test_ingestion_is_idempotent_and_reports_partial_batches(self):
         response = self.client.post(
@@ -80,6 +108,47 @@ class CollectorApiTests(unittest.TestCase):
         self.assertEqual(duplicate.status_code, 200)
         self.assertEqual(duplicate.json()["duplicates"], ["event-1"])
         self.assertEqual(duplicate.json()["accepted"], [])
+
+    def test_tenant_scope_is_server_derived_and_same_event_id_isolated(self):
+        tenant_a = TestClient(
+            create_app(
+                self.store,
+                auth_hook=lambda _request: principal("tenant-a"),
+            )
+        )
+        tenant_b = TestClient(
+            create_app(
+                self.store,
+                auth_hook=lambda _request: principal("tenant-b"),
+            )
+        )
+        for client in (tenant_a, tenant_b):
+            response = client.post("/v1/events:batch", json=envelope(event("shared-id")))
+            self.assertEqual(response.status_code, 200)
+
+        a_items = tenant_a.get("/v1/events").json()
+        b_items = tenant_b.get("/v1/events").json()
+        self.assertEqual(a_items["total"], 1)
+        self.assertEqual(b_items["total"], 1)
+        self.assertEqual(a_items["items"][0]["eventId"], "shared-id")
+        self.assertEqual(b_items["items"][0]["eventId"], "shared-id")
+
+        tenant_c = TestClient(
+            create_app(
+                self.store,
+                auth_hook=lambda _request: principal("tenant-c"),
+            )
+        )
+        self.assertEqual(tenant_c.get("/v1/events").json()["total"], 0)
+
+    def test_client_cannot_choose_tenant_in_event_envelope(self):
+        response = self.client.post(
+            "/v1/events:batch",
+            json=envelope(event("forged", tenantId="tenant-b")),
+        )
+        self.assertEqual(response.status_code, 207)
+        self.assertEqual(response.json()["rejected"][0]["code"], "invalid_event")
+        self.assertEqual(self.client.get("/v1/events").json()["total"], 0)
 
     def test_query_is_bounded_and_supports_policy_and_result_filters(self):
         self.client.post(
