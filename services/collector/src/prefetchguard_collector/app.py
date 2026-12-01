@@ -1,6 +1,7 @@
 """Optional FastAPI collector with bounded ingestion and privacy-filtered queries."""
 from __future__ import annotations
 
+import asyncio
 import hmac
 import inspect
 import json
@@ -47,13 +48,21 @@ def create_app(
     max_body_bytes: int = 1_048_576,
     max_batch_events: int = 100,
     max_query_limit: int = 1000,
+    max_concurrent_requests: int = 16,
 ) -> FastAPI:
-    """Create an isolated app; auth_hook returns a trusted Principal.
+    """Create an isolated app with bounded per-process request admission.
+
+    auth_hook returns a trusted Principal.
 
     Legacy boolean auth hooks and EventStore backends remain local-tenant only.
     Multi-tenant deployments must return Principal and use TenantEventStore.
     """
-    if max_body_bytes < 1 or max_batch_events < 1 or max_query_limit < 1:
+    if (
+        max_body_bytes < 1
+        or max_batch_events < 1
+        or max_query_limit < 1
+        or max_concurrent_requests < 1
+    ):
         raise ValueError("collector limits must be positive")
     configured_store = (
         storage
@@ -70,6 +79,30 @@ def create_app(
         description="Optional ingestion and query service for privacy-filtered decision metadata.",
     )
     app.state.storage = store
+
+    # A per-process non-queueing admission bound. Health endpoints bypass it so
+    # overload does not make liveness/readiness indistinguishable from failure.
+    active_requests = 0
+    admission_lock = asyncio.Lock()
+
+    @app.middleware("http")
+    async def request_admission(request: Request, call_next):
+        nonlocal active_requests
+        if request.url.path in {"/healthz", "/readyz"}:
+            return await call_next(request)
+        async with admission_lock:
+            if active_requests >= max_concurrent_requests:
+                return JSONResponse(
+                    status_code=503,
+                    content={"detail": {"code": "overloaded"}},
+                    headers={"Retry-After": "1"},
+                )
+            active_requests += 1
+        try:
+            return await call_next(request)
+        finally:
+            async with admission_lock:
+                active_requests -= 1
 
     async def authorize(request: Request, permission: str) -> Principal:
         if auth_hook is None:
