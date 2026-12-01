@@ -63,6 +63,37 @@ curl -H "Authorization: Bearer $PREFETCHGUARD_API_TOKEN" \
   "http://127.0.0.1:8000/v1/events?decision_result=allow&limit=50"
 ```
 
+## Tenant-scoped retention and SQLite recovery primitives
+
+The SQLite backend stores an exact UTC-microsecond sort key derived from each RFC 3339 `occurredAt` value. Existing local and tenant-scoped databases are migrated on open; migrations reject timestamps without an explicit timezone rather than silently applying the host's local timezone. Queries sort by the represented instant, not by the original offset-bearing string.
+
+The storage backend exposes trusted maintenance methods:
+
+- `delete_before(tenant_id, occurred_before)` deletes only rows in the named tenant whose event instant is strictly earlier than the supplied timezone-aware RFC 3339 cutoff. The cutoff must include `Z` or an explicit UTC offset. It returns the deleted row count.
+- `backup_to(path)` uses SQLite's online backup API to produce a consistent snapshot, checks source and snapshot integrity, and atomically publishes the file without overwriting an existing path.
+- `SQLiteEventStore.restore_from(backup_path, destination_path)` verifies the backup and restores it to a new path; it refuses to overwrite an existing destination.
+
+Example trusted maintenance code:
+
+```python
+from prefetchguard_collector import SQLiteEventStore
+
+store = SQLiteEventStore("./prefetchguard-events.sqlite3")
+try:
+    deleted = store.delete_before("workspace-1", "2026-01-01T00:00:00Z")
+    store.backup_to("./backups/events-2026-01-01.sqlite3")
+finally:
+    store.close()
+
+restored = SQLiteEventStore.restore_from(
+    "./backups/events-2026-01-01.sqlite3",
+    "./recovery/events-restored.sqlite3",
+)
+restored.close()
+```
+
+These methods are storage-layer maintenance primitives, **not public HTTP endpoints**. Do not expose deletion or backup/restore remotely until a dedicated permission, operator audit trail, and complete authorization path are implemented. Backup files contain tenant metadata and must be protected as sensitive operational data with restricted filesystem access, encryption-at-rest where required, and a documented deletion schedule. A successful SQLite integrity check is not by itself a disaster-recovery exercise; operators must periodically restore into an isolated path and verify tenant counts, sample records, and application behavior. No RPO/RTO or retention SLA is claimed by this implementation.
+
 ## Boundaries
 
 The default ASGI entrypoint remains a local-first single-token deployment. The new principal and tenant-scoped storage interfaces are foundations for an opt-in production profile, not proof of complete multi-tenant isolation across every deployment path. Role administration, token lifecycle integration, export/administrative authorization, HA, archival, backup/restore, retention/deletion guarantees, load/failure qualification, and operational SLOs remain separate acceptance work under #189.
