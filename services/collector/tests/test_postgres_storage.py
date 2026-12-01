@@ -31,8 +31,8 @@ class PostgresEventStoreTests(unittest.TestCase):
 
         cls._sql = sql
         cls.admin_dsn = admin_dsn
-        cls.migrator_role = "pg_migrator_" + uuid4().hex[:12]
-        cls.app_role = "pg_app_" + uuid4().hex[:12]
+        cls.migrator_role = "prefetchguard_migrator_" + uuid4().hex[:12]
+        cls.app_role = "prefetchguard_app_" + uuid4().hex[:12]
         cls.migrator_password = secrets.token_urlsafe(24)
         cls.app_password = secrets.token_urlsafe(24)
         cls.admin_connection = connect(admin_dsn, autocommit=True)
