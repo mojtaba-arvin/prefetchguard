@@ -1,18 +1,26 @@
 """Two-person offline break-glass recovery tests."""
 
+import asyncio
 import base64
 import json
 import os
 import sqlite3
 import tempfile
+import time
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+import jwt
+from cryptography.hazmat.primitives.asymmetric import rsa
+from starlette.requests import Request
 
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-from prefetchguard_collector import SQLiteGrantRegistry
+from prefetchguard_collector import OidcPrincipalProvider, SQLiteGrantRegistry
 from prefetchguard_collector.admin import recover_admin_from_files
 from prefetchguard_collector.recovery import canonical_payload, verify_recovery_approval
 
@@ -207,6 +215,73 @@ class OfflineAdminRecoveryTests(unittest.TestCase):
         with self.assertRaises(sqlite3.DatabaseError):
             self._recover()
         self.assertEqual(list(self.ledger_path.iterdir()), [])
+
+
+    def test_recovered_admin_grant_authenticates_through_oidc_provider(self):
+        self._recover()
+        registry = SQLiteGrantRegistry(str(self.database_path))
+        private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        public_key = private_key.public_key()
+
+        class FakeJwkClient:
+            def __init__(self, _url, **_kwargs):
+                pass
+
+            def get_signing_key_from_jwt(self, _token):
+                return SimpleNamespace(key=public_key)
+
+        now = int(time.time())
+        token = jwt.encode(
+            {
+                "iss": ISSUER,
+                "aud": "prefetchguard-collector",
+                "sub": self.payload["subject"],
+                "exp": now + 300,
+                "iat": now,
+                "jti": "post-recovery-token",
+            },
+            private_key,
+            algorithm="RS256",
+            headers={"kid": "recovery-test"},
+        )
+        scope = {
+            "type": "http",
+            "asgi": {"version": "3.0"},
+            "http_version": "1.1",
+            "method": "GET",
+            "scheme": "https",
+            "path": "/v1/events",
+            "raw_path": b"/v1/events",
+            "query_string": b"",
+            "headers": [
+                (b"authorization", f"Bearer {token}".encode("ascii"))
+            ],
+            "client": ("testclient", 50000),
+            "server": ("testserver", 443),
+        }
+        try:
+            provider = OidcPrincipalProvider(
+                issuer=ISSUER,
+                audience="prefetchguard-collector",
+                jwks_url=ISSUER + ".well-known/jwks.json",
+                grant_resolver=registry.resolve_grants,
+                role_permissions={ROLE: {"identity:admin"}},
+                algorithms=("RS256",),
+            )
+            with patch("jwt.PyJWKClient", FakeJwkClient):
+                principal = asyncio.run(provider(Request(scope)))
+            self.assertIsNotNone(principal)
+            self.assertEqual(principal.tenant_id, "control-plane")
+            self.assertTrue(principal.allows("identity:admin"))
+        finally:
+            registry.close()
+
+    def test_malformed_approval_payload_is_rejected(self):
+        malformed = dict(self.payload)
+        malformed.pop("incidentId")
+        self._write_approval(malformed)
+        with self.assertRaisesRegex(ValueError, "payload"):
+            self._recover(apply=False)
 
     def test_trust_file_rejects_a_threshold_above_available_keys(self):
         self._write_trust(required=3)
