@@ -206,7 +206,7 @@ def create_app(
     @app.get("/readyz")
     async def readyz():
         try:
-            ready = store.health()
+            ready = await asyncio.to_thread(store.health)
         except Exception:
             ready = False
         if not ready:
@@ -258,8 +258,11 @@ def create_app(
                 )
                 continue
             try:
-                inserted = store.put(
-                    principal.tenant_id, event["eventId"], event["decisionRecord"]
+                inserted = await asyncio.to_thread(
+                    store.put,
+                    principal.tenant_id,
+                    event["eventId"],
+                    event["decisionRecord"],
                 )
             except PermissionError as exc:
                 raise _api_error(403, "tenant_scope_unavailable") from exc
@@ -292,7 +295,8 @@ def create_app(
         if policy_id is not None and not _EVENT_ID.fullmatch(policy_id):
             raise _api_error(422, "invalid_policy_id")
         try:
-            items, total = store.query(
+            items, total = await asyncio.to_thread(
+                store.query,
                 principal.tenant_id,
                 limit=limit,
                 offset=offset,
