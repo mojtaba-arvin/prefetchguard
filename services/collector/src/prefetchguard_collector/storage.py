@@ -214,6 +214,7 @@ class LocalOnlyEventStoreAdapter:
 
     def __init__(self, legacy_store: EventStore) -> None:
         self._legacy_store = legacy_store
+        self._lock = RLock()
 
     @staticmethod
     def _require_local(tenant_id: str) -> None:
@@ -224,7 +225,8 @@ class LocalOnlyEventStoreAdapter:
         self, tenant_id: str, event_id: str, decision_record: dict[str, Any]
     ) -> bool:
         self._require_local(tenant_id)
-        return self._legacy_store.put(event_id, decision_record)
+        with self._lock:
+            return self._legacy_store.put(event_id, decision_record)
 
     def query(
         self,
@@ -236,15 +238,17 @@ class LocalOnlyEventStoreAdapter:
         decision_result: str | None = None,
     ) -> tuple[list[dict[str, Any]], int]:
         self._require_local(tenant_id)
-        return self._legacy_store.query(
-            limit=limit,
-            offset=offset,
-            policy_id=policy_id,
-            decision_result=decision_result,
-        )
+        with self._lock:
+            return self._legacy_store.query(
+                limit=limit,
+                offset=offset,
+                policy_id=policy_id,
+                decision_result=decision_result,
+            )
 
     def health(self) -> bool:
-        return self._legacy_store.health()
+        with self._lock:
+            return self._legacy_store.health()
 
 
 class SQLiteEventStore:
