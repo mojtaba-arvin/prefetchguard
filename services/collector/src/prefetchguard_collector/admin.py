@@ -161,7 +161,10 @@ def main(argv: list[str] | None = None) -> int:
     recover.add_argument(
         "--apply",
         action="store_true",
-        help="consume the approval and apply the recovery grant (otherwise verify only)",
+        help=(
+            "consume the approval and apply the recovery grant "
+            "(otherwise verify only)"
+        ),
     )
 
     args = parser.parse_args(argv)
