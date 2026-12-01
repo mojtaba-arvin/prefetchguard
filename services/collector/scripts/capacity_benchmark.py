@@ -11,6 +11,7 @@ import json
 import os
 import platform
 import resource
+import signal
 import socket
 import statistics
 import subprocess
@@ -92,9 +93,9 @@ def run_benchmark(request_count: int, batch_size: int, concurrency: int) -> dict
         )
         request_latencies = []
         completed_events = 0
-        wall_started = time.perf_counter()
         try:
             _wait_ready(base_url, process)
+            wall_started = time.perf_counter()
 
             def send_batch(batch_index: int) -> tuple[float, int]:
                 events = []
@@ -153,13 +154,19 @@ def run_benchmark(request_count: int, batch_size: int, concurrency: int) -> dict
                     f"stored event count {stored_events} != accepted {completed_events}"
                 )
         finally:
-            process.terminate()
+            process.send_signal(signal.SIGINT)
             try:
                 process.wait(timeout=10)
             except subprocess.TimeoutExpired:
-                process.kill()
-                process.wait(timeout=5)
+                process.terminate()
+                try:
+                    process.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    process.wait(timeout=5)
 
+        if process.returncode != 0:
+            raise RuntimeError(f"collector did not shut down cleanly: {process.returncode}")
         latencies = sorted(request_latencies)
 
         def percentile(fraction: float) -> float:
