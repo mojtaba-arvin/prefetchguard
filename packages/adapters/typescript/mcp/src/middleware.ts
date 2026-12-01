@@ -56,6 +56,7 @@ export interface MiddlewareOptions<TRequest extends McpRequestLike = McpRequestL
   readonly adapterName?: string;
   readonly adapterVersion?: string;
   readonly timeoutMs?: number;
+  readonly telemetryTimeoutMs?: number;
   readonly maxRetries?: number;
   readonly idempotent?: boolean;
   readonly maxCacheEntries?: number;
@@ -245,28 +246,20 @@ function invokeWithTimeout<TRequest extends McpRequestLike, TResult>(
   });
 }
 
-async function emitRecord(
-  callback: MiddlewareOptions["onRecord"],
-  record: DecisionRecord,
-): Promise<void> {
-  if (!callback) return;
-  try {
-    await callback(record);
-  } catch {
-    // Observability must not change the governed tool result.
-  }
-}
-
 export function createMcpPrefetchMiddleware<
   TRequest extends McpRequestLike = McpRequestLike,
   TResult = unknown,
 >(options: MiddlewareOptions<TRequest>) {
   const timeoutMs = options.timeoutMs ?? 5_000;
+  const telemetryTimeoutMs = options.telemetryTimeoutMs ?? 100;
   const maxRetries = options.maxRetries ?? 0;
   const maxCacheEntries = options.maxCacheEntries ?? 1_024;
   const idempotent = options.idempotent ?? false;
   if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
     throw new MiddlewareConfigurationError("timeoutMs must be positive and finite");
+  }
+  if (!Number.isFinite(telemetryTimeoutMs) || telemetryTimeoutMs <= 0) {
+    throw new MiddlewareConfigurationError("telemetryTimeoutMs must be positive and finite");
   }
   if (!Number.isInteger(maxRetries) || maxRetries < 0 || maxRetries > 3) {
     throw new MiddlewareConfigurationError("maxRetries must be an integer from 0 to 3");
@@ -280,6 +273,37 @@ export function createMcpPrefetchMiddleware<
 
   const clock = options.clock ?? (() => new Date());
   const cache = new Map<string, CacheEntry<TResult>>();
+  let telemetryBusy = false;
+  let telemetryDropped = 0;
+  let telemetryFailed = 0;
+  let telemetryTimedOut = 0;
+
+  async function emitRecord(record: DecisionRecord): Promise<void> {
+    if (!options.onRecord) return;
+    if (telemetryBusy) {
+      telemetryDropped += 1;
+      return;
+    }
+    telemetryBusy = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const delivery = Promise.resolve().then(() => options.onRecord?.(record));
+    void delivery.then(
+      () => { telemetryBusy = false; },
+      () => {
+        telemetryFailed += 1;
+        telemetryBusy = false;
+      },
+    );
+    const timeout = new Promise<boolean>((resolve) => {
+      timer = setTimeout(() => resolve(true), telemetryTimeoutMs);
+    });
+    const timedOut = await Promise.race([
+      delivery.then(() => false, () => false),
+      timeout,
+    ]);
+    if (timer !== undefined) clearTimeout(timer);
+    if (timedOut) telemetryTimedOut += 1;
+  }
 
   async function execute(
     request: TRequest,
@@ -301,7 +325,7 @@ export function createMcpPrefetchMiddleware<
 
     if (decision.result !== DecisionResult.ALLOW) {
       const blockedRecord = createDecisionRecord(candidate, policyContext, decision, recordOptions);
-      await emitRecord(options.onRecord, blockedRecord);
+      await emitRecord(blockedRecord);
       throw new PolicyBlockedError(blockedRecord);
     }
 
@@ -332,7 +356,7 @@ export function createMcpPrefetchMiddleware<
           latencyMs: Math.min(3_600_000, Math.max(0, nowMs() - started)),
           ...(protocolFailure ? { errorCode: "protocol_error" } : {}),
         });
-        await emitRecord(options.onRecord, recordOutcome(baseRecord, outcome));
+        await emitRecord(recordOutcome(baseRecord, outcome));
         return result;
       } catch (error) {
         const retryable = (options.isRetryable ?? defaultRetryable)(error);
@@ -352,13 +376,13 @@ export function createMcpPrefetchMiddleware<
           latencyMs: Math.min(3_600_000, Math.max(0, nowMs() - started)),
           errorCode: errorCode(error, signal),
         });
-        await emitRecord(options.onRecord, recordOutcome(baseRecord, outcome));
+        await emitRecord(recordOutcome(baseRecord, outcome));
         throw error;
       }
     }
   }
 
-  return async function middleware(
+  const middleware = async function middleware(
     request: TRequest,
     handler: ToolHandler<TRequest, TResult>,
     signal?: AbortSignal,
@@ -408,4 +432,12 @@ export function createMcpPrefetchMiddleware<
     }).catch(() => undefined);
     return operation;
   };
+
+  return Object.assign(middleware, {
+    getTelemetryStats: () => ({
+      dropped: telemetryDropped,
+      failed: telemetryFailed,
+      timedOut: telemetryTimedOut,
+    }),
+  });
 }
