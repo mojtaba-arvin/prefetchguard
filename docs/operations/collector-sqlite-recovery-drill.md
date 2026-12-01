@@ -45,6 +45,12 @@ The script preserves the source database, backup, restored database, and a JSON 
 
 The script is a baseline correctness drill, not a complete fault-injection suite. Additional controlled runs should cover larger datasets, slow storage, disk-full/read-only filesystems, interrupted backup, missing/corrupt backup, and destination-exists behavior. The built-in close/reopen check validates ordinary process-restart persistence, but does not simulate abrupt process kill, kernel crash, power loss, or filesystem corruption. Document failures and inconclusive runs.
 
+## Automated backup-write failure injection
+
+The collector API test suite includes a POSIX-only `RLIMIT_FSIZE` subprocess test. It populates a source database, caps the child process's maximum file size at 1 MiB, ignores `SIGXFSZ` so SQLite reports the write failure, and attempts an online backup. The test requires the backup operation to fail without publishing a destination snapshot, remove its temporary file, and leave the original source queryable with `PRAGMA integrity_check = ok`.
+
+This is a deterministic per-process file-size-limit simulation, not physical filesystem `ENOSPC`, a read-only remount, abrupt process termination, kernel crash, power loss, or filesystem corruption. It complements (but does not replace) the operator's target-filesystem fault-injection procedure. The test is skipped on non-POSIX platforms.
+
 ## Required report metadata
 
 For each accepted drill artifact, record:
