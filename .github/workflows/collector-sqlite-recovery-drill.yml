@@ -1,0 +1,46 @@
+name: Collector SQLite Recovery Drill
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "services/collector/scripts/recovery_drill.py"
+      - "services/collector/src/prefetchguard_collector/storage.py"
+      - "services/collector/tests/test_archive.py"
+      - "docs/operations/collector-sqlite-recovery-drill.md"
+      - ".github/workflows/collector-sqlite-recovery-drill.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: collector-recovery-drill-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sqlite-recovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install collector
+        run: python -m pip install -e "services/collector[test]"
+      - name: Run synthetic concurrent backup/restore drill
+        run: |
+          mkdir -p artifacts
+          python services/collector/scripts/recovery_drill.py \
+            --events-per-tenant 100 \
+            --tenants 3 \
+            --output-dir artifacts/sqlite-recovery
+      - name: Upload recovery report and database artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: collector-recovery-${{ github.sha }}
+          path: |
+            artifacts/sqlite-recovery/recovery-report.json
+          if-no-files-found: warn
+          retention-days: 30
