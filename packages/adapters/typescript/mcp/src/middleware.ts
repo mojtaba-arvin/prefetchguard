@@ -493,10 +493,6 @@ export function createMcpPrefetchMiddleware<
       entries: cache.size,
       inFlight: [...cache.values()].filter((entry) => !entry.settled && Boolean(entry.promise)).length,
       settled: [...cache.values()].filter((entry) => entry.settled).length,
-      keys: [...cache.keys()],
-      states: [...cache.entries()].map(([key, entry]) => ({
-        key, settled: entry.settled, hasPromise: Boolean(entry.promise),
-      })),
     }),
   });
 }
