@@ -66,3 +66,8 @@ curl -H "Authorization: Bearer $PREFETCHGUARD_API_TOKEN" \
 ## Boundaries
 
 The default ASGI entrypoint remains a local-first single-token deployment. The new principal and tenant-scoped storage interfaces are foundations for an opt-in production profile, not proof of complete multi-tenant isolation across every deployment path. Role administration, token lifecycle integration, export/administrative authorization, HA, archival, backup/restore, retention/deletion guarantees, load/failure qualification, and operational SLOs remain separate acceptance work under #189.
+
+
+## Upgrade from collector 1.x
+
+Collector package 2.0.0 changes the Python authentication-hook and storage-backend contracts to require tenant-scoped principals and storage operations. Existing custom hooks/backends must be migrated before upgrading. The built-in SQLite store migrates existing rows to tenant `local`; take and verify a backup first. Follow [the 2.0.0 migration guide](../../docs/migrations/collector-2.0.0.md). The HTTP event envelope remains version 1.0.0 and does not accept a client-supplied tenant ID.
