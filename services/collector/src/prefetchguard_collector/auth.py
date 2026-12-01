@@ -6,7 +6,9 @@ from dataclasses import dataclass
 import re
 
 _IDENTIFIER = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
-KNOWN_PERMISSIONS = frozenset({"events:ingest", "events:read", "identity:admin"})
+KNOWN_PERMISSIONS = frozenset(
+    {"events:ingest", "events:read", "events:export", "events:import", "identity:admin"}
+)
 
 
 @dataclass(frozen=True)
