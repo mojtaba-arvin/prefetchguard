@@ -1,13 +1,28 @@
-"""Tenant-scoped SQLite storage interface for privacy-filtered decision events."""
+"""Tenant-scoped SQLite storage with a local-only legacy adapter."""
 from __future__ import annotations
 
 import json
 import sqlite3
 from threading import RLock
-from typing import Any, Protocol
+from typing import Any, Protocol, overload
 
 
 class EventStore(Protocol):
+    """Legacy single-tenant storage contract retained for local deployments."""
+
+    def put(self, event_id: str, decision_record: dict[str, Any]) -> bool: ...
+    def query(
+        self, *, limit: int, offset: int, policy_id: str | None = None,
+        decision_result: str | None = None,
+    ) -> tuple[list[dict[str, Any]], int]: ...
+    def health(self) -> bool: ...
+
+
+class TenantEventStore(Protocol):
+    """Storage contract that enforces tenant scope on every data operation."""
+
+    tenant_scoped: bool
+
     def put(self, tenant_id: str, event_id: str, decision_record: dict[str, Any]) -> bool: ...
     def query(
         self, tenant_id: str, *, limit: int, offset: int, policy_id: str | None = None,
@@ -16,13 +31,55 @@ class EventStore(Protocol):
     def health(self) -> bool: ...
 
 
+class LocalOnlyEventStoreAdapter:
+    """Safely adapts a legacy EventStore without pretending it is multi-tenant."""
+
+    tenant_scoped = True
+
+    def __init__(self, legacy_store: EventStore) -> None:
+        self._legacy_store = legacy_store
+
+    @staticmethod
+    def _require_local(tenant_id: str) -> None:
+        if tenant_id != "local":
+            raise PermissionError("legacy EventStore supports only the local tenant")
+
+    def put(
+        self, tenant_id: str, event_id: str, decision_record: dict[str, Any]
+    ) -> bool:
+        self._require_local(tenant_id)
+        return self._legacy_store.put(event_id, decision_record)
+
+    def query(
+        self,
+        tenant_id: str,
+        *,
+        limit: int,
+        offset: int,
+        policy_id: str | None = None,
+        decision_result: str | None = None,
+    ) -> tuple[list[dict[str, Any]], int]:
+        self._require_local(tenant_id)
+        return self._legacy_store.query(
+            limit=limit,
+            offset=offset,
+            policy_id=policy_id,
+            decision_result=decision_result,
+        )
+
+    def health(self) -> bool:
+        return self._legacy_store.health()
+
+
 class SQLiteEventStore:
-    """Durable local backend with tenant-scoped idempotency and indexed queries.
+    """Durable SQLite backend with tenant-scoped idempotency and indexed queries.
 
     Existing single-tenant databases are migrated into the explicit local
-    tenant. This preserves existing local deployments without trusting request
-    metadata to establish tenant identity.
+    tenant. The two-argument put and keyword-only query call forms are retained
+    as local-only compatibility shims for existing 1.x callers.
     """
+
+    tenant_scoped = True
 
     def __init__(self, database_path: str = "prefetchguard-events.sqlite3") -> None:
         self.database_path = database_path
@@ -86,11 +143,35 @@ class SQLiteEventStore:
         )
         self._connection.execute("DROP TABLE events_legacy_local")
 
+    @overload
+    def put(self, event_id: str, decision_record: dict[str, Any]) -> bool: ...
+
+    @overload
     def put(
         self, tenant_id: str, event_id: str, decision_record: dict[str, Any]
+    ) -> bool: ...
+
+    def put(
+        self,
+        tenant_id_or_event_id: str,
+        event_id_or_record: str | dict[str, Any],
+        decision_record: dict[str, Any] | None = None,
     ) -> bool:
-        decision = decision_record["decision"]
-        policy = decision_record["policyContext"]
+        if decision_record is None:
+            tenant_id = "local"
+            event_id = tenant_id_or_event_id
+            if not isinstance(event_id_or_record, dict):
+                raise TypeError("legacy put requires a decision record")
+            record = event_id_or_record
+        else:
+            tenant_id = tenant_id_or_event_id
+            if not isinstance(event_id_or_record, str):
+                raise TypeError("tenant-scoped put requires an event ID")
+            event_id = event_id_or_record
+            record = decision_record
+
+        decision = record["decision"]
+        policy = record["policyContext"]
         with self._lock:
             cursor = self._connection.execute(
                 """
@@ -103,8 +184,8 @@ class SQLiteEventStore:
                     event_id,
                     policy["policyId"],
                     decision["result"],
-                    decision_record["occurredAt"],
-                    json.dumps(decision_record, sort_keys=True, separators=(",", ":")),
+                    record["occurredAt"],
+                    json.dumps(record, sort_keys=True, separators=(",", ":")),
                 ),
             )
             self._connection.commit()
@@ -112,7 +193,7 @@ class SQLiteEventStore:
 
     def query(
         self,
-        tenant_id: str,
+        tenant_id: str = "local",
         *,
         limit: int,
         offset: int,
