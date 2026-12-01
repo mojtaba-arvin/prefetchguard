@@ -37,8 +37,13 @@ class PostgresEventStore:
             or not math.isfinite(pool_timeout)
             or not 0 < pool_timeout <= 60
         ):
-            raise ValueError("pool_timeout must be greater than 0 and at most 60 seconds")
-        if type(statement_timeout_ms) is not int or not 1 <= statement_timeout_ms <= 120000:
+            raise ValueError(
+                "pool_timeout must be greater than 0 and at most 60 seconds"
+            )
+        if (
+            type(statement_timeout_ms) is not int
+            or not 1 <= statement_timeout_ms <= 120000
+        ):
             raise ValueError("statement_timeout_ms must be between 1 and 120000")
         try:
             import psycopg
@@ -84,7 +89,9 @@ class PostgresEventStore:
                 raise RuntimeError("PostgreSQL storage initialization failed") from exc
             raise
 
-    def _set_transaction_context(self, connection, tenant_id: str | None = None) -> None:
+    def _set_transaction_context(
+        self, connection, tenant_id: str | None = None
+    ) -> None:
         connection.execute(
             "SELECT set_config('statement_timeout', %s, true)",
             (f"{self._statement_timeout_ms}ms",),
@@ -143,11 +150,13 @@ class PostgresEventStore:
                 )
                 connection.execute(
                     "CREATE INDEX IF NOT EXISTS events_tenant_policy_idx "
-                    "ON events (tenant_id, policy_id, occurred_at_epoch_us DESC, event_id ASC)"
+                    "ON events (tenant_id, policy_id, "
+                    "occurred_at_epoch_us DESC, event_id ASC)"
                 )
                 connection.execute(
                     "CREATE INDEX IF NOT EXISTS events_tenant_result_idx "
-                    "ON events (tenant_id, decision_result, occurred_at_epoch_us DESC, event_id ASC)"
+                    "ON events (tenant_id, decision_result, "
+                    "occurred_at_epoch_us DESC, event_id ASC)"
                 )
                 connection.execute(
                     "CREATE INDEX IF NOT EXISTS events_tenant_time_idx "
@@ -166,22 +175,31 @@ class PostgresEventStore:
                     raise RuntimeError(
                         "PostgreSQL schema role must not be superuser or BYPASSRLS"
                     )
-                connection.execute(
+                existing_policy = connection.execute(
                     """
-                    DO $$
-                    BEGIN
-                        IF NOT EXISTS (
-                            SELECT 1 FROM pg_policies
-                            WHERE schemaname = current_schema()
-                              AND tablename = 'events'
-                              AND policyname = 'prefetchguard_tenant_isolation'
-                        ) THEN
-                            EXECUTE 'CREATE POLICY prefetchguard_tenant_isolation ON events USING (tenant_id = current_setting(''prefetchguard.tenant_id'', true)) WITH CHECK (tenant_id = current_setting(''prefetchguard.tenant_id'', true))';
-                        END IF;
-                    END;
-                    $$
+                    SELECT 1
+                    FROM pg_policies
+                    WHERE schemaname = current_schema()
+                      AND tablename = 'events'
+                      AND policyname = 'prefetchguard_tenant_isolation'
                     """
-                )
+                ).fetchone()
+                if existing_policy is None:
+                    connection.execute(
+                        """
+                        CREATE POLICY prefetchguard_tenant_isolation ON events
+                        USING (
+                            tenant_id = current_setting(
+                                'prefetchguard.tenant_id', true
+                            )
+                        )
+                        WITH CHECK (
+                            tenant_id = current_setting(
+                                'prefetchguard.tenant_id', true
+                            )
+                        )
+                        """
+                    )
                 self._verify_rls_policy(connection)
 
     @staticmethod
@@ -210,8 +228,38 @@ class PostgresEventStore:
               AND tablename = 'events'
             """
         ).fetchone()[0]
+        columns = {
+            row[0]
+            for row in connection.execute(
+                """
+                SELECT column_name
+                FROM information_schema.columns
+                WHERE table_schema = current_schema()
+                  AND table_name = 'events'
+                """
+            ).fetchall()
+        }
+        required_columns = {
+            "tenant_id",
+            "event_id",
+            "policy_id",
+            "decision_result",
+            "occurred_at",
+            "occurred_at_epoch_us",
+            "payload",
+        }
+        primary_key = connection.execute(
+            """
+            SELECT pg_get_constraintdef(oid)
+            FROM pg_constraint
+            WHERE conrelid = to_regclass('events') AND contype = 'p'
+            """
+        ).fetchone()
         if (
             rls != (True, True)
+            or not required_columns.issubset(columns)
+            or primary_key is None
+            or primary_key[0].replace(" ", "") != "PRIMARYKEY(tenant_id,event_id)"
             or policy_count != 1
             or policy is None
             or "tenant_id" not in (policy[0] or "")
@@ -409,7 +457,12 @@ class PostgresEventStore:
         stats = self._pool.get_stats()
         return {
             key: int(stats.get(key, 0) or 0)
-            for key in ("pool_size", "pool_available", "requests_waiting", "requests_queued")
+            for key in (
+                "pool_size",
+                "pool_available",
+                "requests_waiting",
+                "requests_queued",
+            )
         }
 
     def close(self) -> None:
