@@ -1,6 +1,8 @@
 """Fake retriever tests for the optional LangChain governance adapter."""
 
 import asyncio
+import threading
+import time
 import unittest
 from datetime import datetime, timezone
 from unittest.mock import patch
@@ -57,6 +59,11 @@ class LangChainAdapterTests(unittest.TestCase):
         records = []
         references = []
         sequence = iter(f"adapter-id-{index}" for index in range(10))
+        record_sink = kwargs.pop("on_record", records.append)
+        reference_sink = kwargs.pop(
+            "on_resource_references",
+            lambda decision_id, entities: references.append((decision_id, entities)),
+        )
         adapter = LangChainPrefetchAdapter(
             retriever,
             lambda _candidate, _policy: Decision(
@@ -66,10 +73,8 @@ class LangChainAdapterTests(unittest.TestCase):
             ),
             clock=lambda: datetime(2026, 1, 15, 10, 0, tzinfo=timezone.utc),
             id_provider=lambda: next(sequence),
-            on_record=records.append,
-            on_resource_references=lambda decision_id, entities: references.append(
-                (decision_id, entities)
-            ),
+            on_record=record_sink,
+            on_resource_references=reference_sink,
             **kwargs,
         )
         return adapter, retriever, records, references
@@ -139,6 +144,114 @@ class LangChainAdapterTests(unittest.TestCase):
             adapter.invoke(candidate(), policy_context(), fail)
         self.assertEqual(records[0].outcome.status, OutcomeStatus.FAILED)
         self.assertEqual(records[0].outcome.error_code, "adapter_error")
+
+    def test_sync_telemetry_callback_is_bounded_and_saturation_is_counted(self):
+        entered = threading.Event()
+        release = threading.Event()
+
+        def slow_sink(_record):
+            entered.set()
+            release.wait()
+
+        adapter, _retriever, _records, _refs = self.make_adapter(
+            on_record=slow_sink,
+            telemetry_timeout_seconds=0.01,
+        )
+        started = time.monotonic()
+        adapter.invoke(candidate(), policy_context(), lambda: ["primary-result"])
+        elapsed = time.monotonic() - started
+        self.assertLess(elapsed, 0.2)
+        self.assertTrue(entered.wait(0.2))
+
+        adapter.invoke(candidate(), policy_context(), lambda: ["second-result"])
+        self.assertEqual(adapter.telemetry_timed_out_count, 1)
+        self.assertEqual(adapter.telemetry_dropped_count, 1)
+        release.set()
+
+    def test_sync_telemetry_exception_is_counted_without_changing_result(self):
+        def broken_sink(_record):
+            raise RuntimeError("collector unavailable")
+
+        adapter, _retriever, _records, _refs = self.make_adapter(
+            on_record=broken_sink,
+            telemetry_timeout_seconds=0.2,
+        )
+        self.assertEqual(
+            adapter.invoke(candidate(), policy_context(), lambda: ["retrieved"]),
+            ["retrieved"],
+        )
+        self.assertEqual(adapter.telemetry_failed_count, 1)
+
+    def test_async_telemetry_callback_is_bounded_and_saturation_is_counted(self):
+        async def run():
+            entered = asyncio.Event()
+            release = asyncio.Event()
+
+            async def slow_sink(_record):
+                entered.set()
+                await release.wait()
+
+            adapter, _retriever, _records, _refs = self.make_adapter(
+                on_record=slow_sink,
+                telemetry_timeout_seconds=0.01,
+            )
+            result = await adapter.ainvoke(
+                candidate(), policy_context(), lambda: _async_value(["primary-result"])
+            )
+            self.assertEqual(result, ["primary-result"])
+            await entered.wait()
+            await adapter.ainvoke(
+                candidate(), policy_context(), lambda: _async_value(["second-result"])
+            )
+            self.assertEqual(adapter.telemetry_timed_out_count, 1)
+            self.assertEqual(adapter.telemetry_dropped_count, 1)
+            release.set()
+            await asyncio.sleep(0)
+
+        asyncio.run(run())
+
+    def test_async_telemetry_exception_is_counted_without_changing_result(self):
+        async def run():
+            async def broken_sink(_record):
+                raise RuntimeError("collector unavailable")
+
+            adapter, _retriever, _records, _refs = self.make_adapter(
+                on_record=broken_sink,
+                telemetry_timeout_seconds=0.2,
+            )
+            result = await adapter.ainvoke(
+                candidate(), policy_context(), lambda: _async_value(["retrieved"])
+            )
+            self.assertEqual(result, ["retrieved"])
+            self.assertEqual(adapter.telemetry_failed_count, 1)
+
+        asyncio.run(run())
+
+    def test_denied_async_call_remains_denied_when_telemetry_hangs(self):
+        async def run():
+            entered = asyncio.Event()
+            release = asyncio.Event()
+
+            async def slow_sink(_record):
+                entered.set()
+                await release.wait()
+
+            adapter, retriever, _records, _refs = self.make_adapter(
+                decision="deny",
+                on_record=slow_sink,
+                telemetry_timeout_seconds=0.01,
+            )
+            with self.assertRaises(PolicyBlockedError):
+                await adapter.ainvoke(
+                    candidate(), policy_context(), lambda: _async_value(["must-not-run"])
+                )
+            self.assertTrue(entered.is_set())
+            self.assertEqual(retriever.calls, 0)
+            self.assertEqual(adapter.telemetry_timed_out_count, 1)
+            release.set()
+            await asyncio.sleep(0)
+
+        asyncio.run(run())
 
     def test_async_success_and_timeout_are_recorded(self):
         async def run_success():

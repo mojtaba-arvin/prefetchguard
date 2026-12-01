@@ -277,3 +277,70 @@ test("invalid speculative metadata fails before invoking the handler", async () 
   );
   assert.equal(called, false);
 });
+
+
+test("slow telemetry callbacks are bounded and backlog drops are observable", async () => {
+  let release;
+  let entered = false;
+  const middleware = createMcpPrefetchMiddleware(fixedOptions({
+    telemetryTimeoutMs: 10,
+    onRecord: () => {
+      entered = true;
+      return new Promise((resolve) => { release = resolve; });
+    },
+  }));
+
+  const first = await middleware(request("telemetry-first"), async () => "primary-result");
+  assert.equal(first, "primary-result");
+  assert.equal(entered, true);
+  assert.deepEqual(middleware.getTelemetryStats(), { dropped: 0, failed: 0, timedOut: 1 });
+
+  const second = await middleware(request("telemetry-second"), async () => "second-result");
+  assert.equal(second, "second-result");
+  assert.deepEqual(middleware.getTelemetryStats(), { dropped: 1, failed: 0, timedOut: 1 });
+
+  release();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+});
+
+test("denied MCP calls remain denied when telemetry callback never resolves", async () => {
+  let called = false;
+  const middleware = createMcpPrefetchMiddleware(fixedOptions({
+    evaluate: () => decision(DecisionResult.DENY),
+    telemetryTimeoutMs: 10,
+    onRecord: () => new Promise(() => undefined),
+  }));
+
+  await assert.rejects(
+    middleware(request("denied-with-hung-telemetry"), async () => {
+      called = true;
+      return "must-not-run";
+    }),
+    PolicyBlockedError,
+  );
+  assert.equal(called, false);
+  assert.deepEqual(middleware.getTelemetryStats(), { dropped: 0, failed: 0, timedOut: 1 });
+});
+
+test("telemetry timeout must be positive and finite", () => {
+  assert.throws(
+    () => createMcpPrefetchMiddleware(fixedOptions({ telemetryTimeoutMs: 0 })),
+    MiddlewareConfigurationError,
+  );
+  assert.throws(
+    () => createMcpPrefetchMiddleware(fixedOptions({ telemetryTimeoutMs: Number.POSITIVE_INFINITY })),
+    MiddlewareConfigurationError,
+  );
+});
+
+
+test("telemetry sink errors are counted without changing the tool result", async () => {
+  const middleware = createMcpPrefetchMiddleware(fixedOptions({
+    onRecord: () => {
+      throw new Error("collector unavailable");
+    },
+  }));
+  const result = await middleware(request("telemetry-failure"), async () => "tool-result");
+  assert.equal(result, "tool-result");
+  assert.deepEqual(middleware.getTelemetryStats(), { dropped: 0, failed: 1, timedOut: 0 });
+});

@@ -29,6 +29,7 @@ const middleware = createMcpPrefetchMiddleware({
     });
   },
   timeoutMs: 3000,
+  telemetryTimeoutMs: 100,
   maxRetries: 1,
   idempotent: true, // only when the underlying tool is truly idempotent
   onRecord: async (record) => {
@@ -44,6 +45,12 @@ const result = await middleware(mcpRequest, (request, { signal }) =>
 Only requests explicitly marked with `_meta.prefetchguard.speculative === true` are evaluated. Non-speculative calls pass through unchanged. Candidate and policy context metadata are validated with the bundled core classes. The policy evaluator is injected; this adapter does not invent policy semantics.
 
 A deny or defer decision emits a decision record and throws `PolicyBlockedError` without invoking the tool handler. Allowed calls receive an adapter action and one final outcome record. Success is `hit`; returned MCP error results are recorded as `failed/protocol_error`; timeouts, cancellation and thrown errors have distinct outcomes.
+
+## Telemetry isolation
+
+The `onRecord` sink is best-effort and cannot hold the governed tool result indefinitely. `telemetryTimeoutMs` defaults to 100 ms. At most one telemetry callback is in flight per middleware instance; if it is still pending, subsequent records are dropped rather than queued without bound. A callback that times out may complete later. This is not durable delivery or an at-least-once guarantee.
+
+Inspect `middleware.getTelemetryStats()` for monotonic `dropped`, `failed`, and `timedOut` counters. Callback failure, timeout, or saturation never changes the already-made allow/deny decision or the tool result. Prefer a lightweight callback that enqueues into an application-owned bounded exporter.
 
 ## Safety and idempotency
 
