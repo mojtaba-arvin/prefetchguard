@@ -31,7 +31,7 @@ python services/collector/scripts/recovery_drill.py \
   --output-dir /tmp/prefetchguard-recovery-drill
 ~~~
 
-The drill starts one writer per tenant, synchronizes after each tenant's first committed event, and creates a SQLite online backup while the remaining writers are active. The store's process-local lock serializes backup with writes. It then waits for all writers, restores the backup to a new path, verifies SQLite integrity, and compares per-tenant backup counts against final source counts. The first event for each tenant must be present in the backup; later writes may or may not be included depending on lock acquisition order.
+The drill starts one writer per tenant, synchronizes after each tenant has committed half of its configured event set, and creates a SQLite online backup while the remaining writers are active. The store's process-local lock serializes backup with writes. It then waits for all writers, restores the backup to a new path, verifies SQLite integrity, and compares per-tenant backup counts against final source counts. At least the checkpoint half of each tenant's events must be present in the backup; later writes may or may not be included depending on lock acquisition order.
 
 The script preserves the source database, backup, restored database, and a JSON report in the output directory. It reports environment metadata, workload, backup/restore duration, backup size, completed writer counts, per-tenant snapshot/final counts, and integrity result.
 
