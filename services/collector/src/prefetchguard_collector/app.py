@@ -216,7 +216,12 @@ def create_app(
     @app.post("/v1/events:batch")
     async def ingest_batch(request: Request):
         principal = await authorize(request, _INGEST_PERMISSION)
-        content_type = request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+        content_type = (
+            request.headers.get("content-type", "")
+            .split(";", 1)[0]
+            .strip()
+            .lower()
+        )
         if content_type != "application/json":
             raise _api_error(415, "unsupported_media_type")
         body = await bounded_body(request)
@@ -333,10 +338,16 @@ def create_app(
             raise _api_error(404, "admin_not_enabled")
         actor = await authorize(request, "identity:admin")
         registry = admin_service()
-        payload = await admin_payload(request, {"issuer", "subject", "tenantId", "role"})
+        payload = await admin_payload(
+            request, {"issuer", "subject", "tenantId", "role"}
+        )
         changed = admin_mutation(
             lambda: registry.revoke_role(
-                actor, payload["issuer"], payload["subject"], payload["tenantId"], payload["role"]
+                actor,
+                payload["issuer"],
+                payload["subject"],
+                payload["tenantId"],
+                payload["role"],
             )
         )
         return {"changed": changed}
