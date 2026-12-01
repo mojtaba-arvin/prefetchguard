@@ -332,3 +332,15 @@ test("telemetry timeout must be positive and finite", () => {
     MiddlewareConfigurationError,
   );
 });
+
+
+test("telemetry sink errors are counted without changing the tool result", async () => {
+  const middleware = createMcpPrefetchMiddleware(fixedOptions({
+    onRecord: () => {
+      throw new Error("collector unavailable");
+    },
+  }));
+  const result = await middleware(request("telemetry-failure"), async () => "tool-result");
+  assert.equal(result, "tool-result");
+  assert.deepEqual(middleware.getTelemetryStats(), { dropped: 0, failed: 1, timedOut: 0 });
+});
