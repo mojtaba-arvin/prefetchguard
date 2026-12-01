@@ -403,8 +403,8 @@ Use separate database roles. The schema/migration role must be non-superuser and
 A controlled migration bootstrap (run as a database administrator, substitute managed secrets, and use TLS/verified CA settings in production):
 
 ```sql
-CREATE ROLE prefetchguard_migrator LOGIN NOSUPERUSER NOBYPASSRLS;
-CREATE ROLE prefetchguard_app LOGIN NOSUPERUSER NOBYPASSRLS;
+CREATE ROLE prefetchguard_migrator LOGIN PASSWORD '<managed-migration-secret>' NOSUPERUSER NOBYPASSRLS;
+CREATE ROLE prefetchguard_app LOGIN PASSWORD '<managed-runtime-secret>' NOSUPERUSER NOBYPASSRLS;
 GRANT CONNECT ON DATABASE prefetchguard TO prefetchguard_migrator, prefetchguard_app;
 GRANT USAGE, CREATE ON SCHEMA public TO prefetchguard_migrator;
 GRANT USAGE ON SCHEMA public TO prefetchguard_app;
