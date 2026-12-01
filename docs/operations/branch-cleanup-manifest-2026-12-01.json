@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
   "repository": "mojtaba-arvin/prefetchguard",
-  "snapshotAt": "2026-12-01T22:28:00+04:00",
-  "snapshotMainSha": "49758245a82f4007de310ffc7ecf5b94456ab013",
+  "snapshotAt": "2026-12-01T22:48:00+04:00",
+  "snapshotMainSha": "aa493b7f3c2abb231115f09cbf29e50519d49a50",
   "inventory": {
-    "branchRefs": 84,
+    "branchRefs": 85,
     "cleanupCandidatesPresent": 60,
     "previouslyAbsentCandidates": 7,
     "preservedLegacyBranches": 19,
-    "supersededTemporaryBranches": 4,
+    "supersededTemporaryBranches": 5,
     "protectedMain": true
   },
   "releaseTags": {
@@ -459,6 +459,12 @@
       "expectedSha": "655f172234d68cfc1468f9c096fab23ce1baa9f2",
       "proof": "superseded-closed-pr-branch",
       "source": "Closed PR #231 without merge because its history contained a nonconforming commit subject. Its only changes are the branch-cleanup manifest and audit; those exact file contents are copied into replacement PR #234."
+    },
+    {
+      "ref": "docs/issue-241-ha-storage-architecture",
+      "expectedSha": "6e8b542ea054c72b60001b11018fd3f4f8011122",
+      "proof": "superseded-closed-pr-branch",
+      "source": "Closed PR #242 was recreated as merged PR #244 with lowercase Conventional Commit subjects. The exact ADR-010 blob SHA b11443d02a6bebac868ea48425760743d94062fb and architecture-decisions.md blob SHA f7dd198b5935af8eab6f7736917ee35d8c373cf3 match main; this branch contains no unique file content."
     }
   ]
 }
