@@ -1,14 +1,24 @@
 """Tenant-scoped SQLite storage with a local-only legacy adapter."""
 from __future__ import annotations
 
+import hashlib
 import json
 import os
+import re
+import shutil
 import sqlite3
 import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 from threading import RLock
 from typing import Any, Protocol, overload
+
+from .auth import Principal
+from .schemas import DECISION_RECORD_VALIDATOR
+
+
+_EVENT_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
+_ARCHIVE_VERSION = "1.0.0"
 
 
 def _timestamp_to_epoch_us(value: str) -> int:
@@ -68,6 +78,55 @@ def _atomic_backup(source: sqlite3.Connection, destination_path: str | Path) -> 
                 os.unlink(temporary_path + suffix)
             except FileNotFoundError:
                 pass
+
+
+def _archive_line(value: dict[str, Any]) -> str:
+    return json.dumps(value, sort_keys=True, separators=(",", ":")) + "\n"
+
+
+def _parse_archive_manifest(line: str) -> dict[str, Any]:
+    try:
+        manifest = json.loads(line)
+    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+        raise ValueError("invalid archive manifest JSON") from exc
+    if (
+        not isinstance(manifest, dict)
+        or set(manifest) != {"archiveVersion", "tenantId", "recordCount", "sha256"}
+        or manifest.get("archiveVersion") != _ARCHIVE_VERSION
+        or not isinstance(manifest.get("tenantId"), str)
+        or not _EVENT_ID.fullmatch(manifest["tenantId"])
+        or isinstance(manifest.get("recordCount"), bool)
+        or not isinstance(manifest.get("recordCount"), int)
+        or manifest["recordCount"] < 0
+        or not isinstance(manifest.get("sha256"), str)
+        or not re.fullmatch(r"[0-9a-f]{64}", manifest["sha256"])
+    ):
+        raise ValueError("invalid archive manifest fields")
+    if line != _archive_line(manifest):
+        raise ValueError("archive manifest is not canonical")
+    return manifest
+
+
+def _parse_archive_record(line: str) -> tuple[dict[str, Any], str, tuple[int, str]]:
+    try:
+        record = json.loads(line)
+    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+        raise ValueError("invalid archive record JSON") from exc
+    if (
+        not isinstance(record, dict)
+        or set(record) != {"eventId", "decisionRecord"}
+        or not isinstance(record.get("eventId"), str)
+        or not _EVENT_ID.fullmatch(record["eventId"])
+        or not isinstance(record.get("decisionRecord"), dict)
+    ):
+        raise ValueError("invalid archive record envelope")
+    if list(DECISION_RECORD_VALIDATOR.iter_errors(record["decisionRecord"])):
+        raise ValueError("archive contains an invalid decision record")
+    canonical = _archive_line(record)
+    if line != canonical:
+        raise ValueError("archive record is not canonical")
+    sort_key = (_timestamp_to_epoch_us(record["decisionRecord"]["occurredAt"]), record["eventId"])
+    return record, canonical, sort_key
 
 
 class EventStore(Protocol):
@@ -319,6 +378,199 @@ class SQLiteEventStore:
             {"eventId": event_id, "decisionRecord": json.loads(payload)}
             for event_id, payload in rows
         ], total
+
+    @staticmethod
+    def _require_archive_permission(
+        actor: Principal, tenant_id: str, permission: str
+    ) -> None:
+        if (
+            not isinstance(actor, Principal)
+            or actor.tenant_id != tenant_id
+            or not actor.allows(permission)
+        ):
+            raise PermissionError(f"{permission} permission for this tenant is required")
+
+    def export_tenant_archive(
+        self, actor: Principal, tenant_id: str, archive_path: str | Path
+    ) -> dict[str, Any]:
+        """Export one tenant's validated metadata to a deterministic JSONL archive.
+
+        This trusted maintenance method is not an HTTP endpoint. Callers that
+        expose export remotely must enforce a dedicated events:export permission.
+        """
+        self._require_archive_permission(actor, tenant_id, "events:export")
+        if not isinstance(tenant_id, str) or not _EVENT_ID.fullmatch(tenant_id):
+            raise ValueError("invalid tenant_id")
+        destination = Path(archive_path).expanduser()
+        if str(destination) == ":memory:":
+            raise ValueError("archive destination must be a filesystem path")
+        if destination.exists():
+            raise FileExistsError(destination)
+        if not destination.parent.is_dir():
+            raise FileNotFoundError(destination.parent)
+
+        data_fd, data_path = tempfile.mkstemp(
+            prefix=f".{destination.name}.", suffix=".records", dir=destination.parent
+        )
+        archive_fd = None
+        archive_temp_path = None
+        try:
+            archive_fd, archive_temp_path = tempfile.mkstemp(
+                prefix=f".{destination.name}.", suffix=".tmp", dir=destination.parent
+            )
+            digest = hashlib.sha256()
+            count = 0
+            data_file_handle = os.fdopen(data_fd, "w", encoding="utf-8", newline="")
+            data_fd = None
+            with data_file_handle as data_file:
+                with self._lock:
+                    rows = self._connection.execute(
+                        "SELECT event_id, payload FROM events WHERE tenant_id = ? "
+                        "ORDER BY occurred_at_epoch_us ASC, event_id ASC",
+                        (tenant_id,),
+                    )
+                    for event_id, payload in rows:
+                        record = {"eventId": event_id, "decisionRecord": json.loads(payload)}
+                        line = _archive_line(record)
+                        _parse_archive_record(line)
+                        data_file.write(line)
+                        digest.update(line.encode("utf-8"))
+                        count += 1
+            manifest = {
+                "archiveVersion": _ARCHIVE_VERSION,
+                "tenantId": tenant_id,
+                "recordCount": count,
+                "sha256": digest.hexdigest(),
+            }
+            archive_file_handle = os.fdopen(archive_fd, "w", encoding="utf-8", newline="")
+            archive_fd = None
+            with archive_file_handle as archive_file:
+                archive_file.write(_archive_line(manifest))
+                with open(data_path, "r", encoding="utf-8", newline="") as data_file:
+                    shutil.copyfileobj(data_file, archive_file)
+            # Atomic publication; an existing archive is never overwritten.
+            os.link(archive_temp_path, destination)
+            return manifest
+        finally:
+            if data_fd is not None:
+                os.close(data_fd)
+            if archive_fd is not None:
+                os.close(archive_fd)
+            for path in (data_path, archive_temp_path):
+                if path is None:
+                    continue
+                try:
+                    os.unlink(path)
+                except FileNotFoundError:
+                    pass
+
+    @staticmethod
+    def verify_tenant_archive(archive_path: str | Path) -> dict[str, Any]:
+        """Verify canonical encoding, schema, order, count, uniqueness, and digest."""
+        digest = hashlib.sha256()
+        count = 0
+        seen: set[str] = set()
+        previous_sort_key: tuple[int, str] | None = None
+        with open(Path(archive_path).expanduser(), "r", encoding="utf-8", newline="") as archive:
+            manifest_line = archive.readline()
+            if not manifest_line.endswith("\n"):
+                raise ValueError("archive manifest is truncated")
+            manifest = _parse_archive_manifest(manifest_line)
+            for line in archive:
+                if not line.endswith("\n"):
+                    raise ValueError("archive record is truncated")
+                record, canonical, sort_key = _parse_archive_record(line)
+                event_id = record["eventId"]
+                if event_id in seen:
+                    raise ValueError("archive contains a duplicate event ID")
+                if previous_sort_key is not None and sort_key < previous_sort_key:
+                    raise ValueError("archive records are not in canonical event order")
+                seen.add(event_id)
+                previous_sort_key = sort_key
+                digest.update(canonical.encode("utf-8"))
+                count += 1
+        if count != manifest["recordCount"] or digest.hexdigest() != manifest["sha256"]:
+            raise ValueError("archive count or checksum mismatch")
+        return manifest
+
+    def import_tenant_archive(
+        self, actor: Principal, archive_path: str | Path, target_tenant_id: str
+    ) -> dict[str, int | str]:
+        """Import an archive only into its original tenant, atomically and idempotently."""
+        self._require_archive_permission(actor, target_tenant_id, "events:import")
+        if not isinstance(target_tenant_id, str) or not _EVENT_ID.fullmatch(target_tenant_id):
+            raise ValueError("invalid target_tenant_id")
+        inserted = 0
+        duplicates = 0
+        digest = hashlib.sha256()
+        count = 0
+        seen: set[str] = set()
+        previous_sort_key: tuple[int, str] | None = None
+        with open(Path(archive_path).expanduser(), "r", encoding="utf-8", newline="") as archive:
+            manifest_line = archive.readline()
+            if not manifest_line.endswith("\n"):
+                raise ValueError("archive manifest is truncated")
+            manifest = _parse_archive_manifest(manifest_line)
+            if manifest["tenantId"] != target_tenant_id:
+                raise ValueError("cross-tenant archive import is prohibited")
+            with self._lock:
+                self._connection.execute("BEGIN IMMEDIATE")
+                try:
+                    for line in archive:
+                        if not line.endswith("\n"):
+                            raise ValueError("archive record is truncated")
+                        record, canonical, sort_key = _parse_archive_record(line)
+                        event_id = record["eventId"]
+                        decision_record = record["decisionRecord"]
+                        if event_id in seen:
+                            raise ValueError("archive contains a duplicate event ID")
+                        if previous_sort_key is not None and sort_key < previous_sort_key:
+                            raise ValueError("archive records are not in canonical event order")
+                        seen.add(event_id)
+                        previous_sort_key = sort_key
+                        digest.update(canonical.encode("utf-8"))
+                        count += 1
+                        payload = json.dumps(
+                            decision_record, sort_keys=True, separators=(",", ":")
+                        )
+                        existing = self._connection.execute(
+                            "SELECT payload FROM events WHERE tenant_id = ? AND event_id = ?",
+                            (target_tenant_id, event_id),
+                        ).fetchone()
+                        if existing is not None:
+                            if existing[0] != payload:
+                                raise ValueError(
+                                    "archive event conflicts with existing tenant data"
+                                )
+                            duplicates += 1
+                            continue
+                        policy = decision_record["policyContext"]
+                        decision = decision_record["decision"]
+                        self._connection.execute(
+                            "INSERT INTO events(tenant_id, event_id, policy_id, decision_result, "
+                            "occurred_at, occurred_at_epoch_us, payload) "
+                            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                            (
+                                target_tenant_id,
+                                event_id,
+                                policy["policyId"],
+                                decision["result"],
+                                decision_record["occurredAt"],
+                                _timestamp_to_epoch_us(decision_record["occurredAt"]),
+                                payload,
+                            ),
+                        )
+                        inserted += 1
+                    if (
+                        count != manifest["recordCount"]
+                        or digest.hexdigest() != manifest["sha256"]
+                    ):
+                        raise ValueError("archive count or checksum mismatch")
+                    self._connection.commit()
+                except Exception:
+                    self._connection.rollback()
+                    raise
+        return {"tenantId": target_tenant_id, "inserted": inserted, "duplicates": duplicates}
 
     def delete_before(self, tenant_id: str, occurred_before: str) -> int:
         """Delete only this tenant's events older than an offset-aware cutoff.
