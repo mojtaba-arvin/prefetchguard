@@ -2,9 +2,72 @@
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
+import tempfile
+from datetime import datetime, timezone
+from pathlib import Path
 from threading import RLock
 from typing import Any, Protocol, overload
+
+
+def _timestamp_to_epoch_us(value: str) -> int:
+    """Convert an RFC 3339 timestamp with an explicit offset to UTC microseconds."""
+    if not isinstance(value, str) or "T" not in value:
+        raise ValueError("timestamp must be an RFC 3339 date-time")
+    parsed_value = value[:-1] + "+00:00" if value.endswith("Z") else value
+    try:
+        parsed = datetime.fromisoformat(parsed_value)
+    except ValueError as exc:
+        raise ValueError("timestamp must be an RFC 3339 date-time") from exc
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        raise ValueError("timestamp must include a timezone offset")
+    utc = parsed.astimezone(timezone.utc)
+    delta = utc - datetime(1970, 1, 1, tzinfo=timezone.utc)
+    return (delta.days * 86400 + delta.seconds) * 1_000_000 + delta.microseconds
+
+
+def _atomic_backup(source: sqlite3.Connection, destination_path: str | Path) -> None:
+    """Create a consistent, integrity-checked SQLite snapshot without overwriting."""
+    destination = Path(destination_path).expanduser()
+    if str(destination) == ":memory:":
+        raise ValueError("backup destination must be a filesystem path")
+    if destination.exists():
+        raise FileExistsError(destination)
+    if not destination.parent.is_dir():
+        raise FileNotFoundError(destination.parent)
+
+    integrity = source.execute("PRAGMA integrity_check").fetchone()
+    if not integrity or integrity[0] != "ok":
+        raise sqlite3.DatabaseError("source database failed integrity_check")
+    columns = {
+        row[1] for row in source.execute("PRAGMA table_info(events)").fetchall()
+    }
+    required = {"tenant_id", "event_id", "occurred_at_epoch_us", "payload"}
+    if not required.issubset(columns):
+        raise sqlite3.DatabaseError("source database does not have the tenant-scoped schema")
+
+    descriptor, temporary_path = tempfile.mkstemp(
+        prefix=f".{destination.name}.", suffix=".tmp", dir=destination.parent
+    )
+    os.close(descriptor)
+    try:
+        target = sqlite3.connect(temporary_path)
+        try:
+            source.backup(target)
+            copied_integrity = target.execute("PRAGMA integrity_check").fetchone()
+            if not copied_integrity or copied_integrity[0] != "ok":
+                raise sqlite3.DatabaseError("backup failed integrity_check")
+        finally:
+            target.close()
+        # A hard link publishes the completed snapshot atomically and refuses overwrite.
+        os.link(temporary_path, destination)
+    finally:
+        for suffix in ("", "-journal", "-wal", "-shm"):
+            try:
+                os.unlink(temporary_path + suffix)
+            except FileNotFoundError:
+                pass
 
 
 class EventStore(Protocol):
@@ -67,6 +130,44 @@ class LocalOnlyEventStoreAdapter:
             decision_result=decision_result,
         )
 
+
+    def delete_before(self, tenant_id: str, occurred_before: str) -> int:
+        """Delete only this tenant's events older than an offset-aware cutoff.
+
+        This is a trusted maintenance primitive, not an HTTP endpoint. A caller
+        exposing it remotely must add a dedicated authorization and audit path.
+        """
+        cutoff_epoch_us = _timestamp_to_epoch_us(occurred_before)
+        with self._lock:
+            cursor = self._connection.execute(
+                "DELETE FROM events WHERE tenant_id = ? AND occurred_at_epoch_us < ?",
+                (tenant_id, cutoff_epoch_us),
+            )
+            self._connection.commit()
+            return cursor.rowcount
+
+    def backup_to(self, destination_path: str | Path) -> None:
+        """Write a consistent, integrity-checked snapshot without overwriting."""
+        with self._lock:
+            _atomic_backup(self._connection, destination_path)
+
+    @classmethod
+    def restore_from(
+        cls, backup_path: str | Path, destination_path: str | Path
+    ) -> "SQLiteEventStore":
+        """Restore a verified tenant-scoped backup to a new database path."""
+        source_path = Path(backup_path).expanduser()
+        if not source_path.is_file():
+            raise FileNotFoundError(source_path)
+        if source_path.resolve() == Path(destination_path).expanduser().resolve():
+            raise ValueError("restore destination must differ from backup source")
+        source = sqlite3.connect(f"file:{source_path.resolve()}?mode=ro", uri=True)
+        try:
+            _atomic_backup(source, destination_path)
+        finally:
+            source.close()
+        return cls(str(destination_path))
+
     def health(self) -> bool:
         return self._legacy_store.health()
 
@@ -105,13 +206,19 @@ class SQLiteEventStore:
             }
             if "tenant_id" not in columns:
                 self._migrate_legacy_local_table()
+            elif "occurred_at_epoch_us" not in columns:
+                self._migrate_tenant_timestamp_table()
         self._connection.execute(
             "CREATE INDEX IF NOT EXISTS idx_events_tenant_policy "
-            "ON events(tenant_id, policy_id, occurred_at)"
+            "ON events(tenant_id, policy_id, occurred_at_epoch_us)"
         )
         self._connection.execute(
             "CREATE INDEX IF NOT EXISTS idx_events_tenant_result "
-            "ON events(tenant_id, decision_result, occurred_at)"
+            "ON events(tenant_id, decision_result, occurred_at_epoch_us)"
+        )
+        self._connection.execute(
+            "CREATE INDEX IF NOT EXISTS idx_events_tenant_occurred "
+            "ON events(tenant_id, occurred_at_epoch_us)"
         )
 
     def _create_events_table(self) -> None:
@@ -123,6 +230,7 @@ class SQLiteEventStore:
                 policy_id TEXT NOT NULL,
                 decision_result TEXT NOT NULL,
                 occurred_at TEXT NOT NULL,
+                occurred_at_epoch_us INTEGER NOT NULL,
                 payload TEXT NOT NULL,
                 PRIMARY KEY (tenant_id, event_id)
             )
@@ -132,16 +240,39 @@ class SQLiteEventStore:
     def _migrate_legacy_local_table(self) -> None:
         self._connection.execute("ALTER TABLE events RENAME TO events_legacy_local")
         self._create_events_table()
-        self._connection.execute(
-            """
-            INSERT INTO events(
-                tenant_id, event_id, policy_id, decision_result, occurred_at, payload
+        rows = self._connection.execute(
+            "SELECT event_id, policy_id, decision_result, occurred_at, payload "
+            "FROM events_legacy_local"
+        ).fetchall()
+        for event_id, policy_id, decision_result, occurred_at, payload in rows:
+            self._connection.execute(
+                "INSERT INTO events(tenant_id, event_id, policy_id, decision_result, "
+                "occurred_at, occurred_at_epoch_us, payload) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (
+                    "local", event_id, policy_id, decision_result, occurred_at,
+                    _timestamp_to_epoch_us(occurred_at), payload,
+                ),
             )
-            SELECT 'local', event_id, policy_id, decision_result, occurred_at, payload
-            FROM events_legacy_local
-            """
-        )
         self._connection.execute("DROP TABLE events_legacy_local")
+
+    def _migrate_tenant_timestamp_table(self) -> None:
+        """Add an exact UTC sort key to existing tenant-scoped event rows."""
+        self._connection.execute("ALTER TABLE events RENAME TO events_legacy_timestamp")
+        self._create_events_table()
+        rows = self._connection.execute(
+            "SELECT tenant_id, event_id, policy_id, decision_result, occurred_at, payload "
+            "FROM events_legacy_timestamp"
+        ).fetchall()
+        for tenant_id, event_id, policy_id, decision_result, occurred_at, payload in rows:
+            self._connection.execute(
+                "INSERT INTO events(tenant_id, event_id, policy_id, decision_result, "
+                "occurred_at, occurred_at_epoch_us, payload) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (
+                    tenant_id, event_id, policy_id, decision_result, occurred_at,
+                    _timestamp_to_epoch_us(occurred_at), payload,
+                ),
+            )
+        self._connection.execute("DROP TABLE events_legacy_timestamp")
 
     @overload
     def put(self, event_id: str, decision_record: dict[str, Any]) -> bool: ...
@@ -176,8 +307,9 @@ class SQLiteEventStore:
             cursor = self._connection.execute(
                 """
                 INSERT OR IGNORE INTO events(
-                    tenant_id, event_id, policy_id, decision_result, occurred_at, payload
-                ) VALUES (?, ?, ?, ?, ?, ?)
+                    tenant_id, event_id, policy_id, decision_result, occurred_at,
+                    occurred_at_epoch_us, payload
+                ) VALUES (?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     tenant_id,
@@ -185,6 +317,7 @@ class SQLiteEventStore:
                     policy["policyId"],
                     decision["result"],
                     record["occurredAt"],
+                    _timestamp_to_epoch_us(record["occurredAt"]),
                     json.dumps(record, sort_keys=True, separators=(",", ":")),
                 ),
             )
@@ -216,7 +349,7 @@ class SQLiteEventStore:
             rows = self._connection.execute(
                 f"""
                 SELECT event_id, payload FROM events{where}
-                ORDER BY occurred_at DESC, event_id ASC LIMIT ? OFFSET ?
+                ORDER BY occurred_at_epoch_us DESC, event_id ASC LIMIT ? OFFSET ?
                 """,
                 [*parameters, limit, offset],
             ).fetchall()
