@@ -63,3 +63,8 @@ Inspect `middleware.getTelemetryStats()` for monotonic `dropped`, `failed`, and 
 - Record callback failures are isolated from the tool result.
 
 This is middleware, not a policy engine, transport server, or guarantee that arbitrary side-effecting tools are safe to retry. The core runtime is bundled for standalone distribution; its source remains shared with the monorepo core package.
+
+
+## Policy evaluator isolation
+
+Promise-based policy evaluation is bounded separately from tool execution and telemetry. `policyTimeoutMs` defaults to 1,000 ms; unresolved evaluations are limited by `maxConcurrentPolicyEvaluations` (default 128). A timed-out Promise keeps its in-flight slot until it settles, so repeated never-resolving evaluators cannot create unbounded work. Timeout, rejection, malformed decisions, and capacity saturation all fail closed before the tool handler. Inspect `middleware.getPolicyStats()` for `inFlight`, `failed`, `saturated`, and `timedOut`. Synchronous JavaScript evaluators must be non-blocking: JavaScript cannot preempt a synchronous function that blocks the event loop.
