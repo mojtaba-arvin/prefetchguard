@@ -1,8 +1,8 @@
 # Branch cleanup audit — canonical post-merge snapshot
 
 **Issue:** [#142](https://github.com/mojtaba-arvin/prefetchguard/issues/142)  
-**Snapshot:** 2026-12-01 22:48 (UTC+04:00)  
-**Default branch:** `main` at `aa493b7f3c2abb231115f09cbf29e50519d49a50`  
+**Snapshot:** 2026-12-01 22:56 (UTC+04:00)  
+**Default branch:** `main` at `6cf84619eaf0f836d574ab102e420e3edfd42e06`  
 **Manifest:** [branch-cleanup-manifest-2026-12-01.json](branch-cleanup-manifest-2026-12-01.json)
 
 ## Authoritative inventory
@@ -263,3 +263,15 @@ Expected post-cleanup inventory: exactly 20 refs. Keep #142 open until the guard
 - No branch refs have been deleted. The guarded owner-run command now targets 65 proven refs and verifies the exact 20-ref postcondition (19 preserve refs + `main`). Re-run it only after confirming the inventory and tag SHAs remain unchanged immediately before execution.
 
 #142 remains open until the owner runs the guarded cleanup and confirms all postconditions. This connected GitHub integration has no branch-ref deletion action, so deletion has not been claimed.
+
+
+## Post-merge revalidation after slow-I/O hardening — 2026-12-01 22:56 UTC+04:00
+
+- PR #248 merged as `54a4c8f69f3d774bf062890b4e07eb989e033ac5` and PR #249 merged as `6cf84619eaf0f836d574ab102e420e3edfd42e06`; both temporary branches were automatically deleted.
+- Current main: `6cf84619eaf0f836d574ab102e420e3edfd42e06`.
+- Live branch refs: 85, exactly matching the refreshed manifest's 85 refs (60 original cleanup candidates + 5 superseded temporary refs + 19 preserved legacy refs + protected main).
+- All 65 present deletion targets match expected SHAs; all 19 preserve refs exist; zero missing refs, zero unexpected refs, zero mismatches. Seven previously absent candidates remain absent.
+- Release tags are unchanged: `v1.0.0=5b4908b2ed336e00da29414ad7dabf60a3bec594`; `v1.0.0-rc.1=174d09ef4743829ae35726f61771b352d775363c`.
+- There are no open pull requests. No branch refs have been deleted. The guarded command above is ready for owner execution and will verify the inventory again immediately before deletion.
+
+Expected post-cleanup inventory: exactly 20 refs (19 preserved branches + main). Keep #142 open until the owner runs the command and confirms every deletion and postcondition. The connected GitHub integration has no branch-ref deletion action.
