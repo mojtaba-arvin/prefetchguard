@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import hmac
 import math
 import secrets
@@ -19,6 +18,34 @@ from .grant_registry import (
     _token_key,
 )
 from .oidc import TenantGrant
+
+
+_POLICY_MARKERS = {
+    "grant_principal_status": (
+        ("prefetchguard.identity_lookup", "prefetchguard.identity_admin"),
+        ("prefetchguard.identity_admin",),
+    ),
+    "grant_tenant_role_grants": (
+        (
+            "prefetchguard.tenant_id",
+            "prefetchguard.identity_lookup",
+            "prefetchguard.identity_admin",
+        ),
+        ("prefetchguard.tenant_id", "prefetchguard.identity_admin"),
+    ),
+    "grant_revoked_tokens": (
+        ("prefetchguard.identity_lookup", "prefetchguard.identity_admin"),
+        ("prefetchguard.identity_admin",),
+    ),
+    "grant_bootstrap_state": (
+        ("prefetchguard.identity_admin",),
+        ("prefetchguard.identity_admin",),
+    ),
+    "grant_audit": (
+        ("prefetchguard.identity_admin",),
+        ("prefetchguard.identity_admin",),
+    ),
+}
 
 
 class PostgresGrantRegistry:
@@ -333,11 +360,11 @@ class PostgresGrantRegistry:
                             f"CREATE POLICY {policy_name} ON {table} "
                             f"USING ({using}) WITH CHECK ({check})"
                         )
-                self._verify_rls(connection, policies)
+                self._verify_rls(connection)
 
     @staticmethod
-    def _verify_rls(connection, policies: dict[str, tuple[str, str]]) -> None:
-        for table, expected in policies.items():
+    def _verify_rls(connection) -> None:
+        for table, (using_markers, check_markers) in _POLICY_MARKERS.items():
             flags = connection.execute(
                 """
                 SELECT relrowsecurity, relforcerowsecurity
@@ -357,45 +384,19 @@ class PostgresGrantRegistry:
             if flags != (True, True) or len(rows) != 1:
                 raise RuntimeError(f"PostgreSQL RLS is not enforced for {table}")
             name, qual, with_check = rows[0]
+            normalized_qual = (qual or "").replace(" ", "").upper()
+            normalized_check = (with_check or "").replace(" ", "").upper()
             if (
                 name != f"{table}_policy"
-                or any(
-                    token not in (qual or "")
-                    for token in expected[0].split(" ")
-                    if token.startswith("prefetchguard.")
-                )
-                or any(
-                    token not in (with_check or "")
-                    for token in expected[1].split(" ")
-                    if token.startswith("prefetchguard.")
-                )
+                or any(marker not in (qual or "") for marker in using_markers)
+                or any(marker not in (with_check or "") for marker in check_markers)
+                or "ORTRUE" in normalized_qual
+                or "ORTRUE" in normalized_check
             ):
                 raise RuntimeError(f"PostgreSQL RLS policy is invalid for {table}")
 
     def _verify_schema(self) -> None:
-        policies = {
-            "grant_principal_status": (
-                "prefetchguard.identity_lookup prefetchguard.identity_admin",
-                "prefetchguard.identity_admin",
-            ),
-            "grant_tenant_role_grants": (
-                "prefetchguard.tenant_id prefetchguard.identity_lookup "
-                "prefetchguard.identity_admin",
-                "prefetchguard.tenant_id prefetchguard.identity_admin",
-            ),
-            "grant_revoked_tokens": (
-                "prefetchguard.identity_lookup prefetchguard.identity_admin",
-                "prefetchguard.identity_admin",
-            ),
-            "grant_bootstrap_state": (
-                "prefetchguard.identity_admin",
-                "prefetchguard.identity_admin",
-            ),
-            "grant_audit": (
-                "prefetchguard.identity_admin",
-                "prefetchguard.identity_admin",
-            ),
-        }
+        tables = tuple(_POLICY_MARKERS)
         with self._pool.connection(timeout=self._pool_timeout) as connection:
             with connection.transaction():
                 role = connection.execute(
@@ -409,7 +410,7 @@ class PostgresGrantRegistry:
                     raise RuntimeError(
                         "PostgreSQL grant runtime role must not be superuser or BYPASSRLS"
                     )
-                for table, expected in policies.items():
+                for table in tables:
                     owner = connection.execute(
                         """
                         SELECT pg_get_userbyid(relowner), current_user
@@ -422,44 +423,18 @@ class PostgresGrantRegistry:
                         raise RuntimeError(
                             f"PostgreSQL grant runtime role must not own {table}"
                         )
-                    flags = connection.execute(
-                        """
-                        SELECT relrowsecurity, relforcerowsecurity
-                        FROM pg_class
-                        WHERE oid = to_regclass(%s)
-                        """,
-                        (table,),
-                    ).fetchone()
-                    rows = connection.execute(
-                        """
-                        SELECT policyname, qual, with_check
-                        FROM pg_policies
-                        WHERE schemaname = current_schema() AND tablename = %s
-                        """,
-                        (table,),
-                    ).fetchall()
-                    if flags != (True, True) or len(rows) != 1:
-                        raise RuntimeError(
-                            f"PostgreSQL RLS is not enforced for {table}"
-                        )
-                    name, qual, with_check = rows[0]
-                    if (
-                        name != f"{table}_policy"
-                        or any(token not in (qual or "") for token in expected[0].split())
-                        or any(
-                            token not in (with_check or "")
-                            for token in expected[1].split()
-                        )
-                    ):
-                        raise RuntimeError(
-                            f"PostgreSQL RLS policy is invalid for {table}"
-                        )
+                self._verify_rls(connection)
                 version = connection.execute(
                     "SELECT version FROM grant_registry_schema_version "
                     "WHERE component = 'grants'"
                 ).fetchone()
                 if version is None or version[0] != 1:
                     raise RuntimeError("PostgreSQL grant schema version is unsupported")
+
+    @staticmethod
+    def _bootstrap_lock(connection) -> None:
+        # Serialize first-admin bootstrap against concurrent grant creation.
+        connection.execute("SELECT pg_advisory_xact_lock(904821, 1)")
 
     def grant_role(
         self, actor: Principal, issuer: str, subject: str, tenant_id: str, role: str
@@ -474,6 +449,7 @@ class PostgresGrantRegistry:
             with self._pool.connection(timeout=self._pool_timeout) as connection:
                 with connection.transaction():
                     self._set_context(connection, identity_admin=True)
+                    self._bootstrap_lock(connection)
                     connection.execute(
                         """
                         INSERT INTO grant_principal_status(principal_key, disabled)
@@ -601,6 +577,9 @@ class PostgresGrantRegistry:
         try:
             with self._pool.connection(timeout=self._pool_timeout) as connection:
                 with connection.transaction():
+                    connection.execute(
+                        "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ"
+                    )
                     self._set_context(connection, identity_lookup=True)
                     revoked = connection.execute(
                         """
@@ -682,6 +661,7 @@ class PostgresGrantRegistry:
             with self._pool.connection(timeout=self._pool_timeout) as connection:
                 with connection.transaction():
                     self._set_context(connection, identity_admin=True)
+                    self._bootstrap_lock(connection)
                     populated = connection.execute(
                         """
                         SELECT
@@ -733,6 +713,7 @@ class PostgresGrantRegistry:
             with self._pool.connection(timeout=self._pool_timeout) as connection:
                 with connection.transaction():
                     self._set_context(connection, identity_admin=True)
+                    self._bootstrap_lock(connection)
                     state = connection.execute(
                         """
                         SELECT token_hash, consumed FROM grant_bootstrap_state
@@ -830,6 +811,7 @@ class PostgresGrantRegistry:
             with self._pool.connection(timeout=self._pool_timeout) as connection:
                 with connection.transaction():
                     self._set_context(connection, identity_admin=True)
+                    self._bootstrap_lock(connection)
                     placeholders = ", ".join(["%s"] * len(allowed_admin_roles))
                     existing_admin = connection.execute(
                         """
