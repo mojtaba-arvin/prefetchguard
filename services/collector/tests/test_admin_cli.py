@@ -61,6 +61,36 @@ class AdminBootstrapCliTests(unittest.TestCase):
                 issue_bootstrap_token(database, token_file)
             self.assertEqual(token_file.read_text(encoding="utf-8"), "preserve")
 
+    def test_insecure_token_file_permissions_are_rejected(self):
+        if os.name != "posix":
+            self.skipTest("POSIX permission bits are not portable")
+        with tempfile.TemporaryDirectory() as directory:
+            database = str(Path(directory) / "grants.sqlite3")
+            token_file = Path(directory) / "bootstrap.token"
+            issue_bootstrap_token(database, token_file)
+            token_file.chmod(0o644)
+            with self.assertRaises(PermissionError):
+                bootstrap_admin_from_file(
+                    database,
+                    token_file,
+                    issuer=ISSUER,
+                    subject=SUBJECT,
+                    tenant_id=TENANT,
+                    role=ROLE,
+                )
+            self.assertTrue(token_file.exists())
+            token_file.chmod(0o600)
+            self.assertTrue(
+                bootstrap_admin_from_file(
+                    database,
+                    token_file,
+                    issuer=ISSUER,
+                    subject=SUBJECT,
+                    tenant_id=TENANT,
+                    role=ROLE,
+                )
+            )
+
     def test_wrong_token_is_not_consumed_or_deleted(self):
         with tempfile.TemporaryDirectory() as directory:
             database = str(Path(directory) / "grants.sqlite3")
