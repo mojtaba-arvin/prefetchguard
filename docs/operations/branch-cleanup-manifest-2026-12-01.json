@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
   "repository": "mojtaba-arvin/prefetchguard",
-  "snapshotAt": "2026-12-01T19:33:00+04:00",
-  "snapshotMainSha": "3b2f8de0e5927500faffb3416b120f17e2c33f71",
+  "snapshotAt": "2026-12-01T21:50:00+04:00",
+  "snapshotMainSha": "e1f010cc2f3ee66f18d9bc237f7afe7b3cdde03f",
   "inventory": {
-    "branchRefs": 83,
+    "branchRefs": 84,
     "cleanupCandidatesPresent": 60,
     "previouslyAbsentCandidates": 7,
     "preservedLegacyBranches": 19,
-    "supersededTemporaryBranches": 3,
+    "supersededTemporaryBranches": 4,
     "protectedMain": true
   },
   "releaseTags": {
@@ -453,6 +453,12 @@
       "expectedSha": "2ec633560a5b040e2fb6ee3742feb1b42244e8a3",
       "proof": "superseded-temporary-branch",
       "source": "Temporary workflow branch; compare main...branch is behind by 9 with 0 ahead commits. The workflow file was committed to main as 2c34d3a9040f31c0710dd811fa94f26e3f55b6ef; no unique branch changes."
+    },
+    {
+      "ref": "docs/issue-142-final-branch-preflight",
+      "expectedSha": "655f172234d68cfc1468f9c096fab23ce1baa9f2",
+      "proof": "superseded-closed-pr-branch",
+      "source": "Closed PR #231 without merge because its history contained a nonconforming commit subject. Its only changes are the branch-cleanup manifest and audit; those exact file contents are copied into replacement PR #234."
     }
   ]
 }
