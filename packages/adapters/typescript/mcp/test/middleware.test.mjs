@@ -221,10 +221,8 @@ test("concurrent duplicate IDs share one in-flight execution", async () => {
   ]);
   assert.equal(firstState, "pending");
   assert.deepEqual(middleware.getIdempotencyStats(), { entries: 1, inFlight: 1, settled: 0 });
-  const second = middleware(req, handler).catch((error) => {
-    console.log("idempotency debug", error.message, middleware.getIdempotencyStats());
-    throw error;
-  });
+  const second = middleware(req, handler);
+  await new Promise((resolve) => setTimeout(resolve, 0));
   assert.equal(calls, 1);
   release("same-result");
   const results = await Promise.all([first, second]);
