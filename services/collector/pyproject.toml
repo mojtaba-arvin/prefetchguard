@@ -17,6 +17,7 @@ dependencies = [
 [project.optional-dependencies]
 test = ["httpx>=0.27,<1", "PyJWT[crypto]>=2.10,<3"]
 oidc = ["PyJWT[crypto]>=2.10,<3"]
+recovery = ["cryptography>=42,<51"]
 
 [tool.setuptools]
 package-dir = {"" = "src"}
