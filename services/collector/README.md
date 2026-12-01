@@ -386,3 +386,57 @@ After two-person incident authorization and an operator confirmation, repeat wit
 The nonce marker is created atomically **before** the grant mutation. If the database mutation fails after nonce consumption, the approval is burned; obtain a new two-person approval rather than retrying the same artifact. If the replay-ledger directory is lost or restored from an old copy, stop recovery operations, rotate the trusted approver key set, and establish a fresh owner-only ledger before accepting new approvals. Back up and protect this ledger independently from the grant database; never restore it from an older snapshot. Host compromise or compromise of both approver keys is outside this mechanism's protection boundary.
 
 The command is local-only and is not exposed by the FastAPI application. Dry-run is the default; mutation requires the explicit `--apply` flag. This procedure does not replace identity-provider recovery, routine two-admin provisioning, or operator review. Do not run it on a live or untrusted host.
+
+
+## PostgreSQL tenant-store prototype (experimental; not an HA claim)
+
+SQLite remains the default local-first backend. An optional PostgreSQL `TenantEventStore` prototype is available for conformance testing and architecture evaluation:
+
+```sh
+python -m pip install -e "services/collector[postgres]"
+```
+
+The PostgreSQL adapter uses a bounded psycopg pool (pool size 1–32, at most the same number of waiters, bounded pool wait and statement timeouts), a unique `(tenant_id, event_id)` key, deterministic duplicate/conflict behavior, indexed tenant-scoped queries, and transaction-local tenant context. PostgreSQL row-level security is enabled and forced on the event table; the policy derives visibility from `current_setting('prefetchguard.tenant_id', true)`. The setting is applied with `set_config(..., true)` inside every data transaction and therefore resets when the pooled connection returns to the pool. Missing context denies row access. Readiness checks database connectivity and the event table.
+
+Use separate database roles. The schema/migration role must be non-superuser and must not have `BYPASSRLS`; it owns the schema objects. The runtime role must be a non-superuser, non-owner, non-`BYPASSRLS` role with only the required schema usage and table DML grants. Do not run the runtime service as a table owner or superuser. The adapter verifies the RLS policy, forced-RLS flag, absence of extra policies, schema version, and runtime-role privileges when `initialize_schema=False`.
+
+A controlled migration bootstrap (run as a database administrator, substitute managed secrets, and use TLS/verified CA settings in production):
+
+```sql
+CREATE ROLE prefetchguard_migrator LOGIN NOSUPERUSER NOBYPASSRLS;
+CREATE ROLE prefetchguard_app LOGIN NOSUPERUSER NOBYPASSRLS;
+GRANT CONNECT ON DATABASE prefetchguard TO prefetchguard_migrator, prefetchguard_app;
+GRANT USAGE, CREATE ON SCHEMA public TO prefetchguard_migrator;
+GRANT USAGE ON SCHEMA public TO prefetchguard_app;
+ALTER DEFAULT PRIVILEGES FOR ROLE prefetchguard_migrator IN SCHEMA public
+  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO prefetchguard_app;
+```
+
+Run the schema initializer once with the migration role, then construct the serving store with the runtime role and `initialize_schema=False`:
+
+```python
+import os
+
+from prefetchguard_collector import PostgresEventStore, create_app
+
+# Run only in a controlled migration step with the non-superuser schema owner.
+migration_store = PostgresEventStore(
+    os.environ["PREFETCHGUARD_POSTGRES_MIGRATOR_DSN"],
+    initialize_schema=True,
+)
+migration_store.close()
+
+# Use this non-owner role in the serving process.
+store = PostgresEventStore(
+    os.environ["PREFETCHGUARD_POSTGRES_DSN"],
+    pool_size=4,
+    pool_timeout=1.0,
+    statement_timeout_ms=5000,
+    initialize_schema=False,
+)
+app = create_app(store, auth_hook=deployment_auth_provider)
+```
+
+The database connection budget is multiplicative: `replica_count × pool_size`, plus migration/monitoring/administrative connections. Set the pool size from a deployment-wide budget before increasing replicas. Pool exhaustion and database errors fail the collector operation with a retryable storage-unavailable response; clients must retry with the same tenant-scoped event ID. The first prototype is single-region/single-writer and sends reads to the primary.
+
+**Important limitations:** this is an event-store prototype, not a complete HA deployment profile. The OIDC grant/revocation registry is still SQLite-backed, so multiple API replicas must not be enabled with the current authentication/control-plane wiring. PostgreSQL primary failover, network partitions, ambiguous commit behavior, multi-node restart, PITR, migration rollback, and representative resource measurements remain unqualified. Do not use shared SQLite mounts, claim HA/SLA/RPO/RTO, or switch production traffic based only on the CI conformance workflow. These remaining workstreams are tracked under #241 and its linked follow-ups.
