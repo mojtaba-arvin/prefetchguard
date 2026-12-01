@@ -208,11 +208,11 @@ test("concurrent duplicate IDs share one in-flight execution", async () => {
   const handlerStarted = new Promise((resolve) => { markStarted = resolve; });
   const middleware = createMcpPrefetchMiddleware(fixedOptions());
   const req = request("duplicate-inflight");
-  const handler = async () => {
+  const handler = () => new Promise((resolve) => {
     calls += 1;
+    release = resolve;
     markStarted();
-    return new Promise((resolve) => { release = resolve; });
-  };
+  });
   const first = middleware(req, handler);
   await handlerStarted;
   const firstState = await Promise.race([
