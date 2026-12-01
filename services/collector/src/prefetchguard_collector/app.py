@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import asyncio
+
+import anyio
 import base64
 import hashlib
 import hmac
@@ -30,6 +32,63 @@ _ALLOWED_RESULTS = {"allow", "deny", "defer"}
 _INGEST_PERMISSION = "events:ingest"
 _READ_PERMISSION = "events:read"
 _LOGGER = logging.getLogger(__name__)
+
+
+
+class _RequestAdmissionMiddleware:
+    """Pure ASGI admission middleware that retains slots through cancellation."""
+
+    def __init__(self, app, *, max_concurrent_requests: int) -> None:
+        self.app = app
+        self.max_concurrent_requests = max_concurrent_requests
+        self.active_requests = 0
+        self.lock = asyncio.Lock()
+
+    async def __call__(self, scope, receive, send) -> None:
+        if scope["type"] != "http" or scope.get("path") in {"/healthz", "/readyz"}:
+            await self.app(scope, receive, send)
+            return
+
+        async with self.lock:
+            overloaded = self.active_requests >= self.max_concurrent_requests
+            if not overloaded:
+                self.active_requests += 1
+        if overloaded:
+            response = JSONResponse(
+                status_code=503,
+                content={"detail": {"code": "overloaded"}},
+                headers={"Retry-After": "1"},
+            )
+            await response(scope, receive, send)
+            return
+
+        try:
+            await self.app(scope, receive, send)
+        finally:
+            async with self.lock:
+                self.active_requests -= 1
+
+
+async def _run_blocking(operation, *args, **kwargs):
+    """Keep admission occupied until a cancelled request's worker actually exits.
+
+    Cancelling an await of asyncio.to_thread does not stop its worker thread.
+    Waiting for that task before propagating cancellation prevents repeated
+    client disconnects from releasing admission slots while I/O keeps running.
+    """
+    worker = asyncio.create_task(asyncio.to_thread(operation, *args, **kwargs))
+    try:
+        return await asyncio.shield(worker)
+    except asyncio.CancelledError:
+        # Starlette may cancel the request inside an AnyIO cancel scope. Shield
+        # the wait itself so the worker finishes before admission is released.
+        with anyio.CancelScope(shield=True):
+            try:
+                await asyncio.shield(worker)
+            except Exception:
+                # Preserve request cancellation while ensuring worker completion.
+                pass
+        raise
 
 
 def _environment_auth(request: Request) -> Principal | None:
@@ -89,29 +148,12 @@ def create_app(
     app.state.grant_registry = grant_registry
     app.state.admin_enabled = admin_enabled
 
-    # A per-process non-queueing admission bound. Health endpoints bypass it so
-    # overload does not make liveness/readiness indistinguishable from failure.
-    active_requests = 0
-    admission_lock = asyncio.Lock()
-
-    @app.middleware("http")
-    async def request_admission(request: Request, call_next):
-        nonlocal active_requests
-        if request.url.path in {"/healthz", "/readyz"}:
-            return await call_next(request)
-        async with admission_lock:
-            if active_requests >= max_concurrent_requests:
-                return JSONResponse(
-                    status_code=503,
-                    content={"detail": {"code": "overloaded"}},
-                    headers={"Retry-After": "1"},
-                )
-            active_requests += 1
-        try:
-            return await call_next(request)
-        finally:
-            async with admission_lock:
-                active_requests -= 1
+    # Pure ASGI middleware keeps the slot until the inner operation finishes,
+    # including when cancellation must wait for an offloaded worker thread.
+    app.add_middleware(
+        _RequestAdmissionMiddleware,
+        max_concurrent_requests=max_concurrent_requests,
+    )
 
     async def authorize(request: Request, permission: str) -> Principal:
         if auth_hook is None:
@@ -209,7 +251,7 @@ def create_app(
     @app.get("/readyz")
     async def readyz():
         try:
-            ready = await asyncio.to_thread(store.health)
+            ready = await _run_blocking(store.health)
         except Exception:
             ready = False
         if not ready:
@@ -261,7 +303,7 @@ def create_app(
                 )
                 continue
             try:
-                inserted = await asyncio.to_thread(
+                inserted = await _run_blocking(
                     store.put,
                     principal.tenant_id,
                     event["eventId"],
@@ -298,7 +340,7 @@ def create_app(
         if policy_id is not None and not _EVENT_ID.fullmatch(policy_id):
             raise _api_error(422, "invalid_policy_id")
         try:
-            items, total = await asyncio.to_thread(
+            items, total = await _run_blocking(
                 store.query,
                 principal.tenant_id,
                 limit=limit,
@@ -328,7 +370,7 @@ def create_app(
         payload = await admin_payload(
             request, {"issuer", "subject", "tenantId", "role"}
         )
-        changed = await asyncio.to_thread(
+        changed = await _run_blocking(
             admin_mutation,
             lambda: registry.grant_role(
                 actor,
@@ -349,7 +391,7 @@ def create_app(
         payload = await admin_payload(
             request, {"issuer", "subject", "tenantId", "role"}
         )
-        changed = await asyncio.to_thread(
+        changed = await _run_blocking(
             admin_mutation,
             lambda: registry.revoke_role(
                 actor,
@@ -368,7 +410,7 @@ def create_app(
         actor = await authorize(request, "identity:admin")
         registry = admin_service()
         payload = await admin_payload(request, {"issuer", "subject"})
-        changed = await asyncio.to_thread(
+        changed = await _run_blocking(
             admin_mutation,
             lambda: registry.disable_principal(
                 actor, payload["issuer"], payload["subject"]
@@ -383,7 +425,7 @@ def create_app(
         actor = await authorize(request, "identity:admin")
         registry = admin_service()
         payload = await admin_payload(request, {"issuer", "subject"})
-        changed = await asyncio.to_thread(
+        changed = await _run_blocking(
             admin_mutation,
             lambda: registry.enable_principal(
                 actor, payload["issuer"], payload["subject"]
@@ -398,7 +440,7 @@ def create_app(
         actor = await authorize(request, "identity:admin")
         registry = admin_service()
         payload = await admin_payload(request, {"issuer", "tokenId"})
-        changed = await asyncio.to_thread(
+        changed = await _run_blocking(
             admin_mutation,
             lambda: registry.revoke_token(
                 actor, payload["issuer"], payload["tokenId"]
@@ -429,7 +471,7 @@ def create_app(
             except (ValueError, UnicodeDecodeError) as exc:
                 raise _api_error(422, "invalid_audit_cursor") from exc
         try:
-            entries = await asyncio.to_thread(
+            entries = await _run_blocking(
                 registry.audit_entries, limit=limit + 1, after_id=after_id
             )
         except Exception as exc:

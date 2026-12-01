@@ -1,8 +1,11 @@
 """Slow-storage tests proving the async API remains responsive under I/O stalls."""
 
+import asyncio
 import json
 import threading
 import time
+
+import httpx
 import unittest
 from pathlib import Path
 
@@ -125,6 +128,61 @@ class SlowStorageResponsivenessTests(unittest.TestCase):
                 worker.join(timeout=3)
             self.assertFalse(worker.is_alive())
             self.assertEqual(result["ready"].status_code, 200)
+
+
+
+class CancelledStorageAdmissionTests(unittest.IsolatedAsyncioTestCase):
+    async def test_cancelled_write_holds_admission_until_worker_finishes(self):
+        store = SlowStore()
+        auth_calls = 0
+
+        def authenticate(_request):
+            nonlocal auth_calls
+            auth_calls += 1
+            return _principal(_request)
+
+        app = create_app(
+            store,
+            auth_hook=authenticate,
+            max_concurrent_requests=1,
+        )
+        transport = httpx.ASGITransport(app=app)
+        try:
+            async with httpx.AsyncClient(
+                transport=transport, base_url="http://collector.test"
+            ) as client:
+                first = asyncio.create_task(
+                    client.post("/v1/events:batch", json=_payload())
+                )
+                self.assertTrue(
+                    await asyncio.to_thread(store.started.wait, 1),
+                    "the first request did not reach the blocking store",
+                )
+                first.cancel()
+                await asyncio.sleep(0.05)
+
+                # The client task may finish its cancellation before ASGI
+                # teardown completes; admission is the authoritative signal.
+                overloaded = await client.post(
+                    "/v1/events:batch", json=_payload()
+                )
+                self.assertEqual(overloaded.status_code, 503)
+                self.assertEqual(
+                    overloaded.json()["detail"]["code"], "overloaded"
+                )
+                self.assertEqual(auth_calls, 1)
+
+                store.release.set()
+                with self.assertRaises(asyncio.CancelledError):
+                    await first
+
+                recovered = await client.post(
+                    "/v1/events:batch", json=_payload()
+                )
+                self.assertEqual(recovered.status_code, 200)
+                self.assertEqual(auth_calls, 2)
+        finally:
+            store.release.set()
 
 
 if __name__ == "__main__":
