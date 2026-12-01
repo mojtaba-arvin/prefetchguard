@@ -97,8 +97,8 @@ class TenantArchiveTests(unittest.TestCase):
             try:
                 first = restored.import_tenant_archive(self.importer, archive, "tenant-a")
                 second = restored.import_tenant_archive(self.importer, archive, "tenant-a")
-                self.assertEqual(first, {"tenantId": "tenant-a", "inserted": 2, "duplicates": 0})
-                self.assertEqual(second, {"tenantId": "tenant-a", "inserted": 0, "duplicates": 2})
+                self.assertEqual(first, {"tenantId": "tenant-a", "inserted": 2, "duplicates": 0, "tombstoned": 0})
+                self.assertEqual(second, {"tenantId": "tenant-a", "inserted": 0, "duplicates": 2, "tombstoned": 0})
                 self.assertEqual(restored.query("tenant-a", limit=10, offset=0)[1], 2)
                 self.assertEqual(restored.query("tenant-b", limit=10, offset=0)[1], 0)
                 with self.assertRaisesRegex(ValueError, "cross-tenant"):
@@ -208,6 +208,112 @@ class TenantArchiveTests(unittest.TestCase):
                 self.store.export_tenant_archive(self.exporter, "tenant-a", archive)
             self.assertEqual(archive.read_text(encoding="utf-8"), "preserve")
 
+
+
+    def test_tombstones_prevent_old_archive_reimport_after_retention(self):
+        record = decision_record("2026-01-01T08:00:00Z", "policy-a")
+        self.store.put("tenant-a", "event-a1", record)
+        with tempfile.TemporaryDirectory() as directory:
+            archive = Path(directory) / "tenant-a.jsonl"
+            tombstones = Path(directory) / "tenant-a.tombstones.jsonl"
+            self.store.export_tenant_archive(self.exporter, "tenant-a", archive)
+            self.assertEqual(
+                self.store.delete_before("tenant-a", "2026-01-02T00:00:00Z"),
+                1,
+            )
+            manifest = self.store.export_tenant_tombstones(
+                self.exporter, "tenant-a", tombstones
+            )
+            self.assertEqual(manifest["recordCount"], 1)
+            self.assertEqual(
+                SQLiteEventStore.verify_tenant_tombstones(tombstones),
+                manifest,
+            )
+            restored = SQLiteEventStore(":memory:")
+            try:
+                restored.import_tenant_tombstones(
+                    self.importer, tombstones, "tenant-a"
+                )
+                result = restored.import_tenant_archive(
+                    self.importer, archive, "tenant-a"
+                )
+                self.assertEqual(
+                    result,
+                    {
+                        "tenantId": "tenant-a",
+                        "inserted": 0,
+                        "duplicates": 0,
+                        "tombstoned": 1,
+                    },
+                )
+                self.assertEqual(restored.query("tenant-a", limit=10, offset=0)[1], 0)
+                self.assertFalse(restored.put("tenant-a", "event-a1", record))
+            finally:
+                restored.close()
+
+    def test_tombstone_import_deletes_only_target_tenant_and_requires_same_tenant(self):
+        record = decision_record("2026-01-01T08:00:00Z", "policy-a")
+        self.store.put("tenant-a", "shared-event-id", record)
+        self.store.delete_before("tenant-a", "2026-01-02T00:00:00Z")
+        with tempfile.TemporaryDirectory() as directory:
+            tombstones = Path(directory) / "tenant-a.tombstones.jsonl"
+            self.store.export_tenant_tombstones(
+                self.exporter, "tenant-a", tombstones
+            )
+            target = SQLiteEventStore(":memory:")
+            try:
+                target.put("tenant-a", "shared-event-id", record)
+                target.put("tenant-b", "shared-event-id", record)
+                with self.assertRaisesRegex(ValueError, "cross-tenant"):
+                    target.import_tenant_tombstones(
+                        self.importer, tombstones, "tenant-b"
+                    )
+                target.import_tenant_tombstones(
+                    self.importer, tombstones, "tenant-a"
+                )
+                self.assertEqual(target.query("tenant-a", limit=10, offset=0)[1], 0)
+                self.assertEqual(target.query("tenant-b", limit=10, offset=0)[1], 1)
+            finally:
+                target.close()
+
+    def test_tombstone_archive_rejects_tampering_and_missing_permission(self):
+        record = decision_record("2026-01-01T08:00:00Z", "policy-a")
+        self.store.put("tenant-a", "event-a1", record)
+        self.store.delete_before("tenant-a", "2026-01-02T00:00:00Z")
+        reader = Principal(
+            principal_id="reader",
+            tenant_id="tenant-a",
+            permissions=frozenset({"events:read"}),
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            tombstones = Path(directory) / "tenant-a.tombstones.jsonl"
+            with self.assertRaises(PermissionError):
+                self.store.export_tenant_tombstones(reader, "tenant-a", tombstones)
+            self.store.export_tenant_tombstones(
+                self.exporter, "tenant-a", tombstones
+            )
+            original = tombstones.read_text(encoding="utf-8")
+            tombstones.write_text(original.replace("event-a1", "event-x1"), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "checksum"):
+                SQLiteEventStore.verify_tenant_tombstones(tombstones)
+            tombstones.write_text(original[:-1], encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "truncated"):
+                SQLiteEventStore.verify_tenant_tombstones(tombstones)
+
+    def test_backup_restore_preserves_tombstones(self):
+        record = decision_record("2026-01-01T08:00:00Z", "policy-a")
+        with tempfile.TemporaryDirectory() as directory:
+            backup = Path(directory) / "events.backup.sqlite3"
+            restored_path = Path(directory) / "events-restored.sqlite3"
+            self.store.put("tenant-a", "event-a1", record)
+            self.store.delete_before("tenant-a", "2026-01-02T00:00:00Z")
+            self.store.backup_to(backup)
+            restored = SQLiteEventStore.restore_from(backup, restored_path)
+            try:
+                self.assertFalse(restored.put("tenant-a", "event-a1", record))
+                self.assertEqual(restored.query("tenant-a", limit=10, offset=0)[1], 0)
+            finally:
+                restored.close()
 
 if __name__ == "__main__":
     unittest.main()
