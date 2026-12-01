@@ -489,14 +489,23 @@ class SQLiteGrantRegistry:
             for tenant_id, roles in roles_by_tenant.items()
         ]
 
-    def audit_entries(self) -> list[dict[str, Any]]:
-        """Return sanitized audit metadata; raw subjects and token IDs are never stored."""
+    def audit_entries(
+        self, *, limit: int = 100, after_id: int = 0
+    ) -> list[dict[str, Any]]:
+        """Return bounded, cursor-ordered audit metadata without raw identities."""
+        if not isinstance(limit, int) or not 1 <= limit <= 1001:
+            raise ValueError("audit limit must be between 1 and 1001")
+        if not isinstance(after_id, int) or after_id < 0:
+            raise ValueError("audit cursor must be a non-negative integer")
         with self._lock:
             rows = self._connection.execute(
-                "SELECT action, actor_principal_id, target_principal_key, tenant_id, "
-                "role, token_key, occurred_at FROM grant_audit ORDER BY audit_id"
+                "SELECT audit_id, action, actor_principal_id, target_principal_key, "
+                "tenant_id, role, token_key, occurred_at FROM grant_audit "
+                "WHERE audit_id > ? ORDER BY audit_id ASC LIMIT ?",
+                (after_id, limit),
             ).fetchall()
         keys = (
+            "audit_id",
             "action",
             "actor_principal_id",
             "target_principal_key",
