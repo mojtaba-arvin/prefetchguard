@@ -162,9 +162,9 @@ class LangChainPrefetchAdapter:
         self.on_record = on_record
         self.on_resource_references = on_resource_references
 
-    def _evaluate_sync(
+    def _call_policy_evaluator(
         self, candidate: Candidate, policy_context: PolicyContext
-    ) -> Decision:
+    ) -> Any:
         with self._policy_lock:
             if self._sync_policy_busy:
                 self._policy_saturated += 1
@@ -175,14 +175,7 @@ class LangChainPrefetchAdapter:
 
         def evaluate() -> None:
             try:
-                result = self.policy_evaluator(candidate, policy_context)
-                if inspect.isawaitable(result):
-                    if inspect.iscoroutine(result):
-                        result.close()
-                    raise AdapterError("async policy evaluator requires ainvoke")
-                if not isinstance(result, Decision):
-                    raise AdapterError("policy_evaluator must return the shared core Decision type")
-                result_queue.put((True, result))
+                result_queue.put((True, self.policy_evaluator(candidate, policy_context)))
             except Exception as exc:
                 result_queue.put((False, exc))
             finally:
@@ -213,25 +206,44 @@ class LangChainPrefetchAdapter:
             raise value
         return value
 
+    def _evaluate_sync(
+        self, candidate: Candidate, policy_context: PolicyContext
+    ) -> Decision:
+        result = self._call_policy_evaluator(candidate, policy_context)
+        if inspect.isawaitable(result):
+            if inspect.iscoroutine(result):
+                result.close()
+            with self._policy_lock:
+                self._policy_failed += 1
+            raise AdapterError("async policy evaluator requires ainvoke")
+        if not isinstance(result, Decision):
+            with self._policy_lock:
+                self._policy_failed += 1
+            raise AdapterError("policy_evaluator must return the shared core Decision type")
+        return result
+
     async def _evaluate_async(
         self, candidate: Candidate, policy_context: PolicyContext
     ) -> Decision:
-        evaluator_call = getattr(self.policy_evaluator, "__call__", None)
-        is_async = inspect.iscoroutinefunction(self.policy_evaluator) or inspect.iscoroutinefunction(evaluator_call)
-        if not is_async:
-            return self._evaluate_sync(candidate, policy_context)
-
         current = self._async_policy_task
         if current is not None and not current.done():
             with self._policy_lock:
                 self._policy_saturated += 1
             raise AdapterError("policy evaluator is still running after a previous timeout")
 
-        async def evaluate() -> Decision:
-            result = await self.policy_evaluator(candidate, policy_context)
+        result = self._call_policy_evaluator(candidate, policy_context)
+        if not inspect.isawaitable(result):
             if not isinstance(result, Decision):
+                with self._policy_lock:
+                    self._policy_failed += 1
                 raise AdapterError("policy_evaluator must return the shared core Decision type")
             return result
+
+        async def evaluate() -> Decision:
+            value = await result
+            if not isinstance(value, Decision):
+                raise AdapterError("policy_evaluator must return the shared core Decision type")
+            return value
 
         task = asyncio.create_task(evaluate())
         self._async_policy_task = task
