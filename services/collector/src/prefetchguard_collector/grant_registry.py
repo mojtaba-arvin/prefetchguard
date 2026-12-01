@@ -172,7 +172,8 @@ class SQLiteGrantRegistry:
             self._connection.execute("BEGIN IMMEDIATE")
             try:
                 self._connection.execute(
-                    "INSERT OR IGNORE INTO principal_status(principal_key, disabled) VALUES (?, 0)",
+                    "INSERT OR IGNORE INTO principal_status(principal_key, disabled) "
+                    "VALUES (?, 0)",
                     (target_key,),
                 )
                 cursor = self._connection.execute(
