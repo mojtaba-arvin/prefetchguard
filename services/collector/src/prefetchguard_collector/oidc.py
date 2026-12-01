@@ -15,6 +15,9 @@ from fastapi import Request
 from .auth import KNOWN_PERMISSIONS, Principal
 
 _ROLE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
+_ASYMMETRIC_ALGORITHMS = frozenset(
+    {"RS256", "RS384", "RS512", "PS256", "PS384", "PS512", "ES256", "ES384", "ES512", "EdDSA"}
+)
 
 
 @dataclass(frozen=True)
@@ -64,10 +67,10 @@ class OidcPrincipalProvider:
         if not algorithms or any(
             not isinstance(algorithm, str)
             or not algorithm
-            or algorithm.lower() == "none"
+            or algorithm not in _ASYMMETRIC_ALGORITHMS
             for algorithm in algorithms
         ):
-            raise ValueError("an explicit non-none signing algorithm allowlist is required")
+            raise ValueError("an explicit asymmetric signing algorithm allowlist is required")
         if (
             leeway_seconds < 0
             or jwks_cache_seconds < 1
