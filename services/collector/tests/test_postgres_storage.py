@@ -39,7 +39,7 @@ class PostgresEventStoreTests(unittest.TestCase):
                 (cls.migrator_password,),
             )
             cls.admin_connection.execute(
-                sql.SQL("CREATE ROLE {} LOGIN PASSWORD %s").format(
+                cls._sql.SQL("CREATE ROLE {} LOGIN PASSWORD %s").format(
                     cls._sql.Identifier(cls.app_role)
                 ),
                 (cls.app_password,),
@@ -52,12 +52,12 @@ class PostgresEventStoreTests(unittest.TestCase):
                 )
             cls.admin_connection.execute(
                 cls._sql.SQL("GRANT USAGE, CREATE ON SCHEMA public TO {}").format(
-                    sql.Identifier(cls.migrator_role)
+                    cls._sql.Identifier(cls.migrator_role)
                 )
             )
             cls.admin_connection.execute(
                 cls._sql.SQL("GRANT USAGE ON SCHEMA public TO {}").format(
-                    sql.Identifier(cls.app_role)
+                    cls._sql.Identifier(cls.app_role)
                 )
             )
             cls.admin_connection.execute(
@@ -65,8 +65,8 @@ class PostgresEventStoreTests(unittest.TestCase):
                     "ALTER DEFAULT PRIVILEGES FOR ROLE {} IN SCHEMA public "
                     "GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO {}"
                 ).format(
-                    sql.Identifier(cls.migrator_role),
-                    sql.Identifier(cls.app_role),
+                    cls._sql.Identifier(cls.migrator_role),
+                    cls._sql.Identifier(cls.app_role),
                 )
             )
             migrator_dsn = make_conninfo(
@@ -107,10 +107,10 @@ class PostgresEventStoreTests(unittest.TestCase):
                 "SELECT 1 FROM pg_roles WHERE rolname = %s", (role,)
             ).fetchone():
                 cls.admin_connection.execute(
-                    cls._sql.SQL("DROP OWNED BY {}").format(sql.Identifier(role))
+                    cls._sql.SQL("DROP OWNED BY {}").format(cls._sql.Identifier(role))
                 )
                 cls.admin_connection.execute(
-                    cls._sql.SQL("DROP ROLE IF EXISTS {}").format(sql.Identifier(role))
+                    cls._sql.SQL("DROP ROLE IF EXISTS {}").format(cls._sql.Identifier(role))
                 )
 
     @classmethod
