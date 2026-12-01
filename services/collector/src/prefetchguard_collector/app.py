@@ -371,7 +371,7 @@ def create_app(
     ):
         if not admin_enabled:
             raise _api_error(404, "admin_not_enabled")
-        actor = await authorize(request, "identity:admin")
+        await authorize(request, "identity:admin")
         registry = admin_service()
         after_id = 0
         if cursor is not None:
