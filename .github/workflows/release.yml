@@ -3,7 +3,7 @@ name: Verified Release
 on:
   push:
     branches:
-      - "build/issue-33-release-v*"
+      - "build/issue-*-release-v*"
 
 permissions:
   contents: write
@@ -26,20 +26,16 @@ jobs:
         id: version
         run: |
           python scripts/release/verify_metadata.py
+          python scripts/release/validate_release_branch.py --branch "$GITHUB_REF_NAME"
           python - <<'PY'
           import json
           import os
           from pathlib import Path
           metadata = json.loads(Path("release/versions.json").read_text(encoding="utf-8"))
-          ref_type = os.environ["GITHUB_REF_TYPE"]
-          ref_name = os.environ["GITHUB_REF_NAME"]
           version = metadata["packageVersion"]
           release_tag = f"v{version}"
-          expected_branch = f"build/issue-33-release-{release_tag}"
           if metadata["releaseStatus"] not in {"release-candidate", "released"}:
               raise SystemExit("releaseStatus must be release-candidate or released before publishing")
-          if ref_type != "branch" or ref_name != expected_branch:
-              raise SystemExit(f"release branch must be exactly {expected_branch}")
           release_notes_heading = f"## {version}"
           if release_notes_heading not in Path("CHANGELOG.md").read_text(encoding="utf-8"):
               raise SystemExit(f"CHANGELOG.md must contain {release_notes_heading}")
