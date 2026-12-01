@@ -110,12 +110,15 @@ class TenantArchiveTests(unittest.TestCase):
             target = SQLiteEventStore(":memory:")
             try:
                 target.put(
-                    "tenant-a", "event-a2", decision_record("2026-01-01T09:00:00Z", "policy-conflict")
+                    "tenant-a",
+                    "event-a2",
+                    decision_record("2026-01-01T09:00:00Z", "policy-conflict"),
                 )
                 with self.assertRaisesRegex(ValueError, "conflicts"):
                     target.import_tenant_archive(archive, "tenant-a")
                 self.assertEqual(target.query("tenant-a", limit=10, offset=0)[1], 1)
-                self.assertEqual(target.query("tenant-a", limit=10, offset=0)[0][0]["eventId"], "event-a2")
+                items, _ = target.query("tenant-a", limit=10, offset=0)
+                self.assertEqual(items[0]["eventId"], "event-a2")
             finally:
                 target.close()
 
