@@ -1,0 +1,87 @@
+"""Deployment configuration tests for the ASGI collector entrypoint."""
+
+import tempfile
+import unittest
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+
+from prefetchguard_collector import SQLiteGrantRegistry
+from prefetchguard_collector.asgi import build_app
+
+
+class AsgiDeploymentTests(unittest.TestCase):
+    def _settings(self, directory: str) -> dict[str, str]:
+        root = Path(directory)
+        return {
+            "PREFETCHGUARD_DB": str(root / "events.sqlite3"),
+            "PREFETCHGUARD_GRANTS_DB": str(root / "grants.sqlite3"),
+            "PREFETCHGUARD_OIDC_ISSUER": "https://identity.example.test/",
+            "PREFETCHGUARD_OIDC_AUDIENCE": "prefetchguard-collector",
+            "PREFETCHGUARD_OIDC_JWKS_URL": "https://identity.example.test/.well-known/jwks.json",
+            "PREFETCHGUARD_OIDC_ROLE_PERMISSIONS": (
+                '{"collector-reader":["events:read"],'
+                '"collector-writer":["events:read","events:ingest"],'
+                '"collector-admin":["identity:admin"]}'
+            ),
+        }
+
+    def test_default_profile_keeps_admin_routes_disabled(self):
+        with tempfile.TemporaryDirectory() as directory:
+            settings = {"PREFETCHGUARD_DB": str(Path(directory) / "events.sqlite3")}
+            app = build_app(settings)
+            client = TestClient(app)
+            try:
+                response = client.get("/v1/admin/audit")
+                self.assertEqual(response.status_code, 404)
+                self.assertEqual(response.json()["detail"]["code"], "admin_not_enabled")
+                self.assertFalse(app.state.admin_enabled)
+            finally:
+                client.close()
+                for handler in app.router.on_shutdown:
+                    handler()
+
+    def test_admin_requires_complete_oidc_configuration(self):
+        with self.assertRaisesRegex(RuntimeError, "complete OIDC"):
+            build_app({"PREFETCHGUARD_ADMIN_ENABLED": "true"})
+
+    def test_partial_oidc_configuration_fails_closed(self):
+        with self.assertRaisesRegex(RuntimeError, "incomplete OIDC"):
+            build_app({
+                "PREFETCHGUARD_OIDC_ISSUER": "https://identity.example.test/"
+            })
+
+    def test_admin_requires_explicit_admin_role_mapping(self):
+        with tempfile.TemporaryDirectory() as directory:
+            settings = self._settings(directory)
+            settings["PREFETCHGUARD_ADMIN_ENABLED"] = "true"
+            settings["PREFETCHGUARD_OIDC_ROLE_PERMISSIONS"] = (
+                '{"collector-reader":["events:read"]}'
+            )
+            with self.assertRaisesRegex(RuntimeError, "identity:admin"):
+                build_app(settings)
+
+    def test_admin_flag_rejects_ambiguous_values(self):
+        with self.assertRaisesRegex(RuntimeError, "true or false"):
+            build_app({"PREFETCHGUARD_ADMIN_ENABLED": "yes"})
+
+    def test_explicit_oidc_admin_profile_registers_routes_and_registry(self):
+        with tempfile.TemporaryDirectory() as directory:
+            settings = self._settings(directory)
+            settings["PREFETCHGUARD_ADMIN_ENABLED"] = "true"
+            app = build_app(settings)
+            client = TestClient(app)
+            try:
+                self.assertTrue(app.state.admin_enabled)
+                self.assertIsInstance(app.state.grant_registry, SQLiteGrantRegistry)
+                response = client.get("/v1/admin/audit")
+                self.assertEqual(response.status_code, 401)
+                self.assertEqual(response.json()["detail"]["code"], "unauthorized")
+            finally:
+                client.close()
+                for handler in app.router.on_shutdown:
+                    handler()
+
+
+if __name__ == "__main__":
+    unittest.main()
