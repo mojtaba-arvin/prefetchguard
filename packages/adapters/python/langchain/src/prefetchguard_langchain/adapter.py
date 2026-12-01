@@ -4,7 +4,9 @@ from __future__ import annotations
 import asyncio
 import importlib.metadata
 import inspect
+import math
 import re
+import threading
 import time
 import uuid
 from collections.abc import Awaitable, Callable, Sequence
@@ -108,6 +110,7 @@ class LangChainPrefetchAdapter:
         ],
         *,
         timeout_seconds: float = 5.0,
+        telemetry_timeout_seconds: float = 0.1,
         clock: Callable[[], datetime] | None = None,
         id_provider: Callable[[], str] | None = None,
         outcome_classifier: Callable[[Any], OutcomeStatus | str] | None = None,
@@ -120,9 +123,23 @@ class LangChainPrefetchAdapter:
             or timeout_seconds <= 0
         ):
             raise ValueError("timeout_seconds must be positive")
+        if (
+            isinstance(telemetry_timeout_seconds, bool)
+            or not isinstance(telemetry_timeout_seconds, (int, float))
+            or not math.isfinite(telemetry_timeout_seconds)
+            or telemetry_timeout_seconds <= 0
+        ):
+            raise ValueError("telemetry_timeout_seconds must be positive and finite")
         self.retriever = retriever
         self.policy_evaluator = policy_evaluator
         self.timeout_seconds = float(timeout_seconds)
+        self.telemetry_timeout_seconds = float(telemetry_timeout_seconds)
+        self._telemetry_lock = threading.Lock()
+        self._sync_telemetry_busy = False
+        self._async_telemetry_task: asyncio.Task[None] | None = None
+        self._telemetry_dropped = 0
+        self._telemetry_failed = 0
+        self._telemetry_timed_out = 0
         self.clock = clock or (lambda: datetime.now(timezone.utc))
         self.id_provider = id_provider
         self.outcome_classifier = outcome_classifier or _default_outcome
@@ -197,7 +214,79 @@ class LangChainPrefetchAdapter:
             )
         return version
 
+    def _increment_telemetry(self, counter: str) -> None:
+        with self._telemetry_lock:
+            setattr(self, f"_telemetry_{counter}", getattr(self, f"_telemetry_{counter}") + 1)
+
+    @property
+    def telemetry_dropped_count(self) -> int:
+        with self._telemetry_lock:
+            return self._telemetry_dropped
+
+    @property
+    def telemetry_failed_count(self) -> int:
+        with self._telemetry_lock:
+            return self._telemetry_failed
+
+    @property
+    def telemetry_timed_out_count(self) -> int:
+        with self._telemetry_lock:
+            return self._telemetry_timed_out
+
+    def _deliver_sync_telemetry(
+        self,
+        record: DecisionRecord,
+        references: Sequence[ResourceReference],
+    ) -> None:
+        try:
+            if self.on_record is not None:
+                try:
+                    result = self.on_record(record)
+                    if inspect.isawaitable(result):
+                        if inspect.iscoroutine(result):
+                            result.close()
+                        self._increment_telemetry("failed")
+                except Exception:
+                    self._increment_telemetry("failed")
+            if self.on_resource_references is not None and references:
+                try:
+                    created_at = _iso_timestamp(self.clock)
+                    entities = [reference.to_provenance_entity(created_at) for reference in references]
+                    result = self.on_resource_references(record.decision_id, entities)
+                    if inspect.isawaitable(result):
+                        if inspect.iscoroutine(result):
+                            result.close()
+                        self._increment_telemetry("failed")
+                except Exception:
+                    self._increment_telemetry("failed")
+        finally:
+            with self._telemetry_lock:
+                self._sync_telemetry_busy = False
+
     def _emit(
+        self,
+        record: DecisionRecord,
+        references: Sequence[ResourceReference],
+    ) -> None:
+        if self.on_record is None and (self.on_resource_references is None or not references):
+            return
+        with self._telemetry_lock:
+            if self._sync_telemetry_busy:
+                self._telemetry_dropped += 1
+                return
+            self._sync_telemetry_busy = True
+        worker = threading.Thread(
+            target=self._deliver_sync_telemetry,
+            args=(record, tuple(references)),
+            name="prefetchguard-telemetry",
+            daemon=True,
+        )
+        worker.start()
+        worker.join(timeout=self.telemetry_timeout_seconds)
+        if worker.is_alive():
+            self._increment_telemetry("timed_out")
+
+    async def _deliver_async_telemetry(
         self,
         record: DecisionRecord,
         references: Sequence[ResourceReference],
@@ -205,41 +294,40 @@ class LangChainPrefetchAdapter:
         if self.on_record is not None:
             try:
                 result = self.on_record(record)
-                if inspect.isawaitable(result) and inspect.iscoroutine(result):
-                    result.close()
+                if inspect.isawaitable(result):
+                    await result
             except Exception:
-                pass
+                self._increment_telemetry("failed")
         if self.on_resource_references is not None and references:
             try:
                 created_at = _iso_timestamp(self.clock)
                 entities = [reference.to_provenance_entity(created_at) for reference in references]
                 result = self.on_resource_references(record.decision_id, entities)
-                if inspect.isawaitable(result) and inspect.iscoroutine(result):
-                    result.close()
+                if inspect.isawaitable(result):
+                    await result
             except Exception:
-                pass
+                self._increment_telemetry("failed")
 
     async def _aemit(
         self,
         record: DecisionRecord,
         references: Sequence[ResourceReference],
     ) -> None:
-        if self.on_record is not None:
-            try:
-                result = self.on_record(record)
-                if inspect.isawaitable(result):
-                    await result
-            except Exception:
-                pass
-        if self.on_resource_references is not None and references:
-            try:
-                created_at = _iso_timestamp(self.clock)
-                entities = [reference.to_provenance_entity(created_at) for reference in references]
-                result = self.on_resource_references(record.decision_id, entities)
-                if inspect.isawaitable(result):
-                    await result
-            except Exception:
-                pass
+        if self.on_record is None and (self.on_resource_references is None or not references):
+            return
+        current = self._async_telemetry_task
+        if current is not None and not current.done():
+            self._increment_telemetry("dropped")
+            return
+        task = asyncio.create_task(self._deliver_async_telemetry(record, tuple(references)))
+        self._async_telemetry_task = task
+        try:
+            await asyncio.wait_for(
+                asyncio.shield(task),
+                timeout=self.telemetry_timeout_seconds,
+            )
+        except asyncio.TimeoutError:
+            self._increment_telemetry("timed_out")
 
     def invoke(
         self,
