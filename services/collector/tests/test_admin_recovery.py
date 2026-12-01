@@ -260,15 +260,15 @@ class OfflineAdminRecoveryTests(unittest.TestCase):
             "server": ("testserver", 443),
         }
         try:
-            provider = OidcPrincipalProvider(
-                issuer=ISSUER,
-                audience="prefetchguard-collector",
-                jwks_url=ISSUER + ".well-known/jwks.json",
-                grant_resolver=registry.resolve_grants,
-                role_permissions={ROLE: {"identity:admin"}},
-                algorithms=("RS256",),
-            )
             with patch("jwt.PyJWKClient", FakeJwkClient):
+                provider = OidcPrincipalProvider(
+                    issuer=ISSUER,
+                    audience="prefetchguard-collector",
+                    jwks_url=ISSUER + ".well-known/jwks.json",
+                    grant_resolver=registry.resolve_grants,
+                    role_permissions={ROLE: {"identity:admin"}},
+                    algorithms=("RS256",),
+                )
                 principal = asyncio.run(provider(Request(scope)))
             self.assertIsNotNone(principal)
             self.assertEqual(principal.tenant_id, "control-plane")
