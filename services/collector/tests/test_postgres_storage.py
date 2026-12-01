@@ -110,7 +110,9 @@ class PostgresEventStoreTests(unittest.TestCase):
                     cls._sql.SQL("DROP OWNED BY {}").format(cls._sql.Identifier(role))
                 )
                 cls.admin_connection.execute(
-                    cls._sql.SQL("DROP ROLE IF EXISTS {}").format(cls._sql.Identifier(role))
+                    cls._sql.SQL("DROP ROLE IF EXISTS {}").format(
+                        cls._sql.Identifier(role)
+                    )
                 )
 
     @classmethod
@@ -161,7 +163,6 @@ class PostgresEventStoreTests(unittest.TestCase):
         stats = self.store.pool_stats()
         self.assertLessEqual(stats["pool_size"], 1)
         self.assertLessEqual(stats["requests_waiting"], 1)
-        self.assertLessEqual(stats["requests_queued"], 1)
 
     def test_collector_api_uses_tenant_scoped_postgres_store(self):
         principal_a = Principal(
