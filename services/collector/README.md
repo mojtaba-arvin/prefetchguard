@@ -37,6 +37,38 @@ The hook may be synchronous or asynchronous. A deployment adapter must validate 
 
 This principal/tenant-scoped storage contract is an initial implementation increment for the proposed opt-in production profile in ADR-009. It does not by itself provide a production-ready identity provider, role administration, high availability, archival, backup/restore, retention/deletion lifecycle, or an SLA.
 
+## Tenant-scoped metadata archive/export
+
+The SQLite backend provides trusted maintenance methods for deterministic tenant archives:
+
+- `export_tenant_archive(actor, tenant_id, path)` requires an actor Principal with `events:export` for that same tenant and writes a versioned JSONL archive containing one tenant's schema-valid event IDs and decision records. The manifest includes the tenant ID, record count, and SHA-256 digest of canonical record lines. Records are ordered by exact UTC event instant and event ID. The destination is published atomically and is never overwritten.
+- `verify_tenant_archive(path)` validates the manifest, canonical encoding, decision-record schema, record order, uniqueness, count, and digest.
+- `import_tenant_archive(actor, path, target_tenant_id)` requires an actor Principal with `events:import` for that same tenant and imports only into the tenant named by the archive, verifies the content while a transaction is open, rolls back on any error, treats identical existing records as idempotent duplicates, and rejects conflicting event IDs.
+
+Example:
+
+```python
+from pathlib import Path
+
+from prefetchguard_collector import SQLiteEventStore
+
+Path("./archives").mkdir(mode=0o700, parents=True, exist_ok=True)
+store = SQLiteEventStore("./events.sqlite3")
+# Obtain these from the authenticated control-plane; never build them from request claims.
+exporter = authenticated_exporter_principal
+importer = authenticated_importer_principal
+try:
+    store.export_tenant_archive(exporter, "workspace-1", "./archives/workspace-1.jsonl")
+    manifest = SQLiteEventStore.verify_tenant_archive("./archives/workspace-1.jsonl")
+    result = store.import_tenant_archive(importer, "./archives/workspace-1.jsonl", "workspace-1")
+finally:
+    store.close()
+```
+
+These are trusted storage maintenance methods, **not HTTP endpoints**. The actor must hold the matching dedicated permission and the same tenant scope; an ordinary `events:read` principal is insufficient. No remote export/import route is exposed by this release. Protect archive files as tenant data (restricted filesystem permissions, encryption-at-rest where required, access logging, and an explicit retention policy). The SHA-256 digest detects accidental corruption but is not a signature or authenticity proof; use a trusted/signed transport when archives cross trust boundaries. An archive can be imported only into its original tenant; remapping across tenants is prohibited.
+
+Important limitation: deleting an event from the live SQLite database does not retroactively rewrite previously created archives or SQLite backup snapshots. Archive/backup expiry, deletion propagation, immutable-media limitations, and restore-time tombstone handling remain open work under #199. Do not claim physical erasure or cross-copy retention compliance until those controls are implemented and tested.
+
 ## Optional OIDC identity adapter
 
 The production profile can use the optional OIDC/JWKS adapter. Install it separately; the local-first collector and embedded SDKs do not require PyJWT or a remote identity provider:
