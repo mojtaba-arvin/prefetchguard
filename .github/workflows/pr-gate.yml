@@ -11,7 +11,6 @@ permissions:
 
 jobs:
   push-context:
-    if: github.event_name == 'push'
     name: push-context
     runs-on: ubuntu-latest
     steps:
@@ -117,7 +116,7 @@ validate("style(core): format decision helpers", "valid style commit fixture", t
   required:
     name: required
     needs: [commit-message-policy]
-    if: always() && github.event_name == 'pull_request'
+    if: ${{ always() && github.event_name == 'pull_request' }}
     runs-on: ubuntu-latest
     steps:
       - name: Propagate validation result
