@@ -233,7 +233,8 @@ class SQLiteGrantRegistry:
                     (target_key,),
                 )
                 cursor = self._connection.execute(
-                    "INSERT OR IGNORE INTO tenant_role_grants(principal_key, tenant_id, role) "
+                    "INSERT OR IGNORE INTO tenant_role_grants("
+                    "principal_key, tenant_id, role) "
                     "VALUES (?, ?, ?)",
                     (target_key, tenant_id, role),
                 )
@@ -479,7 +480,8 @@ class SQLiteGrantRegistry:
                 ).fetchone()
                 if existing_admin is not None:
                     raise RuntimeError(
-                        "break-glass recovery is prohibited while an active admin exists"
+                        "break-glass recovery is prohibited "
+                        "while an active admin exists"
                     )
                 target_status = self._connection.execute(
                     "SELECT disabled FROM principal_status WHERE principal_key = ?",
@@ -504,7 +506,8 @@ class SQLiteGrantRegistry:
                 approver_digest = _digest("\\0".join(sorted(approver_key_ids)))[:24]
                 self._audit(
                     "break_glass_admin_recovered",
-                    f"offline-recovery:{approver_digest}:incident:{payload['incidentId']}",
+                    f"offline-recovery:{approver_digest}:"
+                    f"incident:{payload['incidentId']}",
                     target_key,
                     tenant_id,
                     role,
