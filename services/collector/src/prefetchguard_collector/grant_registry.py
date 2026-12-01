@@ -233,7 +233,8 @@ class SQLiteGrantRegistry:
                     (target_key,),
                 )
                 cursor = self._connection.execute(
-                    "INSERT OR IGNORE INTO tenant_role_grants(principal_key, tenant_id, role) "
+                    "INSERT OR IGNORE INTO tenant_role_grants("
+                    "principal_key, tenant_id, role) "
                     "VALUES (?, ?, ?)",
                     (target_key, tenant_id, role),
                 )
@@ -423,6 +424,93 @@ class SQLiteGrantRegistry:
                 )
                 self._audit(
                     "bootstrap_admin", "filesystem-bootstrap", target_key, tenant_id, role
+                )
+                self._connection.commit()
+                return True
+            except Exception:
+                self._connection.rollback()
+                raise
+
+
+    def _apply_break_glass_admin(
+        self,
+        payload: dict[str, str],
+        approver_key_ids: tuple[str, ...],
+        allowed_admin_roles: frozenset[str],
+    ) -> bool:
+        """Apply an already verified offline approval; never exposed over HTTP."""
+        if (
+            not isinstance(payload, dict)
+            or set(payload)
+            != {
+                "nonce",
+                "issuedAt",
+                "expiresAt",
+                "issuer",
+                "subject",
+                "tenantId",
+                "role",
+                "incidentId",
+            }
+            or not isinstance(approver_key_ids, tuple)
+            or len(approver_key_ids) < 2
+            or len(set(approver_key_ids)) != len(approver_key_ids)
+            or not isinstance(allowed_admin_roles, frozenset)
+            or payload.get("role") not in allowed_admin_roles
+        ):
+            raise ValueError("invalid verified recovery request")
+        issuer = payload["issuer"]
+        subject = payload["subject"]
+        tenant_id = payload["tenantId"]
+        role = payload["role"]
+        self._validate_identity(issuer, subject)
+        self._validate_tenant_role(tenant_id, role)
+        target_key = _principal_key(issuer, subject)
+        placeholders = ",".join("?" for _ in allowed_admin_roles)
+        with self._lock:
+            self._connection.execute("BEGIN IMMEDIATE")
+            try:
+                existing_admin = self._connection.execute(
+                    "SELECT 1 FROM tenant_role_grants AS grants "
+                    "LEFT JOIN principal_status AS status "
+                    "ON status.principal_key = grants.principal_key "
+                    f"WHERE grants.role IN ({placeholders}) "
+                    "AND COALESCE(status.disabled, 0) = 0 LIMIT 1",
+                    tuple(sorted(allowed_admin_roles)),
+                ).fetchone()
+                if existing_admin is not None:
+                    raise RuntimeError(
+                        "break-glass recovery is prohibited "
+                        "while an active admin exists"
+                    )
+                target_status = self._connection.execute(
+                    "SELECT disabled FROM principal_status WHERE principal_key = ?",
+                    (target_key,),
+                ).fetchone()
+                if target_status is not None and target_status[0] != 0:
+                    raise RuntimeError(
+                        "break-glass recovery cannot re-enable a disabled principal"
+                    )
+                self._connection.execute(
+                    "INSERT OR IGNORE INTO principal_status(principal_key, disabled) "
+                    "VALUES (?, 0)",
+                    (target_key,),
+                )
+                inserted = self._connection.execute(
+                    "INSERT OR IGNORE INTO tenant_role_grants(principal_key, tenant_id, role) "
+                    "VALUES (?, ?, ?)",
+                    (target_key, tenant_id, role),
+                )
+                if inserted.rowcount != 1:
+                    raise RuntimeError("recovery grant already exists")
+                approver_digest = _digest("\\0".join(sorted(approver_key_ids)))[:24]
+                self._audit(
+                    "break_glass_admin_recovered",
+                    f"offline-recovery:{approver_digest}:"
+                    f"incident:{payload['incidentId']}",
+                    target_key,
+                    tenant_id,
+                    role,
                 )
                 self._connection.commit()
                 return True

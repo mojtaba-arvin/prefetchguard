@@ -318,3 +318,71 @@ finally:
 For routine administrator turnover, use the authenticated admin API to grant the approved role to a second verified identity, verify its access, and only then revoke or disable the departing identity. For a lost identity-provider administrator, recover the identity-provider role assignment through that provider's own audited break-glass process; do not bypass PrefetchGuard authorization or edit JWT claims. For a damaged grant database, stop all collector processes, preserve the damaged file for investigation, restore a verified protected backup to a new path, run integrity checks, and validate both administrator identities and revocation state before switching the deployment back. Never overwrite the only backup or restore a database into a live process.
 
 A complete break-glass path for the case where **all** administrator grants are lost (or no valid backup remains) is not provided by the current CLI. Do not improvise SQL edits or expose an unauthenticated recovery endpoint. Keep remote administration disabled and treat that scenario as a controlled maintenance incident until a separately reviewed offline recovery utility and operator procedure are available. This is a known limitation tracked by #240. The SQLite registry is not an HA control plane; do not infer multi-node availability from these procedures.
+
+
+### Offline break-glass recovery when every administrator grant is lost
+
+The optional offline recovery command is a last-resort local maintenance path, not a network API. Install its cryptographic extra:
+
+```sh
+python -m pip install -e "services/collector[recovery]"
+```
+
+The deployment owner must provision an owner-only trust document containing at least two distinct Ed25519 public keys, a two-person approval threshold, and the exact allowlisted administrator role(s). Keep the corresponding private keys outside the collector host and outside the application, database, environment, and normal deployment secrets. Rotate trust by changing the protected public-key document through the deployment's controlled configuration process; remove retired keys before accepting new approvals.
+
+Trusted-key document format:
+
+```json
+{
+  "version": "1.0.0",
+  "requiredApprovals": 2,
+  "allowedAdminRoles": ["collector-admin"],
+  "keys": [
+    {"keyId": "ops-a", "publicKey": "BASE64_ED25519_PUBLIC_KEY_A"},
+    {"keyId": "ops-b", "publicKey": "BASE64_ED25519_PUBLIC_KEY_B"}
+  ]
+}
+```
+
+Two independent approvers sign the exact canonical UTF-8 JSON encoding of the `payload` object (keys sorted, compact separators, no extra whitespace) using Ed25519. The signed payload is an explicit one-time approval:
+
+```json
+{
+  "version": "1.0.0",
+  "payload": {
+    "nonce": "64-lowercase-hex-characters",
+    "issuedAt": "2026-12-01T12:00:00Z",
+    "expiresAt": "2026-12-01T12:05:00Z",
+    "issuer": "https://identity.example.com/",
+    "subject": "verified-immutable-subject",
+    "tenantId": "control-plane",
+    "role": "collector-admin",
+    "incidentId": "INC-2026-001"
+  },
+  "signatures": [
+    {"keyId": "ops-a", "signature": "BASE64_ED25519_SIGNATURE_A"},
+    {"keyId": "ops-b", "signature": "BASE64_ED25519_SIGNATURE_B"}
+  ]
+}
+```
+
+The approval expires within five minutes, permits only a role in the trusted allowlist, and requires signatures from distinct trusted keys. Both approval and trust files must be regular, non-symlink, current-user-owned files with mode `0600`. Use a separate owner-only replay-ledger directory on durable local storage; it must not be the grant database directory and must not be rolled back with a grant-registry backup.
+
+First verify the approval without changing the grant registry or replay ledger:
+
+```sh
+install -d -m 0700 /var/lib/prefetchguard/recovery-ledger
+chmod 0600 /etc/prefetchguard/recovery-trusted-keys.json /run/prefetchguard/recovery-approval.json
+python -m prefetchguard_collector.admin \
+  --database "$PREFETCHGUARD_GRANTS_DB" \
+  recover-admin \
+  --approval-file /run/prefetchguard/recovery-approval.json \
+  --trusted-keys-file /etc/prefetchguard/recovery-trusted-keys.json \
+  --replay-ledger-dir /var/lib/prefetchguard/recovery-ledger
+```
+
+After two-person incident authorization and an operator confirmation, repeat with `--apply`. The command refuses recovery while any active grant for an allowlisted administrator role exists, refuses to re-enable a disabled principal, and adds only the exact approved issuer/subject/tenant/role grant. It records a minimized audit entry using a digest of approver key IDs and a hashed target identity. It never writes raw approval signatures, recovery credentials, subject, or token IDs into the grant registry or logs.
+
+The nonce marker is created atomically **before** the grant mutation. If the database mutation fails after nonce consumption, the approval is burned; obtain a new two-person approval rather than retrying the same artifact. If the replay-ledger directory is lost or restored from an old copy, stop recovery operations, rotate the trusted approver key set, and establish a fresh owner-only ledger before accepting new approvals. Back up and protect this ledger independently from the grant database; never restore it from an older snapshot. Host compromise or compromise of both approver keys is outside this mechanism's protection boundary.
+
+The command is local-only and is not exposed by the FastAPI application. Dry-run is the default; mutation requires the explicit `--apply` flag. This procedure does not replace identity-provider recovery, routine two-admin provisioning, or operator review. Do not run it on a live or untrusted host.

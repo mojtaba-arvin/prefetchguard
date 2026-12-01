@@ -5,10 +5,15 @@ from __future__ import annotations
 import argparse
 import os
 import stat
+import sqlite3
 import sys
 from pathlib import Path
 
 from .grant_registry import SQLiteGrantRegistry
+from .recovery import (
+    consume_recovery_nonce,
+    verify_recovery_approval,
+)
 
 
 def issue_bootstrap_token(database_path: str, token_file: str | Path) -> None:
@@ -94,6 +99,35 @@ def bootstrap_admin_from_file(
     return changed
 
 
+
+
+def recover_admin_from_files(
+    database_path: str,
+    approval_file: str | Path,
+    trusted_keys_file: str | Path,
+    replay_ledger_directory: str | Path,
+    *,
+    apply: bool = False,
+):
+    """Verify an offline approval and optionally consume it to recover one admin."""
+    approval = verify_recovery_approval(approval_file, trusted_keys_file)
+    if not apply:
+        return approval, False
+
+    registry = SQLiteGrantRegistry(database_path)
+    try:
+        # Consume first: if the registry mutation fails, the same approval cannot
+        # be replayed. The operator must obtain a fresh two-person approval.
+        consume_recovery_nonce(replay_ledger_directory, approval.payload["nonce"])
+        registry._apply_break_glass_admin(
+            approval.payload,
+            approval.approver_key_ids,
+            approval.allowed_admin_roles,
+        )
+    finally:
+        registry.close()
+    return approval, True
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -117,11 +151,50 @@ def main(argv: list[str] | None = None) -> int:
     )
     bootstrap.add_argument("--token-file", required=True)
 
+    recover = subparsers.add_parser(
+        "recover-admin",
+        help="verify a two-person offline approval and optionally recover an admin",
+    )
+    recover.add_argument("--approval-file", required=True)
+    recover.add_argument("--trusted-keys-file", required=True)
+    recover.add_argument("--replay-ledger-dir", required=True)
+    recover.add_argument(
+        "--apply",
+        action="store_true",
+        help=(
+            "consume the approval and apply the recovery grant "
+            "(otherwise verify only)"
+        ),
+    )
+
     args = parser.parse_args(argv)
     try:
         if args.command == "issue-bootstrap-token":
             issue_bootstrap_token(args.database, args.token_file)
             print("One-time bootstrap token created in the protected token file.")
+            return 0
+
+        if args.command == "recover-admin":
+            approval, applied = recover_admin_from_files(
+                args.database,
+                args.approval_file,
+                args.trusted_keys_file,
+                args.replay_ledger_dir,
+                apply=args.apply,
+            )
+            print(
+                "Recovery approval verified; "
+                f"approver_count={len(approval.approver_key_ids)}; "
+                f"role={approval.payload['role']}; "
+                f"expires_at={approval.payload['expiresAt']}."
+            )
+            if applied:
+                print(
+                    "Recovery grant committed; replay nonce consumed; "
+                    "minimized audit record written."
+                )
+            else:
+                print("Verification only; no registry or replay-ledger changes made.")
             return 0
 
         issuer = input("OIDC issuer (HTTPS URL): ").strip()
@@ -138,7 +211,7 @@ def main(argv: list[str] | None = None) -> int:
         )
         print("Initial administrator bootstrap committed; token file consumed.")
         return 0
-    except (OSError, RuntimeError, ValueError) as exc:
+    except (OSError, RuntimeError, ValueError, sqlite3.Error) as exc:
         print(f"Bootstrap failed: {exc.__class__.__name__}", file=sys.stderr)
         return 1
 
