@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
   "repository": "mojtaba-arvin/prefetchguard",
-  "snapshotAt": "2026-12-01T13:38:00+04:00",
-  "snapshotMainSha": "7caba373bed2db7180236ce43a2b55c6637bc7cd",
+  "snapshotAt": "2026-12-01T19:33:00+04:00",
+  "snapshotMainSha": "3b2f8de0e5927500faffb3416b120f17e2c33f71",
   "inventory": {
-    "branchRefs": 81,
+    "branchRefs": 83,
     "cleanupCandidatesPresent": 60,
     "previouslyAbsentCandidates": 7,
     "preservedLegacyBranches": 19,
-    "supersededTemporaryBranches": 1,
+    "supersededTemporaryBranches": 3,
     "protectedMain": true
   },
   "releaseTags": {
@@ -441,6 +441,18 @@
       "expectedSha": "836a7a515de0d0c046096f56c345e9bd28ec352c",
       "proof": "superseded-pr-branch",
       "source": "Closed PR #186 branch; its Git tree is identical to merged PR #187 head tree e0f88b346cff6ed1efa5eae80ef3056fcb3821ac"
+    },
+    {
+      "ref": "feat/issue-199-tenant-archive-export",
+      "expectedSha": "1cc30273a9478293cf9ec5bd5d6664b298f8d012",
+      "proof": "superseded-pr-branch",
+      "source": "Closed PR #204 superseded by merged PR #206; all 7 archive tests, all 38 old storage/auth class/method symbols, and all 13 old README headings are present on main; PR #212 adds tombstone propagation. Compare main...branch is diverged (15 ahead/34 behind), but the branch contains no unique archive implementation or test surface."
+    },
+    {
+      "ref": "ci/issue-211-recovery-drill-workflow",
+      "expectedSha": "2ec633560a5b040e2fb6ee3742feb1b42244e8a3",
+      "proof": "superseded-temporary-branch",
+      "source": "Temporary workflow branch; compare main...branch is behind by 9 with 0 ahead commits. The workflow file was committed to main as 2c34d3a9040f31c0710dd811fa94f26e3f55b6ef; no unique branch changes."
     }
   ]
 }
