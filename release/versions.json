@@ -1,6 +1,6 @@
 {
-  "releaseStatus": "release-candidate",
-  "packageVersion": "1.0.0-rc.1",
+  "releaseStatus": "released",
+  "packageVersion": "1.0.0",
   "contractVersion": "1.0.0",
   "license": "MIT"
 }
