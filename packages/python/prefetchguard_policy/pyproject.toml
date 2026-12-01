@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "prefetchguard-policy"
-version = "1.0.0-rc.1"
+version = "1.0.0"
 description = "Deterministic, side-effect-free PrefetchGuard policy evaluation"
 requires-python = ">=3.10"
 license = { text = "MIT" }

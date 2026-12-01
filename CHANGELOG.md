@@ -6,6 +6,13 @@ This project follows Semantic Versioning for distributable packages. The decisio
 policy, provenance, collector, and evaluation schemas have their own contract
 version and are not implicitly coupled to the package release version.
 
+## 1.0.0 — Stable Release (2026-12-01)
+
+- Promote the previously published 1.0.0-rc.1 candidate to the stable 1.0.0 package version after the dedicated stable release workflow revalidates the complete release gate.
+- Align Python and npm package manifests, lockfile roots, runtime version constants, dashboard metadata, and the provenance policy-agent version at 1.0.0.
+- Keep the decision, policy, provenance, and evidence contract versions independently pinned at 1.0.0.
+- The external RAG/MCP pilot remains separate; this stable release does not claim independent production deployment or production retrieval performance.
+
 ## 1.0.0-rc.1 — Release Candidate (2026-11-30)
 
 - Publish the first versioned PrefetchGuard OSS release candidate after the v1

@@ -429,7 +429,7 @@ def create_decision_bundle(
     evaluation_ended_at: str,
     adapter_started_at: str | None = None,
     adapter_ended_at: str | None = None,
-    policy_agent_version: str = "1.0.0-rc.1",
+    policy_agent_version: str = "1.0.0",
     generated_at: str | None = None,
     clock: Callable[[], datetime] | None = None,
 ) -> dict[str, Any]:
