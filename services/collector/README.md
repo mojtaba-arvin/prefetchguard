@@ -28,7 +28,7 @@ Writes are idempotent by tenant ID plus eventId. Invalid records are reported in
 
 ## Authentication provider contract
 
-`create_app(..., auth_hook=...)` requires the hook to return a trusted `Principal` (or `None` for unauthenticated requests). The principal contains:
+`create_app(..., auth_hook=...)` accepts a trusted `Principal` (or `None` for unauthenticated requests). For backwards compatibility, boolean 1.x hooks remain supported but map only to the fixed `local` tenant; they cannot authorize multi-tenant access. A Principal contains:
 - `principal_id`: stable identifier from the verified identity provider;
 - `tenant_id`: one tenant/workspace security scope resolved by the server from that identity's grants;
 - `permissions`: a set of explicit operation permissions (`events:ingest`, `events:read`).
@@ -39,7 +39,7 @@ This principal/tenant-scoped storage contract is an initial implementation incre
 
 ## Storage and compatibility
 
-SQLite is the lightweight local backend, with WAL mode, a busy timeout, tenant-scoped event IDs, and indexed tenant/policy/result queries. The `EventStore` interface requires tenant scope on every write and query. Existing pre-tenant SQLite databases are migrated by assigning existing rows to the fixed `local` tenant; this preserves local data without trusting request metadata. Back up the database before upgrades and verify the migration in a staging copy.
+SQLite is the lightweight local backend, with WAL mode, a busy timeout, tenant-scoped event IDs, and indexed tenant/policy/result queries. The new `TenantEventStore` interface requires tenant scope on every write and query. The legacy `EventStore` interface remains supported through a local-only adapter; it rejects non-local tenant access. Existing pre-tenant SQLite databases are migrated by assigning existing rows to the fixed `local` tenant; this preserves local data without trusting request metadata. Back up the database before upgrades and verify the migration in a staging copy.
 
 Storage failures are returned as service-unavailable errors; callers can retry idempotently. Collector availability remains optional and does not change SDK governance decisions.
 
@@ -68,6 +68,9 @@ curl -H "Authorization: Bearer $PREFETCHGUARD_API_TOKEN" \
 The default ASGI entrypoint remains a local-first single-token deployment. The new principal and tenant-scoped storage interfaces are foundations for an opt-in production profile, not proof of complete multi-tenant isolation across every deployment path. Role administration, token lifecycle integration, export/administrative authorization, HA, archival, backup/restore, retention/deletion guarantees, load/failure qualification, and operational SLOs remain separate acceptance work under #189.
 
 
-## Upgrade from collector 1.x
 
-Collector package 2.0.0 changes the Python authentication-hook and storage-backend contracts to require tenant-scoped principals and storage operations. Existing custom hooks/backends must be migrated before upgrading. The built-in SQLite store migrates existing rows to tenant `local`; take and verify a backup first. Follow [the 2.0.0 migration guide](../../docs/migrations/collector-2.0.0.md). The HTTP event envelope remains version 1.0.0 and does not accept a client-supplied tenant ID.
+## Storage integration migration
+
+The collector keeps its existing 1.x package version and HTTP event-envelope version. Legacy boolean auth hooks and custom `EventStore` backends continue to work in the fixed `local` tenant only. They are never treated as multi-tenant merely because a request contains a tenant identifier.
+
+To enable tenant-scoped access, return a `Principal` resolved from verified identity and server-side grants, and implement the `TenantEventStore` protocol with mandatory tenant scoping in every read and write. See [the tenant-scope migration guide](../../docs/migrations/collector-tenant-scope.md). The built-in SQLite store performs the local-tenant migration automatically.
