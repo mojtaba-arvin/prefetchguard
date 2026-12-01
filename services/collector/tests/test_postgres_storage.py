@@ -90,14 +90,20 @@ class PostgresEventStoreTests(unittest.TestCase):
             )
         except Exception:
             cls._cleanup_roles()
+            cls.admin_connection.close()
             raise
 
     @classmethod
     def _cleanup_roles(cls):
         if not hasattr(cls, "admin_connection"):
             return
-        for role in (getattr(cls, "app_role", None), getattr(cls, "migrator_role", None)):
-            if role:
+        for role in (
+            getattr(cls, "app_role", None),
+            getattr(cls, "migrator_role", None),
+        ):
+            if role and cls.admin_connection.execute(
+                "SELECT 1 FROM pg_roles WHERE rolname = %s", (role,)
+            ).fetchone():
                 cls.admin_connection.execute(
                     sql.SQL("DROP OWNED BY {}").format(sql.Identifier(role))
                 )
