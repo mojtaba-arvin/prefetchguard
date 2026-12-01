@@ -264,9 +264,14 @@ class TenantArchiveTests(unittest.TestCase):
             try:
                 target.put("tenant-a", "shared-event-id", record)
                 target.put("tenant-b", "shared-event-id", record)
+                tenant_b_importer = Principal(
+                    principal_id="tenant-b-importer",
+                    tenant_id="tenant-b",
+                    permissions=frozenset({"events:import"}),
+                )
                 with self.assertRaisesRegex(ValueError, "cross-tenant"):
                     target.import_tenant_tombstones(
-                        self.importer, tombstones, "tenant-b"
+                        tenant_b_importer, tombstones, "tenant-b"
                     )
                 target.import_tenant_tombstones(
                     self.importer, tombstones, "tenant-a"
