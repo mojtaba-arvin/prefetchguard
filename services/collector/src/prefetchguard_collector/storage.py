@@ -346,16 +346,17 @@ class SQLiteEventStore:
     ) -> "SQLiteEventStore":
         """Restore a verified tenant-scoped backup to a new database path."""
         source_path = Path(backup_path).expanduser()
+        destination = Path(destination_path).expanduser()
         if not source_path.is_file():
             raise FileNotFoundError(source_path)
-        if source_path.resolve() == Path(destination_path).expanduser().resolve():
+        if source_path.resolve() == destination.resolve():
             raise ValueError("restore destination must differ from backup source")
-        source = sqlite3.connect(f"file:{source_path.resolve()}?mode=ro", uri=True)
+        source = sqlite3.connect(f"{source_path.resolve().as_uri()}?mode=ro", uri=True)
         try:
-            _atomic_backup(source, destination_path)
+            _atomic_backup(source, destination)
         finally:
             source.close()
-        return cls(str(destination_path))
+        return cls(str(destination))
 
     def health(self) -> bool:
         try:
