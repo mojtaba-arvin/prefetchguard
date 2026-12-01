@@ -96,6 +96,29 @@ def run_drill(events_per_tenant: int, tenants: int, output_dir: Path) -> dict:
         store.close()
         store_closed = True
 
+        # Reopen the source database to model a process restart before restore.
+        reopened = SQLiteEventStore(str(database_path))
+        try:
+            restart_counts = {
+                f"drill-tenant-{index:03d}": _count(
+                    reopened, f"drill-tenant-{index:03d}"
+                )
+                for index in range(tenants)
+            }
+        finally:
+            reopened.close()
+        source_connection = sqlite3.connect(database_path)
+        try:
+            source_integrity = source_connection.execute(
+                "PRAGMA integrity_check"
+            ).fetchone()[0]
+        finally:
+            source_connection.close()
+        if source_integrity != "ok" or restart_counts != final_counts:
+            raise AssertionError(
+                "source database did not survive close/reopen with all acknowledged events"
+            )
+
         restore_started = time.perf_counter()
         restored = SQLiteEventStore.restore_from(backup_path, restored_path)
         restore_seconds = time.perf_counter() - restore_started
@@ -152,6 +175,8 @@ def run_drill(events_per_tenant: int, tenants: int, output_dir: Path) -> dict:
                 "backupEventCount": sum(backup_counts.values()),
                 "finalEventCount": sum(final_counts.values()),
                 "backupIntegrity": integrity,
+                "sourceRestartIntegrity": source_integrity,
+                "sourceRestartTenantEventCounts": restart_counts,
             },
             "interpretation": (
                 "The backup is serialized with writes by the store lock. Its per-tenant "
