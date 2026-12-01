@@ -13,6 +13,7 @@ import {
   DuplicateRequestIdError,
   MiddlewareConfigurationError,
   PolicyBlockedError,
+  PolicyEvaluationTimeoutError,
   RequestCancelledError,
 } from "../dist/middleware.js";
 
@@ -203,14 +204,17 @@ test("retries are bounded and require an explicitly idempotent tool", async () =
 test("concurrent duplicate IDs share one in-flight execution", async () => {
   let calls = 0;
   let release;
+  let markStarted;
+  const handlerStarted = new Promise((resolve) => { markStarted = resolve; });
   const middleware = createMcpPrefetchMiddleware(fixedOptions());
   const req = request("duplicate-inflight");
-  const handler = async () => {
+  const handler = () => new Promise((resolve) => {
     calls += 1;
-    return new Promise((resolve) => { release = resolve; });
-  };
+    release = resolve;
+    markStarted();
+  });
   const first = middleware(req, handler);
-  await new Promise((resolve) => setTimeout(resolve, 0));
+  await handlerStarted;
   const second = middleware(req, handler);
   await new Promise((resolve) => setTimeout(resolve, 0));
   assert.equal(calls, 1);
@@ -343,4 +347,63 @@ test("telemetry sink errors are counted without changing the tool result", async
   const result = await middleware(request("telemetry-failure"), async () => "tool-result");
   assert.equal(result, "tool-result");
   assert.deepEqual(middleware.getTelemetryStats(), { dropped: 0, failed: 1, timedOut: 0 });
+});
+
+
+test("hung async policy evaluation times out before the handler and retains a bounded slot", async () => {
+  let release;
+  let handlerCalled = false;
+  const middleware = createMcpPrefetchMiddleware(fixedOptions({
+    policyTimeoutMs: 10,
+    maxConcurrentPolicyEvaluations: 1,
+    evaluate: () => new Promise((resolve) => { release = resolve; }),
+  }));
+  await assert.rejects(
+    middleware(request("policy-timeout"), async () => {
+      handlerCalled = true;
+      return "must-not-run";
+    }),
+    PolicyEvaluationTimeoutError,
+  );
+  assert.equal(handlerCalled, false);
+  assert.deepEqual(middleware.getPolicyStats(), { inFlight: 1, failed: 0, saturated: 0, timedOut: 1 });
+  await assert.rejects(
+    middleware(request("policy-saturated"), async () => {
+      handlerCalled = true;
+      return "must-not-run";
+    }),
+    MiddlewareConfigurationError,
+  );
+  assert.equal(handlerCalled, false);
+  assert.deepEqual(middleware.getPolicyStats(), { inFlight: 1, failed: 0, saturated: 1, timedOut: 1 });
+  release(decision());
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(middleware.getPolicyStats().inFlight, 0);
+});
+
+test("policy evaluator exceptions fail closed and are observable", async () => {
+  let handlerCalled = false;
+  const middleware = createMcpPrefetchMiddleware(fixedOptions({
+    evaluate: () => { throw new Error("policy backend unavailable"); },
+  }));
+  await assert.rejects(
+    middleware(request("policy-error"), async () => {
+      handlerCalled = true;
+      return "must-not-run";
+    }),
+    /policy backend unavailable/,
+  );
+  assert.equal(handlerCalled, false);
+  assert.equal(middleware.getPolicyStats().failed, 1);
+});
+
+test("policy timeout and concurrency settings are validated", () => {
+  assert.throws(
+    () => createMcpPrefetchMiddleware(fixedOptions({ policyTimeoutMs: 0 })),
+    MiddlewareConfigurationError,
+  );
+  assert.throws(
+    () => createMcpPrefetchMiddleware(fixedOptions({ maxConcurrentPolicyEvaluations: 0 })),
+    MiddlewareConfigurationError,
+  );
 });
