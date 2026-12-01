@@ -73,4 +73,4 @@ A successful integrity check is necessary but not sufficient for disaster recove
 
 ## Automated CI smoke drill
 
-The repository workflow at .github/workflows/collector-sqlite-recovery-drill.yml runs a bounded 3-tenant × 100-event synthetic drill on pull requests touching the recovery harness and supports manual dispatch. Its JSON report is uploaded as a 30-day artifact. This validates the harness and hosted-runner backup/restore behavior; the operator must still run larger datasets and environment-specific fault scenarios before accepting a recovery boundary.
+The repository workflow at .github/workflows/collector-sqlite-recovery-drill.yml runs a bounded 3-tenant × 1,000-event-per-tenant synthetic drill on pull requests touching the recovery harness and supports manual dispatch. Its JSON report is uploaded as a 30-day artifact. This validates the harness and hosted-runner backup/restore behavior; the operator must still run larger datasets and environment-specific fault scenarios before accepting a recovery boundary.
