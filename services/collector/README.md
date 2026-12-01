@@ -239,3 +239,10 @@ The default ASGI entrypoint remains a local-first single-token deployment. The n
 The collector keeps its existing 1.x package version and HTTP event-envelope version. Legacy boolean auth hooks and custom `EventStore` backends continue to work in the fixed `local` tenant only. They are never treated as multi-tenant merely because a request contains a tenant identifier.
 
 To enable tenant-scoped access, return a `Principal` resolved from verified identity and server-side grants, and implement the `TenantEventStore` protocol with mandatory tenant scoping in every read and write. See [the tenant-scope migration guide](../../docs/migrations/collector-tenant-scope.md). The built-in SQLite store performs the local-tenant migration automatically.
+
+
+## Archive encryption, authenticity, and key ownership
+
+The collector currently writes JSONL event archives and tombstone sidecars as ordinary filesystem files. SHA-256 manifests detect accidental corruption but do **not** authenticate the exporter or prevent a malicious party from replacing both records and digest. The collector does not encrypt archives or manage signing keys. Treat archive and tombstone directories as sensitive tenant metadata: restrict filesystem permissions, use deployment-managed encrypted volumes/backups, and protect copies in transit.
+
+The deployment owner is responsible for encryption and signing key ownership, generation, storage, access policy, rotation, revocation, and recovery. Keep keys outside the collector database, environment files, archive manifests, and artifacts. If archives cross a trust boundary, wrap them in a deployment-controlled authenticated envelope or trusted signed transport and retain the verification-key history needed for the full archive-retention period. Do not treat the current SHA-256-only format as an authenticity guarantee. Immutable backup/archive media cannot be retroactively erased; use the tombstone sidecar to prevent deleted records from re-entering restored live storage, and expire old copies according to the deployment's approved retention policy.
