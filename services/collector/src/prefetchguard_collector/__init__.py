@@ -1,6 +1,13 @@
 """Optional PrefetchGuard collector service."""
 
 from .app import create_app
-from .storage import EventStore, SQLiteEventStore
+from .auth import Principal
+from .storage import EventStore, SQLiteEventStore, TenantEventStore
 
-__all__ = ["create_app", "EventStore", "SQLiteEventStore"]
+__all__ = [
+    "create_app",
+    "Principal",
+    "EventStore",
+    "TenantEventStore",
+    "SQLiteEventStore",
+]

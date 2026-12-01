@@ -11,7 +11,7 @@ export PREFETCHGUARD_DB="./prefetchguard-events.sqlite3"
 uvicorn prefetchguard_collector.asgi:app --host 127.0.0.1 --port 8000
 ```
 
-The service binds to localhost in this example. The ASGI entrypoint fails closed when the bearer token is unset or invalid. Do not expose it publicly without a deployment-specific authentication hook, TLS termination and network policy.
+The service binds to localhost in this example. The ASGI entrypoint fails closed when the bearer token is unset or invalid. Its shared environment token maps to the fixed `local` tenant and is intended only for a single-trust-domain local deployment. Do not treat this token as production identity, multi-tenant authentication, or RBAC. Do not expose it publicly without a deployment-specific authentication provider, TLS termination, and network policy.
 
 ## API
 
@@ -22,11 +22,26 @@ The versioned contract is `openapi.yaml`.
 - `POST /v1/events:batch`: authenticated batch ingestion, up to 100 events and 1 MiB by default.
 - `GET /v1/events`: authenticated, paginated query by policy ID and decision result.
 
-Each event has a caller-supplied opaque `eventId` and a decision record validated against the embedded canonical 1.0.0 schema. Extra fields are rejected, so raw prompts, documents, embeddings, tool arguments, headers and customer payloads cannot enter through this API. Only validated decision metadata is persisted.
+Each event has a caller-supplied opaque `eventId` and a decision record validated against the embedded canonical 1.0.0 schema. Extra fields are rejected, so raw prompts, documents, embeddings, tool arguments, headers and customer payloads cannot enter through this API. Tenant identity is not accepted in the event envelope.
 
-Writes are idempotent by eventId. Invalid records are reported individually with HTTP 207; accepted records remain committed and can safely be retried. Duplicate IDs are reported separately and are not inserted again. Requests exceeding the body or batch limits are rejected before ingestion. Query limits are bounded.
+Writes are idempotent by tenant ID plus eventId. Invalid records are reported individually with HTTP 207; accepted records remain committed and can safely be retried. Duplicate IDs within a tenant are reported separately and are not inserted again. Requests exceeding the body or batch limits are rejected before ingestion. Query limits are bounded.
 
-SQLite is the lightweight local backend, with WAL mode, a busy timeout, unique event IDs and indexed policy/result filters. `EventStore` is the storage interface for future backends. Authentication is injected through a hook; the default ASGI app uses a constant-time bearer-token comparison against `PREFETCHGUARD_API_TOKEN`.
+## Authentication provider contract
+
+`create_app(..., auth_hook=...)` accepts a trusted `Principal` (or `None` for unauthenticated requests). For backwards compatibility, boolean 1.x hooks remain supported but map only to the fixed `local` tenant; they cannot authorize multi-tenant access. A Principal contains:
+- `principal_id`: stable identifier from the verified identity provider;
+- `tenant_id`: one tenant/workspace security scope resolved by the server from that identity's grants;
+- `permissions`: a set of explicit operation permissions (`events:ingest`, `events:read`).
+
+The hook may be synchronous or asynchronous. A deployment adapter must validate credentials, issuer/audience/expiry and revocation as appropriate, map verified roles to the supported permissions, and resolve the authorized tenant scope. Never construct the principal by copying a tenant ID directly from an untrusted request header, query parameter, or event field. Missing authentication returns 401; missing operation permission returns 403; missing/failed authentication configuration returns 503. The collector does not prescribe a token format or identity provider.
+
+This principal/tenant-scoped storage contract is an initial implementation increment for the proposed opt-in production profile in ADR-009. It does not by itself provide a production-ready identity provider, role administration, high availability, archival, backup/restore, retention/deletion lifecycle, or an SLA.
+
+## Storage and compatibility
+
+SQLite is the lightweight local backend, with WAL mode, a busy timeout, tenant-scoped event IDs, and indexed tenant/policy/result queries. The new `TenantEventStore` interface requires tenant scope on every write and query. The legacy `EventStore` interface remains supported through a local-only adapter; it rejects non-local tenant access. Existing pre-tenant SQLite databases are migrated by assigning existing rows to the fixed `local` tenant; this preserves local data without trusting request metadata. Back up the database before upgrades and verify the migration in a staging copy.
+
+Storage failures are returned as service-unavailable errors; callers can retry idempotently. Collector availability remains optional and does not change SDK governance decisions.
 
 ## Load synthetic demo events
 
@@ -50,4 +65,12 @@ curl -H "Authorization: Bearer $PREFETCHGUARD_API_TOKEN" \
 
 ## Boundaries
 
-This is a local-first single-process collector, not an enterprise multi-tenant, HA, RBAC, archival or SLA service. It has no vendor-specific telemetry dependency. Storage failures are returned as service-unavailable errors; callers can retry idempotently.
+The default ASGI entrypoint remains a local-first single-token deployment. The new principal and tenant-scoped storage interfaces are foundations for an opt-in production profile, not proof of complete multi-tenant isolation across every deployment path. Role administration, token lifecycle integration, export/administrative authorization, HA, archival, backup/restore, retention/deletion guarantees, load/failure qualification, and operational SLOs remain separate acceptance work under #189.
+
+
+
+## Storage integration migration
+
+The collector keeps its existing 1.x package version and HTTP event-envelope version. Legacy boolean auth hooks and custom `EventStore` backends continue to work in the fixed `local` tenant only. They are never treated as multi-tenant merely because a request contains a tenant identifier.
+
+To enable tenant-scoped access, return a `Principal` resolved from verified identity and server-side grants, and implement the `TenantEventStore` protocol with mandatory tenant scoping in every read and write. See [the tenant-scope migration guide](../../docs/migrations/collector-tenant-scope.md). The built-in SQLite store performs the local-tenant migration automatically.

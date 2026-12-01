@@ -9,7 +9,7 @@ from typing import Any
 
 from fastapi.testclient import TestClient
 from prefetchguard_audit import AuditRecord, export_jsonl, verify_jsonl
-from prefetchguard_collector import SQLiteEventStore, create_app
+from prefetchguard_collector import Principal, SQLiteEventStore, create_app
 from prefetchguard_metrics import aggregate_metrics
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -97,7 +97,15 @@ def main() -> int:
     store = SQLiteEventStore(":memory:")
     app = create_app(
         store,
-        auth_hook=lambda request: request.headers.get("authorization") == "Bearer synthetic-token",
+        auth_hook=lambda request: (
+            Principal(
+                principal_id="synthetic-integration",
+                tenant_id="synthetic-integration",
+                permissions=frozenset({"events:ingest", "events:read"}),
+            )
+            if request.headers.get("authorization") == "Bearer synthetic-token"
+            else None
+        ),
     )
     try:
         with TestClient(app) as client:
