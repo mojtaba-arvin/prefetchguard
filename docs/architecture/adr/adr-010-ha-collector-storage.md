@@ -1,0 +1,81 @@
+# ADR-010: HA-capable collector storage architecture
+
+**Status:** Proposed  
+**Date:** 2026-12-01  
+**Decision owner:** Repository maintainers  
+**Issue:** #241  
+**Related:** #189, #207, #211, ADR-002, ADR-005, ADR-007, ADR-008, ADR-009
+
+## Context
+
+The supported collector profile is one process, one node, and one local SQLite database. Its request admission limit, SQLite contention tests, and backup/restore drills improve the bounded local profile but do not provide multi-node coordination, failover, or high availability. Sharing one SQLite file over a network filesystem or mounting it read-write into multiple replicas is not an acceptable HA strategy.
+
+The product must preserve its embedded-first behavior: SDK decisions and primary application requests cannot depend on the collector or its network path. The HA collector profile is therefore an optional service deployment, separate from the local SQLite profile.
+
+## Proposed decision
+
+Use **PostgreSQL as the first HA-capable storage target** for a stateless, horizontally replicated collector API, with a managed or operator-managed highly available PostgreSQL service providing durable primary/standby failover. Keep SQLite as the default local-first backend. Treat this as a target architecture, not a production-ready implementation; validate it with a prototype and failure tests before accepting the ADR or publishing availability claims.
+
+### Required semantics
+
+1. **Tenant isolation:** derive tenant identity from the authenticated server-side principal. Enforce it in application queries and mutations and, where supported, PostgreSQL row-level security (RLS). Use transaction-local tenant context; never rely on a persistent connection-level setting that can leak across pooled requests.
+2. **Idempotency:** enforce a database unique constraint on `(tenant_id, event_id)`. A retry after an ambiguous client timeout must not create a second logical event. Conflicting reuse of an event ID with different content must fail deterministically.
+3. **Atomicity:** each accepted event's insert and associated minimized audit metadata must commit in one transaction. Batch semantics must explicitly report per-event acceptance/rejection; a failed later event must not imply rollback of earlier committed events.
+4. **Consistency:** the initial profile is single-region, single-writer PostgreSQL with synchronous transaction commit. Read-after-write queries go to the primary unless a future contract explicitly permits replica lag. Asynchronous read replicas are optional read scaling only and must not serve authorization or immediate post-write decisions.
+5. **Stateless API replicas:** no in-memory state may be authoritative for tenant grants, revocation, idempotency, or event persistence. Bound per-replica concurrency and database pools; define a deployment-wide connection budget before increasing replica count.
+6. **Failover:** database failover may interrupt in-flight requests. Clients receive bounded retryable errors; event IDs preserve idempotency. The collector does not promise zero interruption or zero data loss until the database durability/failover configuration is measured.
+7. **Backpressure:** use bounded request admission, bounded connection pools, request/batch limits, and explicit overload responses. Do not add an unbounded in-process queue. Health and readiness must distinguish process liveness from database readiness.
+8. **Migration:** preserve the existing `TenantEventStore` contract and local SQLite behavior. Define an explicit, checksummed, tenant-preserving migration/export/import path; do not silently switch existing deployments to a remote database.
+
+## Alternatives considered
+
+| Option | Strengths | Trade-offs / reasons not selected as the first target |
+|---|---|---|
+| PostgreSQL HA primary/standby | Mature transactional semantics, unique constraints, row-level security, broad managed-service availability, familiar operational tooling, and a straightforward mapping from the current relational event store | Single-writer region is the initial consistency boundary; connection management, failover behavior, migrations, backup/PITR, and RLS pool hygiene still require implementation and tests |
+| Distributed SQL (for example CockroachDB) | Built-in replication and multi-node consensus; potential multi-region placement and strong consistency | Additional operational and compatibility complexity; transaction retries/serialization errors and latency semantics need dedicated adapter handling; no current conformance evidence for this repository |
+| Shared SQLite / network filesystem | Minimal code and operational changes | Rejected: filesystem locking, multi-host failure behavior, and split-brain semantics are not established; it is not a supported HA architecture |
+| Queue plus object storage | Useful for asynchronous archival and downstream analytics | Not a direct replacement for the collector's synchronous tenant-scoped query/idempotency contract; adds eventual-consistency and replay semantics and should be evaluated as an adjunct, not the primary event store |
+
+## Failure and security model
+
+The prototype and qualification plan must cover:
+
+- API replica crash/restart while requests are in flight;
+- PostgreSQL primary restart, managed failover, connection reset, and prolonged unavailability;
+- network partition between API and database, including ambiguous commit outcomes;
+- pool exhaustion, connection leaks, slow queries, lock contention, and transaction serialization/retry behavior;
+- stale read replicas and replica lag, proving authorization and read-after-write paths use the required consistency boundary;
+- tenant-context leakage across pooled connections and RLS bypass attempts;
+- duplicate/retried ingestion and conflicting event-ID reuse;
+- schema migration failure and rollback;
+- backup/PITR restore, tenant isolation, and tombstone/deletion replay protection;
+- database credential rotation and least-privilege service identities.
+
+All denial paths must fail closed for protected data access. Database outage must not change a PrefetchGuard decision already made in the SDK or block the primary application path through an optional telemetry dependency.
+
+## Prototype and acceptance evidence
+
+Before accepting this ADR or claiming HA:
+
+1. Implement a PostgreSQL-backed `TenantEventStore` adapter behind the existing storage contract without changing local SQLite defaults.
+2. Run the same collector API and cross-language integration conformance suite against both SQLite and PostgreSQL.
+3. Prove tenant isolation with RLS and application-level scope tests, including connection-pool reuse across tenants.
+4. Prove idempotency under concurrent multi-process ingestion and ambiguous retry simulation.
+5. Exercise primary failover, database outage, pool exhaustion, slow queries, and API replica restart with bounded recovery and explicit error behavior.
+6. Measure throughput, p50/p95/p99 latency, CPU, memory, pool occupancy, connection count, and acknowledged-write durability on a documented multi-node environment.
+7. Verify backup/PITR restore, migration, rollback, and tenant deletion/tombstone semantics.
+8. Publish raw sanitized evidence, exact versions/digests/configuration, workload, uncertainty, deviations, and negative/inconclusive results.
+
+No availability percentage, RPO/RTO, SLA, multi-region support, compliance certification, or production-readiness claim follows from the design or a local CI prototype alone.
+
+## Consequences
+
+- SQLite remains the lightweight, offline-friendly default and remains independently supported.
+- PostgreSQL becomes the first candidate for an opt-in HA profile, subject to implementation and measured qualification.
+- The collector's storage interface must remain backend-neutral, but backend-specific transaction and error semantics must be explicit rather than hidden behind an overly generic abstraction.
+- The first HA profile is deliberately single-region and single-writer; multi-region active-active is deferred until a separate consistency and latency analysis justifies it.
+- #207 continues to own bounded capacity/backpressure and local-profile fault qualification; #211 owns recovery drill evidence; #241 owns the HA architecture/prototype and multi-node qualification.
+
+## Review triggers
+
+Revisit this proposal if PostgreSQL cannot meet the measured operational envelope, if the product requires multi-region active-active writes, if RLS/connection-pool isolation cannot be proven, or if a different deployment model becomes a supported product requirement.
