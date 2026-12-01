@@ -204,16 +204,18 @@ test("retries are bounded and require an explicitly idempotent tool", async () =
 test("concurrent duplicate IDs share one in-flight execution", async () => {
   let calls = 0;
   let release;
+  let markStarted;
+  const handlerStarted = new Promise((resolve) => { markStarted = resolve; });
   const middleware = createMcpPrefetchMiddleware(fixedOptions());
   const req = request("duplicate-inflight");
   const handler = async () => {
     calls += 1;
+    markStarted();
     return new Promise((resolve) => { release = resolve; });
   };
   const first = middleware(req, handler);
-  await new Promise((resolve) => setTimeout(resolve, 0));
+  await handlerStarted;
   const second = middleware(req, handler);
-  await new Promise((resolve) => setTimeout(resolve, 0));
   assert.equal(calls, 1);
   release("same-result");
   const results = await Promise.all([first, second]);
