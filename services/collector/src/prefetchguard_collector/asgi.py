@@ -80,7 +80,7 @@ def build_app(environ: Mapping[str, str] | None = None) -> FastAPI:
             storage.close()
             raise RuntimeError("admin API cannot use local bearer-token authentication")
         application = create_app(storage, auth_hook=_environment_auth)
-        application.add_event_handler("shutdown", storage.close)
+        application.router.on_shutdown.append(storage.close)
         return application
 
     registry: SQLiteGrantRegistry | None = None
@@ -128,8 +128,8 @@ def build_app(environ: Mapping[str, str] | None = None) -> FastAPI:
             grant_registry=registry,
             admin_enabled=admin_enabled,
         )
-        application.add_event_handler("shutdown", registry.close)
-        application.add_event_handler("shutdown", storage.close)
+        application.router.on_shutdown.append(registry.close)
+        application.router.on_shutdown.append(storage.close)
         return application
     except Exception:
         storage.close()
