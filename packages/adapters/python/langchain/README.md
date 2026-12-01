@@ -28,6 +28,7 @@ adapter = LangChainPrefetchAdapter(
     retriever,
     policy_evaluator,  # injected deterministic evaluator
     timeout_seconds=3,
+    telemetry_timeout_seconds=0.1,
     on_record=decision_record_sink,
     on_resource_references=provenance_reference_sink,
 )
@@ -65,6 +66,14 @@ The supported range is `langchain-core>=0.3,<2`. Unsupported installed versions 
 - Non-empty sequences are `hit`, empty sequences are `miss`, and unclassifiable results are `unknown`. Supply an outcome classifier to report `unused` when downstream consumption is observable.
 - Async callbacks support timeout and cancellation outcomes. Sync callbacks are available for local/test integrations.
 - Record and resource-reference callbacks are isolated from retriever results.
+
+## Telemetry isolation
+
+Decision/provenance callbacks are best-effort and must not hold the governed retrieval path indefinitely. The default telemetry wait bound is 100 ms and can be changed with `telemetry_timeout_seconds`. Sync `invoke` dispatches callbacks on one daemon worker thread per adapter instance; it waits only up to the configured bound. Async `ainvoke` dispatches one telemetry task and waits up to the same bound without cancelling a sink that may still complete. There is no internal queue: if a prior callback is still running, the next record is dropped rather than growing memory or creating more workers.
+
+Inspect `telemetry_dropped_count`, `telemetry_failed_count`, and `telemetry_timed_out_count` to detect loss. A timed-out callback may complete later; telemetry delivery is not durable or guaranteed. Sync callbacks execute on a worker thread and must be thread-safe. Keep callbacks lightweight and prefer enqueueing into an application-owned bounded exporter.
+
+Telemetry failure or saturation never changes the already-made allow/deny decision or the retriever result.
 
 ## Tests
 
