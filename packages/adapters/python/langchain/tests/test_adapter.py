@@ -145,6 +145,62 @@ class LangChainAdapterTests(unittest.TestCase):
         self.assertEqual(records[0].outcome.status, OutcomeStatus.FAILED)
         self.assertEqual(records[0].outcome.error_code, "adapter_error")
 
+    def test_sync_policy_evaluator_timeout_fails_closed_and_saturation_is_bounded(self):
+        entered = threading.Event()
+        release = threading.Event()
+
+        def slow_evaluator(_candidate, _policy):
+            entered.set()
+            release.wait()
+            return Decision("allow", "safe_prefetch", ("rule-safe",))
+
+        adapter, retriever, _records, _refs = self.make_adapter(policy_timeout_seconds=0.01)
+        adapter.policy_evaluator = slow_evaluator
+        started = time.monotonic()
+        with self.assertRaisesRegex(AdapterError, "timed out"):
+            adapter.invoke(candidate(), policy_context(), lambda: retriever.invoke("query"))
+        self.assertLess(time.monotonic() - started, 0.2)
+        self.assertTrue(entered.is_set())
+        self.assertEqual(retriever.calls, 0)
+        self.assertEqual(adapter.policy_timed_out_count, 1)
+        with self.assertRaisesRegex(AdapterError, "still running"):
+            adapter.invoke(candidate(), policy_context(), lambda: retriever.invoke("query"))
+        self.assertEqual(adapter.policy_saturated_count, 1)
+        self.assertEqual(retriever.calls, 0)
+        release.set()
+
+    def test_async_policy_evaluator_timeout_fails_closed_and_saturation_is_bounded(self):
+        async def run():
+            entered = asyncio.Event()
+            release = asyncio.Event()
+
+            async def slow_evaluator(_candidate, _policy):
+                entered.set()
+                await release.wait()
+                return Decision("allow", "safe_prefetch", ("rule-safe",))
+
+            adapter, retriever, _records, _refs = self.make_adapter(policy_timeout_seconds=0.01)
+            adapter.policy_evaluator = slow_evaluator
+            with self.assertRaisesRegex(AdapterError, "timed out"):
+                await adapter.ainvoke(candidate(), policy_context(), lambda: _async_value(["must-not-run"]))
+            await entered.wait()
+            self.assertEqual(retriever.calls, 0)
+            self.assertEqual(adapter.policy_timed_out_count, 1)
+            with self.assertRaisesRegex(AdapterError, "still running"):
+                await adapter.ainvoke(candidate(), policy_context(), lambda: _async_value(["must-not-run"]))
+            self.assertEqual(adapter.policy_saturated_count, 1)
+            self.assertEqual(retriever.calls, 0)
+            release.set()
+            await asyncio.sleep(0)
+
+        asyncio.run(run())
+
+    def test_policy_timeout_must_be_positive_and_finite(self):
+        with self.assertRaises(ValueError):
+            self.make_adapter(policy_timeout_seconds=0)
+        with self.assertRaises(ValueError):
+            self.make_adapter(policy_timeout_seconds=float("inf"))
+
     def test_sync_telemetry_callback_is_bounded_and_saturation_is_counted(self):
         entered = threading.Event()
         release = threading.Event()

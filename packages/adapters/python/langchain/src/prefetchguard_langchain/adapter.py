@@ -5,6 +5,7 @@ import asyncio
 import importlib.metadata
 import inspect
 import math
+import queue
 import re
 import threading
 import time
@@ -111,6 +112,7 @@ class LangChainPrefetchAdapter:
         *,
         timeout_seconds: float = 5.0,
         telemetry_timeout_seconds: float = 0.1,
+        policy_timeout_seconds: float = 1.0,
         clock: Callable[[], datetime] | None = None,
         id_provider: Callable[[], str] | None = None,
         outcome_classifier: Callable[[Any], OutcomeStatus | str] | None = None,
@@ -130,10 +132,24 @@ class LangChainPrefetchAdapter:
             or telemetry_timeout_seconds <= 0
         ):
             raise ValueError("telemetry_timeout_seconds must be positive and finite")
+        if (
+            isinstance(policy_timeout_seconds, bool)
+            or not isinstance(policy_timeout_seconds, (int, float))
+            or not math.isfinite(policy_timeout_seconds)
+            or policy_timeout_seconds <= 0
+        ):
+            raise ValueError("policy_timeout_seconds must be positive and finite")
         self.retriever = retriever
         self.policy_evaluator = policy_evaluator
         self.timeout_seconds = float(timeout_seconds)
         self.telemetry_timeout_seconds = float(telemetry_timeout_seconds)
+        self.policy_timeout_seconds = float(policy_timeout_seconds)
+        self._policy_lock = threading.Lock()
+        self._sync_policy_busy = False
+        self._async_policy_task: asyncio.Task[Decision] | None = None
+        self._policy_timed_out = 0
+        self._policy_failed = 0
+        self._policy_saturated = 0
         self._telemetry_lock = threading.Lock()
         self._sync_telemetry_busy = False
         self._async_telemetry_task: asyncio.Task[None] | None = None
@@ -146,27 +162,126 @@ class LangChainPrefetchAdapter:
         self.on_record = on_record
         self.on_resource_references = on_resource_references
 
+    def _call_policy_evaluator(
+        self, candidate: Candidate, policy_context: PolicyContext
+    ) -> Any:
+        with self._policy_lock:
+            if self._sync_policy_busy:
+                self._policy_saturated += 1
+                raise AdapterError("policy evaluator is still running after a previous timeout")
+            self._sync_policy_busy = True
+
+        result_queue: queue.Queue[tuple[bool, Any]] = queue.Queue(maxsize=1)
+
+        def evaluate() -> None:
+            try:
+                result_queue.put((True, self.policy_evaluator(candidate, policy_context)))
+            except Exception as exc:
+                result_queue.put((False, exc))
+            finally:
+                with self._policy_lock:
+                    self._sync_policy_busy = False
+
+        worker = threading.Thread(target=evaluate, name="prefetchguard-policy-evaluator", daemon=True)
+        try:
+            worker.start()
+        except Exception:
+            with self._policy_lock:
+                self._sync_policy_busy = False
+            raise
+        worker.join(timeout=self.policy_timeout_seconds)
+        if worker.is_alive():
+            with self._policy_lock:
+                self._policy_timed_out += 1
+            raise AdapterError("policy evaluator timed out; optional prefetch was denied")
+        try:
+            succeeded, value = result_queue.get_nowait()
+        except queue.Empty as exc:
+            with self._policy_lock:
+                self._policy_failed += 1
+            raise AdapterError("policy evaluator failed without a result") from exc
+        if not succeeded:
+            with self._policy_lock:
+                self._policy_failed += 1
+            raise value
+        return value
+
     def _evaluate_sync(
         self, candidate: Candidate, policy_context: PolicyContext
     ) -> Decision:
-        result = self.policy_evaluator(candidate, policy_context)
+        result = self._call_policy_evaluator(candidate, policy_context)
         if inspect.isawaitable(result):
             if inspect.iscoroutine(result):
                 result.close()
+            with self._policy_lock:
+                self._policy_failed += 1
             raise AdapterError("async policy evaluator requires ainvoke")
         if not isinstance(result, Decision):
+            with self._policy_lock:
+                self._policy_failed += 1
             raise AdapterError("policy_evaluator must return the shared core Decision type")
         return result
 
     async def _evaluate_async(
         self, candidate: Candidate, policy_context: PolicyContext
     ) -> Decision:
-        result = self.policy_evaluator(candidate, policy_context)
-        if inspect.isawaitable(result):
-            result = await result
-        if not isinstance(result, Decision):
-            raise AdapterError("policy_evaluator must return the shared core Decision type")
-        return result
+        current = self._async_policy_task
+        if current is not None and not current.done():
+            with self._policy_lock:
+                self._policy_saturated += 1
+            raise AdapterError("policy evaluator is still running after a previous timeout")
+
+        result = self._call_policy_evaluator(candidate, policy_context)
+        if not inspect.isawaitable(result):
+            if not isinstance(result, Decision):
+                with self._policy_lock:
+                    self._policy_failed += 1
+                raise AdapterError("policy_evaluator must return the shared core Decision type")
+            return result
+
+        async def evaluate() -> Decision:
+            value = await result
+            if not isinstance(value, Decision):
+                raise AdapterError("policy_evaluator must return the shared core Decision type")
+            return value
+
+        task = asyncio.create_task(evaluate())
+        self._async_policy_task = task
+
+        def clear_task(completed: asyncio.Task[Decision]) -> None:
+            if self._async_policy_task is completed:
+                self._async_policy_task = None
+            try:
+                completed.exception()
+            except asyncio.CancelledError:
+                pass
+
+        task.add_done_callback(clear_task)
+        try:
+            return await asyncio.wait_for(asyncio.shield(task), timeout=self.policy_timeout_seconds)
+        except asyncio.TimeoutError as exc:
+            with self._policy_lock:
+                self._policy_timed_out += 1
+            raise AdapterError("policy evaluator timed out; optional prefetch was denied") from exc
+        except Exception:
+            with self._policy_lock:
+                self._policy_failed += 1
+            raise
+
+    @property
+    def policy_timed_out_count(self) -> int:
+        with self._policy_lock:
+            return self._policy_timed_out
+
+    @property
+    def policy_failed_count(self) -> int:
+        with self._policy_lock:
+            return self._policy_failed
+
+    @property
+    def policy_saturated_count(self) -> int:
+        with self._policy_lock:
+            return self._policy_saturated
 
     def _record(
         self,
