@@ -375,3 +375,20 @@ gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/docs/issue-142
 ```
 
 No refs were deleted by this audit. Preserve main and all 19 legacy/unique-or-unproven refs. Keep #142 open until the complete candidate set is revalidated, actual deletions are recorded, and post-delete inventory plus release-tag integrity are checked.
+
+
+## Exact branch-tip SHA verification — 2026-12-01 11:05 local
+
+The Git refs API was queried for the current tip of each of the seven issue-linked stale refs. A second comparison against main at `33858d6333937721fa01dd5cd6a801cb525f906c` confirmed `ahead_by=0` for every branch. This supersedes the earlier note that the compare wrapper alone did not expose tip SHAs.
+
+| Branch | Current tip SHA | Ahead by |
+|---|---|---:|
+| `docs/issue-130-operator-agreement-template` | `43def6ae31bc1841804b93f948da18817eecb311` | 0 |
+| `docs/issue-131-pilot-environment-inventory` | `9d2be724cab6179e1be5b42f294f6b3316bdc8a0` | 0 |
+| `docs/issue-134-collector-deployment-runbook` | `1953e1f00bacab3f52437384955f531be4fa5547` | 0 |
+| `docs/issue-135-pilot-safety-policy-template` | `13512aa0a588b7dd9c47060fd6b564ce4fecb3c8` | 0 |
+| `docs/issue-142-branch-audit` | `7f7d8292228396f156c0143c7918adfe87cb1aa8` | 0 |
+| `docs/issue-142-branch-audit-final` | `1c4fbe8277603be986fdd3317fbc15442fc5e404` | 0 |
+| `docs/issue-142-branch-audit-refresh` | `90c2f6de04e3c77a47f96bfbc09a9704f59d3f9a` | 0 |
+
+These exact refs are stale and have no unique commits relative to main. Before deletion, re-read each ref and compare again; do not delete if its tip differs from the SHA above or if the comparison is no longer ahead_by=0. The GitHub connector still has no ref-delete action, so deletion is left to the documented operator commands. No refs were deleted by this verification.
