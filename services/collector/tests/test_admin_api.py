@@ -1,6 +1,8 @@
 """Security tests for the opt-in collector administration API."""
 
 import hashlib
+import threading
+import time
 import unittest
 
 from fastapi.testclient import TestClient
@@ -15,6 +17,20 @@ from prefetchguard_collector import (
 ISSUER = "https://identity.example.test"
 SUBJECT = "user-123"
 TOKEN_ID = "token-456"
+
+
+class SlowAdminRegistry:
+    def __init__(self):
+        self.started = threading.Event()
+        self.release = threading.Event()
+
+    def grant_role(self, *_args):
+        self.started.set()
+        self.release.wait(timeout=3)
+        return True
+
+    def audit_entries(self, **_kwargs):
+        return []
 
 
 class AdminApiTests(unittest.TestCase):
@@ -181,6 +197,52 @@ class AdminApiTests(unittest.TestCase):
             ["disable_principal", "enable_principal", "revoke_token"],
         )
         self.assertNotIn(TOKEN_ID, repr(audit))
+
+    def test_slow_admin_registry_does_not_block_liveness_or_admission(self):
+        registry = SlowAdminRegistry()
+        storage = SQLiteEventStore(":memory:")
+        app = create_app(
+            storage,
+            auth_hook=lambda _request: self.admin,
+            grant_registry=registry,
+            admin_enabled=True,
+            max_concurrent_requests=1,
+        )
+        payload = {
+            "issuer": ISSUER,
+            "subject": SUBJECT,
+            "tenantId": "tenant-a",
+            "role": "collector-reader",
+        }
+        result = {}
+        with TestClient(app) as client:
+            worker = threading.Thread(
+                target=lambda: result.setdefault(
+                    "first", client.post("/v1/admin/grants", json=payload)
+                )
+            )
+            worker.start()
+            self.assertTrue(registry.started.wait(timeout=1))
+            release_timer = threading.Timer(0.8, registry.release.set)
+            release_timer.start()
+            try:
+                overloaded = client.post("/v1/admin/grants", json=payload)
+                self.assertEqual(overloaded.status_code, 503)
+                self.assertEqual(
+                    overloaded.json()["detail"]["code"], "overloaded"
+                )
+                started = time.monotonic()
+                health = client.get("/healthz")
+                elapsed = time.monotonic() - started
+                self.assertEqual(health.status_code, 200)
+                self.assertLess(elapsed, 0.4)
+            finally:
+                registry.release.set()
+                release_timer.cancel()
+                worker.join(timeout=3)
+                storage.close()
+            self.assertFalse(worker.is_alive())
+            self.assertEqual(result["first"].status_code, 200)
 
     def test_invalid_audit_cursor_is_rejected(self):
         response = self.client.get(

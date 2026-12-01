@@ -325,7 +325,8 @@ def create_app(
         payload = await admin_payload(
             request, {"issuer", "subject", "tenantId", "role"}
         )
-        changed = admin_mutation(
+        changed = await asyncio.to_thread(
+            admin_mutation,
             lambda: registry.grant_role(
                 actor,
                 payload["issuer"],
@@ -345,7 +346,8 @@ def create_app(
         payload = await admin_payload(
             request, {"issuer", "subject", "tenantId", "role"}
         )
-        changed = admin_mutation(
+        changed = await asyncio.to_thread(
+            admin_mutation,
             lambda: registry.revoke_role(
                 actor,
                 payload["issuer"],
@@ -363,7 +365,8 @@ def create_app(
         actor = await authorize(request, "identity:admin")
         registry = admin_service()
         payload = await admin_payload(request, {"issuer", "subject"})
-        changed = admin_mutation(
+        changed = await asyncio.to_thread(
+            admin_mutation,
             lambda: registry.disable_principal(
                 actor, payload["issuer"], payload["subject"]
             )
@@ -377,7 +380,8 @@ def create_app(
         actor = await authorize(request, "identity:admin")
         registry = admin_service()
         payload = await admin_payload(request, {"issuer", "subject"})
-        changed = admin_mutation(
+        changed = await asyncio.to_thread(
+            admin_mutation,
             lambda: registry.enable_principal(
                 actor, payload["issuer"], payload["subject"]
             )
@@ -391,7 +395,8 @@ def create_app(
         actor = await authorize(request, "identity:admin")
         registry = admin_service()
         payload = await admin_payload(request, {"issuer", "tokenId"})
-        changed = admin_mutation(
+        changed = await asyncio.to_thread(
+            admin_mutation,
             lambda: registry.revoke_token(
                 actor, payload["issuer"], payload["tokenId"]
             )
@@ -421,7 +426,9 @@ def create_app(
             except (ValueError, UnicodeDecodeError) as exc:
                 raise _api_error(422, "invalid_audit_cursor") from exc
         try:
-            entries = registry.audit_entries(limit=limit + 1, after_id=after_id)
+            entries = await asyncio.to_thread(
+                registry.audit_entries, limit=limit + 1, after_id=after_id
+            )
         except Exception as exc:
             raise _api_error(503, "admin_registry_unavailable") from exc
         has_more = len(entries) > limit
