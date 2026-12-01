@@ -142,9 +142,20 @@ class PostgresEventStore:
                 )
                 connection.execute("ALTER TABLE events ENABLE ROW LEVEL SECURITY")
                 connection.execute("ALTER TABLE events FORCE ROW LEVEL SECURITY")
+                role = connection.execute(
+                    """
+                    SELECT rolsuper, rolbypassrls
+                    FROM pg_roles
+                    WHERE rolname = current_user
+                    """
+                ).fetchone()
+                if role is None or role[0] or role[1]:
+                    raise RuntimeError(
+                        "PostgreSQL schema role must not be superuser or BYPASSRLS"
+                    )
                 connection.execute(
                     """
-                    DO $$
+                    DO $
                     BEGIN
                         IF NOT EXISTS (
                             SELECT 1 FROM pg_policies
@@ -356,7 +367,7 @@ class PostgresEventStore:
         """Return bounded pool counters for diagnostics and qualification."""
         stats = self._pool.get_stats()
         return {
-            key: int(stats.get(key, 0))
+            key: int(stats.get(key, 0) or 0)
             for key in ("pool_size", "pool_available", "requests_waiting", "requests_queued")
         }
 
