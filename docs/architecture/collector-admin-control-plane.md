@@ -1,0 +1,76 @@
+# Collector tenant-administration control-plane contract
+
+**Status:** Proposed implementation contract  
+**Issue:** #240  
+**Related:** #189, #195, #196, #201, ADR-009
+
+## Current boundary
+
+The collector currently exposes only liveness, readiness, event ingestion, and tenant-scoped event query routes. The Principal permission vocabulary includes identity:admin, and SQLiteGrantRegistry implements trusted grant/revoke, principal disable/enable, token revocation, one-time bootstrap, and minimized audit primitives. The registry explicitly is not an HTTP router: callers must authenticate the administrator before invoking its methods.
+
+This document defines the missing service/API boundary. It does not imply that the routes exist or that the local SQLite grant registry is an HA control plane.
+
+## Security model
+
+- The administrative API is **disabled by default**. Local-first deployments retain their current route surface and do not need a grant database.
+- A deployment explicitly enables administration and injects both a trusted principal verifier and a grant-registry service. Missing configuration, registry outage, or verifier failure denies the operation.
+- Every request requires a server-verified Principal with the distinct global identity:admin permission. events:read and events:ingest never imply administration.
+- identity:admin is a control-plane privilege, not a tenant role. It is intentionally capable of managing grants across tenants; it must only be mapped from an explicitly configured, separately governed administrator role. Tenant identifiers in request bodies identify the target of an authorized grant mutation; they do not establish the actor's authority.
+- The API must not accept caller-supplied actor IDs, permissions, principal IDs, or tenant scope for the authenticated actor.
+- Self-grant remains prohibited. Bootstrap is one-time and out-of-band; there is no unauthenticated HTTP bootstrap route.
+- Audit stores only stable actor identifiers, hashed target/token identifiers, target tenant, role, action, and timestamp. Never log raw subjects, token IDs, credentials, bootstrap tokens, or request bodies.
+
+## Proposed route contract
+
+All routes are under /v1/admin and are registered only when the explicit administrative feature flag is enabled.
+
+| Method and route | Required permission | Request fields | Behavior |
+|---|---|---|---|
+| POST /v1/admin/grants | identity:admin | issuer, subject, tenantId, role | Grant a role; self-grant rejected; repeated identical grant is idempotent |
+| DELETE /v1/admin/grants | identity:admin | issuer, subject, tenantId, role | Revoke a role; repeated revoke is idempotent |
+| POST /v1/admin/principals:disable | identity:admin | issuer, subject | Disable a principal across all tenants |
+| POST /v1/admin/principals:enable | identity:admin | issuer, subject | Re-enable identity only; previously revoked grants are not restored |
+| POST /v1/admin/tokens:revoke | identity:admin | issuer, tokenId | Revoke the token identifier; persist only a keyed/hash representation |
+| GET /v1/admin/audit | identity:admin | bounded limit and opaque cursor | Read minimized administrative audit metadata; never return raw subject or token identifiers |
+
+The implementation must define stable error codes for unauthenticated, forbidden, registry unavailable, invalid target, self-grant, conflict, and invalid pagination. Authentication failures return 401; authenticated principals without identity:admin return 403. Registry failures fail closed and must not return success.
+
+## Bootstrap and recovery
+
+1. The deployment operator runs a trusted local administration command against the grant-registry database. It creates a one-time bootstrap secret through issue_bootstrap_token; the secret is shown once and is never written to logs or the database in plaintext.
+2. The operator supplies the secret to the one-time bootstrap operation through a protected input channel (not a command-line argument, shell history, URL, or environment dump). The operation binds the first administrator's verified issuer/subject to the control-plane administrator role.
+3. The bootstrap secret is consumed transactionally and cannot be replayed. Bootstrap is unavailable after the first grant has been created.
+4. The first administrator authenticates through the configured identity provider. The provider maps only the explicitly configured administrator role to identity:admin.
+5. Recovery from a lost administrator is an offline, operator-controlled process with an auditable break-glass procedure. It must not be implemented as a public unauthenticated reset endpoint.
+
+The initial implementation may use the existing SQLite grant registry for a single-node profile. A production multi-node deployment must not share a SQLite registry file across replicas; it must use the separately qualified HA control-plane storage architecture from #241.
+
+## Transaction and audit requirements
+
+- Each grant/revoke/disable/enable/token-revoke mutation and its audit row commit in one transaction.
+- No audit entry is written for a rejected or no-op mutation unless the contract explicitly defines an attempted-operation security event; do not report a mutation as successful before commit.
+- Duplicate requests return a stable idempotent result and do not create duplicate audit rows.
+- Registry schema migration and backup/restore preserve grant, revocation, bootstrap-consumed, and audit state.
+- Audit pagination is bounded and deterministic; access is restricted to administrators and every read is observable without recursively logging sensitive audit content.
+- The service must not expose raw issuer subjects or token IDs through error messages, metrics, traces, or structured logs.
+
+## Required negative and failure tests
+
+- Feature disabled: every /v1/admin route is absent or returns a stable not-enabled response without opening the registry.
+- Missing/invalid credential: 401 and zero registry calls.
+- Authenticated non-admin (events:read, events:ingest, or both): 403 and zero registry mutations.
+- Spoofed actor/tenant/permission fields: ignored or rejected; they never elevate the verified principal.
+- Self-grant, unknown issuer/role, invalid tenant, and malformed token identifier: stable denial and no mutation.
+- Registry unavailable/locked/read-only: fail closed; no false success response.
+- Repeated grant/revoke/disable/enable/token-revoke requests: deterministic idempotent results and one audit event per actual state transition.
+- Bootstrap token wrong, consumed, expired by deployment policy, or replayed: denied; no second administrator is created.
+- Cross-tenant role administration is possible only for the explicit global identity:admin actor; ordinary tenant principals cannot administer grants even within their own tenant unless a separate, reviewed permission model is added.
+- Audit responses and logs never contain raw subjects, raw token IDs, credentials, or bootstrap secrets.
+
+## Compatibility and rollout
+
+- Existing local event endpoints and fixed local profile remain unchanged.
+- The administrative router is opt-in and separate from event ingestion/query permissions.
+- Deployments must configure an identity provider, administrator-role mapping, grant database, backup/restore, and break-glass owner before enabling the router.
+- The local SQLite grant registry is single-process/single-node only. Multi-replica administration waits for #241's backend and failure qualification.
+- Do not claim production readiness, compliance, or an SLA from route-level tests alone.
