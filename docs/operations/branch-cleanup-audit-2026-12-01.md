@@ -1,8 +1,8 @@
 # Branch cleanup audit — canonical post-merge snapshot
 
 **Issue:** [#142](https://github.com/mojtaba-arvin/prefetchguard/issues/142)  
-**Snapshot:** 2026-12-01 13:38 (UTC+04:00)  
-**Default branch:** `main` at `7caba373bed2db7180236ce43a2b55c6637bc7cd`  
+**Snapshot:** 2026-12-01 19:33 (UTC+04:00)  
+**Default branch:** `main` at `3b2f8de0e5927500faffb3416b120f17e2c33f71`  
 **Manifest:** [branch-cleanup-manifest-2026-12-01.json](branch-cleanup-manifest-2026-12-01.json)
 
 ## Authoritative inventory
@@ -12,15 +12,15 @@ A fresh Git refs inventory was reconciled against the final squash-aware proof t
 | Classification | Count | Action |
 |---|---:|---|
 | Proven cleanup candidates currently present | 60 | Eligible for deletion after immediate SHA revalidation |
-| Superseded temporary branch from closed PR #186 | 1 | Eligible for deletion; tree identical to merged PR #187 |
+| Superseded temporary branches from closed/superseded work | 3 | Eligible for deletion after exact SHA revalidation |
 | Previously audited candidates already absent | 7 | No action |
 | Legacy / unique / unproven branches | 19 | Preserve |
 | Protected default branch | 1 | Preserve |
-| **Total refs** | **81** | |
+| **Total refs** | **83** | |
 
 The original 67 audited candidates consist of 38 ancestry-proven branches, 27 branches whose exact tips match merged PR heads, and 2 documentation branches whose only content was preserved in merged PR #174. Seven of the 67 are already absent. All 60 currently present original candidates match their recorded SHA exactly; there are zero mismatches.
 
-The extra temporary branch `audit/issue-142-canonical-manifest` belongs to closed, unmerged PR #186. Its tip commit `836a7a515de0d0c046096f56c345e9bd28ec352c` has the same Git tree `e0f88b346cff6ed1efa5eae80ef3056fcb3821ac` as merged PR #187's head `2b5e74e85ed2b7cd9551e865dffd9312639a1b9c`. It contains no unique file state and is not one of the 19 preserved branches.
+The three superseded temporary refs are not part of the 19 preserved branches: (1) `audit/issue-142-canonical-manifest` from closed PR #186 has the same Git tree `e0f88b346cff6ed1efa5eae80ef3056fcb3821ac` as merged PR #187; (2) `feat/issue-199-tenant-archive-export` from closed PR #204 is superseded by merged PR #206 and tombstone PR #212 — all 7 archive tests, all 38 old auth/storage symbols, and all 13 old README headings are present on main; (3) `ci/issue-211-recovery-drill-workflow` is behind main by 9 commits with zero commits ahead, and the workflow file is present on main. All three live tips were re-read and matched exactly.
 
 ## Current deletion candidates — exact SHA and proof
 
@@ -87,11 +87,13 @@ The extra temporary branch `audit/issue-142-canonical-manifest` belongs to close
 | `test/issue-30-synthetic-erp-acceptance-v2` | `34ef7a069d164cc47b40111689b59c69ac581832` | ancestry |
 | `test/issue-32-evidence-integrity` | `66165cca7bc7752623fce9cb077c9b9d97ae6e4a` | merged-pr-head |
 
-## Superseded temporary branch
+## Superseded temporary branches
 
 | Branch | Current tip SHA | Proof |
 |---|---|---|
 | `audit/issue-142-canonical-manifest` | `836a7a515de0d0c046096f56c345e9bd28ec352c` | Tree identical to merged PR #187 head |
+| `feat/issue-199-tenant-archive-export` | `1cc30273a9478293cf9ec5bd5d6664b298f8d012` | PR #204 closed/superseded by merged #206; archive methods/tests/docs preserved on main and extended by #212 |
+| `ci/issue-211-recovery-drill-workflow` | `2ec633560a5b040e2fb6ee3742feb1b42244e8a3` | Zero commits ahead of main; workflow file committed on main |
 
 ## Previously absent candidates
 
@@ -129,81 +131,67 @@ The extra temporary branch `audit/issue-142-canonical-manifest` belongs to close
 
 - `v1.0.0`: `5b4908b2ed336e00da29414ad7dabf60a3bec594`
 - `v1.0.0-rc.1`: `174d09ef4743829ae35726f61771b352d775363c`
-- `main` is protected and remains at `7caba373bed2db7180236ce43a2b55c6637bc7cd`.
+- `main` is protected and was at `3b2f8de0e5927500faffb3416b120f17e2c33f71` at this inventory snapshot.
 
 ## Deletion procedure
 
-No branch refs were deleted by this audit. Before executing the commands below, re-read each of the 60 candidate refs and the superseded temporary ref, and compare their live tips with the manifest SHA. Stop if any ref has moved. Delete only these 61 refs; never delete `main`, the 19 preserved branches, or an unlisted ref.
+No branch refs were deleted by this audit. The refreshed manifest contains 60 original proven candidates plus 3 superseded temporary refs: 63 deletion targets. It preserves 19 legacy branches and protected main. Re-run the exact inventory/SHA preflight immediately before deletion; stop on any difference.
 
-The GitHub ref-delete API does not provide an atomic compare-and-delete by SHA, so there is a small race between the final SHA read and deletion. The list is safe at this snapshot; repeat the SHA check immediately before each deletion.
+Run from a checkout containing the refreshed manifest with authenticated gh and jq. The preflight compares the complete live branch-name set, all candidate and superseded SHA values, and release tags before deleting anything. The deletion loop rechecks each target SHA immediately before its DELETE call. GitHub does not provide atomic compare-and-delete, so the loop minimizes but cannot eliminate the race between the final read and ref deletion.
 
-```sh
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-149-stable-v1-0-0
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-154-release-branch-naming
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-158-idempotent-release-publish
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-158-release-v1-0-0
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-33-release-branch-workflow
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-33-release-readiness
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-33-release-readiness-clean-format
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-33-release-readiness-final-checks
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-33-release-readiness-final-ci
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-33-release-readiness-final-import-fix
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-33-release-readiness-final-lint
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-33-release-readiness-final-lint-py310
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-33-release-readiness-finalized
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-33-release-readiness-release-gate
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-33-release-readiness-ruff-fix
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-33-release-readiness-verification
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-33-release-v1.0.0
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-33-v1-rc1
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-33-v1-rc1-final
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-33-v1-rc1-verified
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-98-mcp-standalone-package
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/chore/issue-55-python-formatting
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/chore/issue-55-python-formatting-v3
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/ci/issue-90-commit-style-type
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/ci/issue-95-security-branch-prefix
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/docs/issue-132-pilot-workload-protocol
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/docs/issue-133-anythingllm-hook-assessment
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/docs/issue-133-prefetch-boundary-audit
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/docs/issue-149-ga-release-record
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/docs/issue-162-pilot-candidate-selection
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/docs/issue-31-adoption-guides
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/docs/issue-31-operator-troubleshooting-v2
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/feat/issue-102-benchmark-evidence-bundles
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/feat/issue-12-python-sdk-v2
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/feat/issue-13-typescript-sdk-rebased
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/feat/issue-14-policy-evaluator-clean
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/feat/issue-15-provenance-v2
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/feat/issue-17-opentelemetry-exporter
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/feat/issue-18-langchain-adapter
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/feat/issue-19-mcp-middleware
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/feat/issue-20-synthetic-erp-workload
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/feat/issue-21-collector-api
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/feat/issue-22-readonly-dashboard
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/feat/issue-23-operational-metrics
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/feat/issue-24-audit-export
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/feat/issue-25-policy-alerts
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/feat/issue-26-comparative-evaluation
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/feat/issue-28-offline-deployment
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/feat/issue-32-evidence-artifact-and-corrections
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/fix/issue-164-bound-telemetry-callbacks
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/fix/issue-50-privacy-test-lint
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/fix/issue-50-privacy-test-lint-v2
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/perf/issue-27-decision-overhead-benchmark
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/release/issue-149-stable-v1.0.0
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/security/issue-29-runtime-hardening
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/test/issue-30-cross-language-acceptance
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/test/issue-30-synthetic-erp-acceptance-final
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/test/issue-30-synthetic-erp-acceptance-rerun
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/test/issue-30-synthetic-erp-acceptance-v2
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/test/issue-32-evidence-integrity
-gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/audit/issue-142-canonical-manifest
-```
+~~~bash
+set -euo pipefail
+repo=mojtaba-arvin/prefetchguard
+manifest=docs/operations/branch-cleanup-manifest-2026-12-01.json
+expected_before="$( { jq -r '.candidates[].ref, .supersededBranches[].ref, .preserve[]' "$manifest"; printf '%s\\n' main; } | LC_ALL=C sort)"
+actual_before="$(gh api "repos/$repo/branches?per_page=100" --jq '.[].name' | LC_ALL=C sort)"
+if [[ "$actual_before" != "$expected_before" ]]; then
+  diff -u <(printf '%s\\n' "$expected_before") <(printf '%s\\n' "$actual_before") || true
+  printf 'STOP: branch inventory differs from manifest; no refs deleted.\\n' >&2
+  exit 1
+fi
+
+while IFS=$'\\t' read -r branch expected; do
+  actual="$(gh api "repos/$repo/git/ref/heads/$branch" --jq '.object.sha')"
+  if [[ "$actual" != "$expected" ]]; then
+    printf 'STOP before deletion: %s moved (expected %s, got %s)\\n' "$branch" "$expected" "$actual" >&2
+    exit 1
+  fi
+done < <(jq -r '.candidates[], .supersededBranches[] | [.ref, .expectedSha] | @tsv' "$manifest")
+
+main_before="$(gh api "repos/$repo/git/ref/heads/main" --jq '.object.sha')"
+while IFS=$'\\t' read -r tag expected; do
+  actual="$(gh api "repos/$repo/git/ref/tags/$tag" --jq '.object.sha')"
+  test "$actual" = "$expected" || { printf 'STOP: tag %s changed\\n' "$tag" >&2; exit 1; }
+done < <(jq -r '.releaseTags | to_entries[] | [.key, .value] | @tsv' "$manifest")
+
+while IFS=$'\\t' read -r branch expected; do
+  actual="$(gh api "repos/$repo/git/ref/heads/$branch" --jq '.object.sha')"
+  if [[ "$actual" != "$expected" ]]; then
+    printf 'STOP: %s moved (expected %s, got %s)\\n' "$branch" "$expected" "$actual" >&2
+    exit 1
+  fi
+  gh api --method DELETE "repos/$repo/git/refs/heads/$branch"
+done < <(jq -r '.candidates[], .supersededBranches[] | [.ref, .expectedSha] | @tsv' "$manifest")
+
+actual_after="$(gh api "repos/$repo/branches?per_page=100" --jq '.[].name' | LC_ALL=C sort)"
+expected_after="$( { jq -r '.preserve[]' "$manifest"; printf '%s\\n' main; } | LC_ALL=C sort)"
+if [[ "$actual_after" != "$expected_after" ]]; then
+  diff -u <(printf '%s\\n' "$expected_after") <(printf '%s\\n' "$actual_after") || true
+  exit 1
+fi
+main_after="$(gh api "repos/$repo/git/ref/heads/main" --jq '.object.sha')"
+test "$main_before" = "$main_after"
+while IFS=$'\\t' read -r tag expected; do
+  actual="$(gh api "repos/$repo/git/ref/tags/$tag" --jq '.object.sha')"
+  test "$actual" = "$expected"
+done < <(jq -r '.releaseTags | to_entries[] | [.key, .value] | @tsv' "$manifest")
+printf 'Verified: exactly 19 preserved branches + main; main and release tags unchanged.\\n'
+~~~
 
 ## Post-delete acceptance
 
-1. Re-query all branch refs; expected inventory after deleting these 61 refs: 20 refs (19 preserved + `main`).
+1. Re-query all branch refs; expected inventory after deleting these 63 refs: 20 refs (19 preserved + `main`).
 2. Confirm every preserved branch still exists; if any has advanced since this snapshot, preserve its new tip.
 3. Confirm `main` and both release tag SHAs are unchanged.
 4. Record actual deletion results and post-delete inventory here, then close #142.
