@@ -87,6 +87,7 @@ class PostgresEventStoreTests(unittest.TestCase):
                 user=cls.app_role,
                 password=cls.app_password,
             )
+            cls.app_dsn = app_dsn
             cls.migrator = PostgresEventStore(
                 migrator_dsn, pool_size=1, initialize_schema=True
             )
@@ -156,10 +157,8 @@ class PostgresEventStoreTests(unittest.TestCase):
     def test_idempotency_and_conflicting_event_reuse(self):
         self.assertTrue(self.store.put(self.tenant_a, self.event_id, self.record))
         self.assertFalse(self.store.put(self.tenant_a, self.event_id, self.record))
-        conflicting = {
-            **self.record,
-            "policyContext": {"policyId": "different-policy"},
-        }
+        conflicting = copy.deepcopy(self.record)
+        conflicting["occurredAt"] = "2026-01-02T00:00:00Z"
         with self.assertRaisesRegex(ValueError, "different decision content"):
             self.store.put(self.tenant_a, self.event_id, conflicting)
 
@@ -201,11 +200,7 @@ class PostgresEventStoreTests(unittest.TestCase):
     def test_runtime_role_cannot_run_schema_migrations(self):
         with self.assertRaises(RuntimeError):
             PostgresEventStore(
-                make_conninfo(
-                    self.admin_dsn,
-                    user=self.app_role,
-                    password=self.app_password,
-                ),
+                self.app_dsn,
                 pool_size=1,
                 initialize_schema=True,
             )
