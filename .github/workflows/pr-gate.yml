@@ -115,10 +115,9 @@ validate("style(core): format decision helpers", "valid style commit fixture", t
             core.info(`Validated PR title and all ${commits.length} commits.`);
 
   required:
-    if: github.event_name == 'pull_request'
     name: required
     needs: [commit-message-policy]
-    if: always()
+    if: always() && github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - name: Propagate validation result
