@@ -349,9 +349,10 @@ export function createMcpPrefetchMiddleware<
     const policyTimeout = new Promise<never>((_resolve, reject) => {
       policyTimer = setTimeout(() => reject(new PolicyEvaluationTimeoutError()), policyTimeoutMs);
     });
-    let evaluated: Decision | DecisionInput;
+    let decision: Decision;
     try {
-      evaluated = await Promise.race([evaluation, policyTimeout]);
+      const evaluated = await Promise.race([evaluation, policyTimeout]);
+      decision = evaluated instanceof Decision ? evaluated : new Decision(evaluated);
     } catch (error) {
       if (error instanceof PolicyEvaluationTimeoutError) policyTimedOut += 1;
       else policyFailed += 1;
@@ -359,7 +360,6 @@ export function createMcpPrefetchMiddleware<
     } finally {
       if (policyTimer !== undefined) clearTimeout(policyTimer);
     }
-    const decision = evaluated instanceof Decision ? evaluated : new Decision(evaluated);
     const recordOptions = {
       clock,
       ...(options.idProvider ? { idProvider: options.idProvider } : {}),
