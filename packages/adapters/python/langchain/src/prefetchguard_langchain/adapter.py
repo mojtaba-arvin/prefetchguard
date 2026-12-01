@@ -239,6 +239,10 @@ class LangChainPrefetchAdapter:
         def clear_task(completed: asyncio.Task[Decision]) -> None:
             if self._async_policy_task is completed:
                 self._async_policy_task = None
+            try:
+                completed.exception()
+            except asyncio.CancelledError:
+                pass
 
         task.add_done_callback(clear_task)
         try:
