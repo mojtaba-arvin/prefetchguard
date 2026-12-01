@@ -36,6 +36,31 @@ def principal(tenant_id="tenant-a", permissions=None):
     )
 
 
+class LegacyMemoryStore:
+    """Minimal 1.x backend retained for local-only compatibility tests."""
+
+    def __init__(self):
+        self.records = {}
+
+    def put(self, event_id, decision_record):
+        if event_id in self.records:
+            return False
+        self.records[event_id] = decision_record
+        return True
+
+    def query(self, *, limit, offset, policy_id=None, decision_result=None):
+        rows = [
+            {"eventId": event_id, "decisionRecord": record}
+            for event_id, record in self.records.items()
+            if (policy_id is None or record["policyContext"]["policyId"] == policy_id)
+            and (decision_result is None or record["decision"]["result"] == decision_result)
+        ]
+        return rows[offset : offset + limit], len(rows)
+
+    def health(self):
+        return True
+
+
 class CollectorApiTests(unittest.TestCase):
     def setUp(self):
         self.store = SQLiteEventStore(":memory:")
@@ -100,6 +125,33 @@ class CollectorApiTests(unittest.TestCase):
         response = TestClient(app).get("/v1/events")
         self.assertEqual(response.status_code, 403)
         self.assertEqual(response.json()["detail"]["code"], "forbidden")
+
+    def test_legacy_storage_backend_is_local_only(self):
+        legacy_store = LegacyMemoryStore()
+        local_app = create_app(
+            legacy_store,
+            auth_hook=lambda _request: principal("local"),
+        )
+        local_client = TestClient(local_app)
+        ingested = local_client.post(
+            "/v1/events:batch", json=envelope(event("legacy-store-event"))
+        )
+        self.assertEqual(ingested.status_code, 200)
+        self.assertEqual(
+            local_client.get("/v1/events", params={"limit": 10}).json()["total"], 1
+        )
+
+        tenant_app = create_app(
+            legacy_store,
+            auth_hook=lambda _request: principal("tenant-b"),
+        )
+        tenant_response = TestClient(tenant_app).get(
+            "/v1/events", params={"limit": 10}
+        )
+        self.assertEqual(tenant_response.status_code, 403)
+        self.assertEqual(
+            tenant_response.json()["detail"]["code"], "tenant_scope_unavailable"
+        )
 
     def test_ingestion_is_idempotent_and_reports_partial_batches(self):
         response = self.client.post(
