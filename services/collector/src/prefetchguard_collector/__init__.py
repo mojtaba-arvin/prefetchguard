@@ -4,6 +4,7 @@ from .app import create_app
 from .auth import Principal
 from .storage import EventStore, SQLiteEventStore, TenantEventStore
 from .oidc import OidcPrincipalProvider, TenantGrant
+from .grant_registry import SQLiteGrantRegistry
 
 __all__ = [
     "create_app",
@@ -13,4 +14,5 @@ __all__ = [
     "SQLiteEventStore",
     "OidcPrincipalProvider",
     "TenantGrant",
+    "SQLiteGrantRegistry",
 ]
