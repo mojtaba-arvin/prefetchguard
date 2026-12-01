@@ -1,81 +1,123 @@
-# Branch cleanup audit — final refresh 2026-12-01
+# Branch cleanup audit — ancestry-verified refresh 2026-12-01
 
 **Work item:** [#142](https://github.com/mojtaba-arvin/prefetchguard/issues/142)  
-**Audit base:** `main` at `dc91f6258a0fc87f859731390a51ee99c5505d9f`
+**Audit base:** `main` at `de2e2d3fbf2209d6199a3ec5225b9dff4c1ced64`
 
 ## Inventory result
 
-- 84 remote branches were returned by the GitHub branches API.
-- `main` is the only protected branch.
-- 52 non-main branches are confirmed safe by exact current branch-tip SHA matching a merged PR head SHA.
-- One additional branch, `build/issue-33-release-v1.0.0`, is safe by a direct ancestry/diff check: it is exactly one commit ahead of release commit `5b4908b2ed336e00da29414ad7dabf60a3bec594`, and its only added file is `release/v1.0.0-ga-promotion.md`. The final stable release record is already merged in PR #155, so this branch's sole commit is redundant.
-- 30 other non-main branches are deliberately retained because their current tip is not proven to be merged or redundant. Several map to closed-but-unmerged PRs. A closed PR is not proof of merge.
-- No branch was deleted by this audit. Re-run the inventory immediately before deletion.
+- 86 remote branches were present at this snapshot (including protected `main`).
+- 53 non-main branches have a current tip SHA exactly matching a merged PR head.
+- 11 additional branches have `ahead_by=0` against `main`; their tips are already ancestors of main despite their original PRs being closed unmerged. They contain no commits absent from main.
+- Two additional one-commit branches are explicitly redundant:
+  - `build/issue-33-release-v1.0.0`: only adds `release/v1.0.0-ga-promotion.md`; the authoritative final release record is merged in PR #155.
+  - `build/issue-158-release-v1-0-0`: only adds the temporary dry-run note; run #46569743010 completed the fail-closed mismatch check and made no release/tag mutation.
+- 19 other non-main branches are retained because they contain unique commits/files not proven to be superseded. Their PRs may be closed, but their work is not assumed merged.
+- `main` is the only protected branch. No branch was deleted by this audit.
 
-## Confirmed safe candidates — merged PR head matches
+## Confirmed safe by merged PR head SHA
 
-| Branch | Merged PR |
-|---|---:|
-| `build/issue-11-monorepo-bootstrap-clean` | #52 |
-| `build/issue-33-release-branch-workflow` | #127 |
-| `build/issue-33-release-readiness-clean-format` | #123 |
-| `build/issue-33-release-readiness-finalized` | #123 |
-| `build/issue-33-v1-rc1-final` | #126 |
-| `build/issue-33-v1-rc1-verified` | #126 |
-| `build/issue-98-mcp-standalone-package` | #100 |
-| `build/issue-149-stable-v1-0-0` | #151 |
-| `build/issue-154-release-branch-naming` | #157 |
-| `build/issue-158-idempotent-release-publish` | #159 |
-| `chore/issue-55-python-formatting` | #56 |
-| `chore/issue-55-python-formatting-v3` | #60 |
-| `ci/issue-90-commit-style-type` | #91 |
-| `ci/issue-95-security-branch-prefix` | #96 |
-| `docs/issue-31-adoption-guides` | #97 |
-| `docs/issue-31-operator-troubleshooting-v2` | #105 |
-| `docs/issue-130-operator-agreement-template` | #144 |
-| `docs/issue-131-pilot-environment-inventory` | #145 |
-| `docs/issue-132-pilot-workload-protocol` | #143 |
-| `docs/issue-133-anythingllm-hook-assessment` | #146 |
-| `docs/issue-133-prefetch-boundary-audit` | #153 |
-| `docs/issue-134-collector-deployment-runbook` | #147 |
-| `docs/issue-135-pilot-safety-policy-template` | #148 |
-| `docs/issue-142-branch-audit` | #152 |
-| `docs/issue-142-branch-audit-refresh` | #156 |
-| `docs/issue-149-ga-release-record` | #155 |
-| `feat/issue-12-python-sdk-v2` | #71 |
-| `feat/issue-13-typescript-sdk-rebased` | #65 |
-| `feat/issue-14-policy-evaluator-clean` | #75 |
-| `feat/issue-15-provenance-v2` | #72 |
-| `feat/issue-17-opentelemetry-exporter` | #69 |
-| `feat/issue-18-langchain-adapter` | #85 |
-| `feat/issue-19-mcp-middleware` | #83 |
-| `feat/issue-20-synthetic-erp-workload` | #74 |
-| `feat/issue-21-collector-api` | #77 |
-| `feat/issue-22-readonly-dashboard` | #81 |
-| `feat/issue-23-operational-metrics` | #79 |
-| `feat/issue-24-audit-export` | #87 |
-| `feat/issue-25-policy-alerts` | #88 |
-| `feat/issue-26-comparative-evaluation` | #89 |
-| `feat/issue-28-offline-deployment` | #93 |
-| `feat/issue-32-evidence-artifact-and-corrections` | #107 |
-| `feat/issue-102-benchmark-evidence-bundles` | #106 |
-| `fix/issue-50-privacy-test-lint` | #51 |
-| `fix/issue-50-privacy-test-lint-v2` | #54 |
-| `perf/issue-27-decision-overhead-benchmark` | #92 |
-| `release/issue-149-stable-v1.0.0` | #151 |
-| `security/issue-29-runtime-hardening` | #94 |
-| `test/issue-30-cross-language-acceptance` | #99 |
-| `test/issue-30-synthetic-erp-acceptance-final` | #113 |
-| `test/issue-30-synthetic-erp-acceptance-rerun` | #113 |
-| `test/issue-32-evidence-integrity` | #101 |
+| Branch | Proof |
+|---|---|
+| `build/issue-11-monorepo-bootstrap-clean` | merged PR #52 |
+| `build/issue-33-release-branch-workflow` | merged PR #127 |
+| `build/issue-33-release-readiness-clean-format` | merged PR #123 |
+| `build/issue-33-release-readiness-finalized` | merged PR #123 |
+| `build/issue-33-v1-rc1-final` | merged PR #126 |
+| `build/issue-33-v1-rc1-verified` | merged PR #126 |
+| `build/issue-98-mcp-standalone-package` | merged PR #100 |
+| `build/issue-149-stable-v1-0-0` | merged PR #151 |
+| `build/issue-154-release-branch-naming` | merged PR #157 |
+| `build/issue-158-idempotent-release-publish` | merged PR #159 |
+| `chore/issue-55-python-formatting` | merged PR #56 |
+| `chore/issue-55-python-formatting-v3` | merged PR #60 |
+| `ci/issue-90-commit-style-type` | merged PR #91 |
+| `ci/issue-95-security-branch-prefix` | merged PR #96 |
+| `docs/issue-31-adoption-guides` | merged PR #97 |
+| `docs/issue-31-operator-troubleshooting-v2` | merged PR #105 |
+| `docs/issue-130-operator-agreement-template` | merged PR #144 |
+| `docs/issue-131-pilot-environment-inventory` | merged PR #145 |
+| `docs/issue-132-pilot-workload-protocol` | merged PR #143 |
+| `docs/issue-133-anythingllm-hook-assessment` | merged PR #146 |
+| `docs/issue-133-prefetch-boundary-audit` | merged PR #153 |
+| `docs/issue-134-collector-deployment-runbook` | merged PR #147 |
+| `docs/issue-135-pilot-safety-policy-template` | merged PR #148 |
+| `docs/issue-142-branch-audit` | merged PR #152 |
+| `docs/issue-142-branch-audit-refresh` | merged PR #156 |
+| `docs/issue-142-branch-audit-final` | merged PR #160 |
+| `docs/issue-149-ga-release-record` | merged PR #155 |
+| `feat/issue-12-python-sdk-v2` | merged PR #71 |
+| `feat/issue-13-typescript-sdk-rebased` | merged PR #65 |
+| `feat/issue-14-policy-evaluator-clean` | merged PR #75 |
+| `feat/issue-15-provenance-v2` | merged PR #72 |
+| `feat/issue-17-opentelemetry-exporter` | merged PR #69 |
+| `feat/issue-18-langchain-adapter` | merged PR #85 |
+| `feat/issue-19-mcp-middleware` | merged PR #83 |
+| `feat/issue-20-synthetic-erp-workload` | merged PR #74 |
+| `feat/issue-21-collector-api` | merged PR #77 |
+| `feat/issue-22-readonly-dashboard` | merged PR #81 |
+| `feat/issue-23-operational-metrics` | merged PR #79 |
+| `feat/issue-24-audit-export` | merged PR #87 |
+| `feat/issue-25-policy-alerts` | merged PR #88 |
+| `feat/issue-26-comparative-evaluation` | merged PR #89 |
+| `feat/issue-28-offline-deployment` | merged PR #93 |
+| `feat/issue-32-evidence-artifact-and-corrections` | merged PR #107 |
+| `feat/issue-102-benchmark-evidence-bundles` | merged PR #106 |
+| `fix/issue-50-privacy-test-lint` | merged PR #51 |
+| `fix/issue-50-privacy-test-lint-v2` | merged PR #54 |
+| `perf/issue-27-decision-overhead-benchmark` | merged PR #92 |
+| `release/issue-149-stable-v1.0.0` | merged PR #151 |
+| `security/issue-29-runtime-hardening` | merged PR #94 |
+| `test/issue-30-cross-language-acceptance` | merged PR #99 |
+| `test/issue-30-synthetic-erp-acceptance-final` | merged PR #113 |
+| `test/issue-30-synthetic-erp-acceptance-rerun` | merged PR #113 |
+| `test/issue-32-evidence-integrity` | merged PR #101 |
 
-## Additional safe candidate — redundant release-only commit
+## Confirmed safe by ancestry (zero commits ahead of main)
 
-- `build/issue-33-release-v1.0.0` — one commit ahead of the published release commit, adding only `release/v1.0.0-ga-promotion.md`. The final release evidence is in merged PR #155 and the published release tag is unchanged. This branch is no longer needed.
+| Branch | Proof |
+|---|---|
+| `build/issue-33-release-readiness` | `ahead_by=0`; tip is ancestor of main |
+| `build/issue-33-release-readiness-final-checks` | `ahead_by=0`; tip is ancestor of main |
+| `build/issue-33-release-readiness-final-ci` | `ahead_by=0`; tip is ancestor of main |
+| `build/issue-33-release-readiness-final-import-fix` | `ahead_by=0`; tip is ancestor of main |
+| `build/issue-33-release-readiness-final-lint` | `ahead_by=0`; tip is ancestor of main |
+| `build/issue-33-release-readiness-final-lint-py310` | `ahead_by=0`; tip is ancestor of main |
+| `build/issue-33-release-readiness-release-gate` | `ahead_by=0`; tip is ancestor of main |
+| `build/issue-33-release-readiness-ruff-fix` | `ahead_by=0`; tip is ancestor of main |
+| `build/issue-33-release-readiness-verification` | `ahead_by=0`; tip is ancestor of main |
+| `build/issue-33-v1-rc1` | `ahead_by=0`; tip is ancestor of main |
+| `test/issue-30-synthetic-erp-acceptance-v2` | `ahead_by=0`; tip is ancestor of main |
+
+## Additional safe one-commit branches
+
+- `build/issue-33-release-v1.0.0` — only added `release/v1.0.0-ga-promotion.md`; superseded by merged PR #155.
+- `build/issue-158-release-v1-0-0` — only added `release/issue-158-idempotency-dry-run.md`; dry-run #46569743010 completed with the expected mismatch guard and did not mutate the stable release.
+
+## Retained branches — unique work not proven merged
+
+- `build/issue-11-monorepo-bootstrap`
+- `build/issue-11-monorepo-bootstrap-v2`
+- `build/issue-11-monorepo-bootstrap-v3`
+- `build/issue-33-release-readiness-final`
+- `build/issue-33-release-v1.0.0-rc.1`
+- `docs/issue-6-architecture-rfc`
+- `docs/issue-7-threat-model-privacy`
+- `docs/issue-31-operator-troubleshooting`
+- `feat/issue-8-decision-schema`
+- `feat/issue-12-python-sdk`
+- `feat/issue-12-python-sdk-clean`
+- `feat/issue-12-python-sdk-ready`
+- `feat/issue-12-python-sdk-rebased`
+- `feat/issue-13-typescript-sdk`
+- `feat/issue-14-deterministic-policy-evaluator`
+- `feat/issue-14-deterministic-policy-evaluator-rebased`
+- `feat/issue-14-policy-evaluator-v2`
+- `feat/issue-15-provenance-builder-validator`
+- `test/issue-30-synthetic-erp-adapter-flow`
 
 ## Safe deletion commands
 
-Each command targets a branch whose tip is proven merged or whose sole commit is explicitly documented as redundant above. Run only if you intend to delete that exact remote branch. These commands do not touch `main` or any retained branch.
+The commands below target only the 66 confirmed-safe branches. Re-run a fresh branch inventory before execution; do not delete any branch that has since received new commits or an open PR.
 
 ```sh
 gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-11-monorepo-bootstrap-clean
@@ -103,6 +145,7 @@ gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/docs/issue-134
 gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/docs/issue-135-pilot-safety-policy-template
 gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/docs/issue-142-branch-audit
 gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/docs/issue-142-branch-audit-refresh
+gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/docs/issue-142-branch-audit-final
 gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/docs/issue-149-ga-release-record
 gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/feat/issue-12-python-sdk-v2
 gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/feat/issue-13-typescript-sdk-rebased
@@ -130,13 +173,23 @@ gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/test/issue-30-
 gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/test/issue-30-synthetic-erp-acceptance-final
 gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/test/issue-30-synthetic-erp-acceptance-rerun
 gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/test/issue-32-evidence-integrity
+gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-33-release-readiness
+gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-33-release-readiness-final-checks
+gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-33-release-readiness-final-ci
+gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-33-release-readiness-final-import-fix
+gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-33-release-readiness-final-lint
+gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-33-release-readiness-final-lint-py310
+gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-33-release-readiness-release-gate
+gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-33-release-readiness-ruff-fix
+gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-33-release-readiness-verification
+gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-33-v1-rc1
+gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/test/issue-30-synthetic-erp-acceptance-v2
 gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-33-release-v1.0.0
+gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-158-release-v1-0-0
 ```
 
-## Retention rules
+## Release integrity
 
-- Keep `main` (protected).
-- Keep all 30 branches whose tips do not match any merged PR head and whose unique commits have not been proven redundant.
-- Keep `build/issue-33-release-v1.0.0-rc.1`; it has no merged-PR match and was not proven redundant.
-- Keep `build/issue-154-release-branch-naming` and `build/issue-158-idempotent-release-publish` only if their PRs are not yet merged; both are now merged and are included in the safe list above.
-- Stable release `v1.0.0` is published as a non-prerelease at `5b4908b2ed336e00da29414ad7dabf60a3bec594`; `v1.0.0-rc.1` remains unchanged at `174d09ef4743829ae35726f61771b352d775363c`.
+- Stable `v1.0.0` is a non-prerelease at `5b4908b2ed336e00da29414ad7dabf60a3bec594`.
+- `v1.0.0-rc.1` remains unchanged at `174d09ef4743829ae35726f61771b352d775363c`.
+- The duplicate release dry-run correctly rejected a different commit and did not alter either release.
