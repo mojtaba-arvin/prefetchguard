@@ -1,8 +1,6 @@
 name: PR Commit Message Policy
 
 on:
-  push:
-    branches: ["**"]
   pull_request:
     types: [opened, synchronize, reopened, edited, ready_for_review]
 
@@ -10,16 +8,9 @@ permissions:
   pull-requests: read
 
 jobs:
-  push-context:
-    name: push-context
-    runs-on: ubuntu-latest
-    steps:
-      - name: Mark push event as intentionally out of scope
-        run: echo "Commit-message validation is pull-request-only; push event is a successful no-op."
 
-  commit-message-policy:
-    if: github.event_name == 'pull_request'
-    name: commit-message-policy
+  required:
+    name: required
     runs-on: ubuntu-latest
     steps:
       - name: Validate PR title and every commit message
@@ -112,19 +103,3 @@ validate("style(core): format decision helpers", "valid style commit fixture", t
             validateCommitList(commits);
 
             core.info(`Validated PR title and all ${commits.length} commits.`);
-
-  required:
-    name: required
-    needs: [commit-message-policy]
-    if: always() && github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    steps:
-      - name: Propagate validation result
-        env:
-          VALIDATION_RESULT: ${{ needs.commit-message-policy.result }}
-        run: |
-          if [ "$VALIDATION_RESULT" != "success" ]; then
-            echo "Commit-message validation did not succeed: $VALIDATION_RESULT"
-            exit 1
-          fi
-          echo "All PR commit messages satisfy the policy."
