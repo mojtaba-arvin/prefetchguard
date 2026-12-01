@@ -1,8 +1,8 @@
 # Branch cleanup audit — canonical post-merge snapshot
 
 **Issue:** [#142](https://github.com/mojtaba-arvin/prefetchguard/issues/142)  
-**Snapshot:** 2026-12-01 19:33 (UTC+04:00)  
-**Default branch:** `main` at `3b2f8de0e5927500faffb3416b120f17e2c33f71`  
+**Snapshot:** 2026-12-01 22:48 (UTC+04:00)  
+**Default branch:** `main` at `aa493b7f3c2abb231115f09cbf29e50519d49a50`  
 **Manifest:** [branch-cleanup-manifest-2026-12-01.json](branch-cleanup-manifest-2026-12-01.json)
 
 ## Authoritative inventory
@@ -12,15 +12,15 @@ A fresh Git refs inventory was reconciled against the final squash-aware proof t
 | Classification | Count | Action |
 |---|---:|---|
 | Proven cleanup candidates currently present | 60 | Eligible for deletion after immediate SHA revalidation |
-| Superseded temporary branches from closed/superseded work | 3 | Eligible for deletion after exact SHA revalidation |
+| Superseded temporary branches from closed/superseded work | 5 | Eligible for deletion after exact SHA revalidation |
 | Previously audited candidates already absent | 7 | No action |
 | Legacy / unique / unproven branches | 19 | Preserve |
 | Protected default branch | 1 | Preserve |
-| **Total refs** | **83** | |
+| **Total refs** | **85** | |
 
 The original 67 audited candidates consist of 38 ancestry-proven branches, 27 branches whose exact tips match merged PR heads, and 2 documentation branches whose only content was preserved in merged PR #174. Seven of the 67 are already absent. All 60 currently present original candidates match their recorded SHA exactly; there are zero mismatches.
 
-The three superseded temporary refs are not part of the 19 preserved branches: (1) `audit/issue-142-canonical-manifest` from closed PR #186 has the same Git tree `e0f88b346cff6ed1efa5eae80ef3056fcb3821ac` as merged PR #187; (2) `feat/issue-199-tenant-archive-export` from closed PR #204 is superseded by merged PR #206 and tombstone PR #212 — all 7 archive tests, all 38 old auth/storage symbols, and all 13 old README headings are present on main; (3) `ci/issue-211-recovery-drill-workflow` is behind main by 9 commits with zero commits ahead, and the workflow file is present on main. All three live tips were re-read and matched exactly.
+The five superseded temporary refs are not part of the 19 preserved branches: (1) `audit/issue-142-canonical-manifest` from closed PR #186 has the same Git tree `e0f88b346cff6ed1efa5eae80ef3056fcb3821ac` as merged PR #187; (2) `feat/issue-199-tenant-archive-export` from closed PR #204 is superseded by merged PR #206 and tombstone PR #212 — all 7 archive tests, all 38 old auth/storage symbols, and all 13 old README headings are present on main; (3) `ci/issue-211-recovery-drill-workflow` is behind main with zero commits ahead, and the workflow file is present on main; (4) `docs/issue-142-final-branch-preflight` from closed PR #231 is superseded by merged PR #234; (5) `docs/issue-241-ha-storage-architecture` from closed PR #242 is superseded by merged PR #244, and both affected file blob SHAs match main exactly. All five live tips were re-read and matched exactly.
 
 ## Current deletion candidates — exact SHA and proof
 
@@ -94,6 +94,7 @@ The three superseded temporary refs are not part of the 19 preserved branches: (
 | `audit/issue-142-canonical-manifest` | `836a7a515de0d0c046096f56c345e9bd28ec352c` | Tree identical to merged PR #187 head |
 | `feat/issue-199-tenant-archive-export` | `1cc30273a9478293cf9ec5bd5d6664b298f8d012` | PR #204 closed/superseded by merged #206; archive methods/tests/docs preserved on main and extended by #212 |
 | `ci/issue-211-recovery-drill-workflow` | `2ec633560a5b040e2fb6ee3742feb1b42244e8a3` | Zero commits ahead of main; workflow file committed on main |
+| `docs/issue-241-ha-storage-architecture` | `6e8b542ea054c72b60001b11018fd3f4f8011122` | Closed PR #242 superseded by merged PR #244; both changed file blob SHAs are identical to main |
 
 ## Previously absent candidates
 
@@ -135,7 +136,7 @@ The three superseded temporary refs are not part of the 19 preserved branches: (
 
 ## Deletion procedure
 
-No branch refs were deleted by this audit. The refreshed manifest contains 60 original proven candidates plus 3 superseded temporary refs: 63 deletion targets. It preserves 19 legacy branches and protected main. Re-run the exact inventory/SHA preflight immediately before deletion; stop on any difference.
+No branch refs were deleted by this audit. The refreshed manifest contains 60 original proven candidates plus 5 superseded temporary refs: 65 deletion targets. It preserves 19 legacy branches and protected main. Re-run the exact inventory/SHA preflight immediately before deletion; stop on any difference.
 
 Run from a checkout containing the refreshed manifest with authenticated gh and jq. The preflight compares the complete live branch-name set, all candidate and superseded SHA values, and release tags before deleting anything. The deletion loop rechecks each target SHA immediately before its DELETE call. GitHub does not provide atomic compare-and-delete, so the loop minimizes but cannot eliminate the race between the final read and ref deletion.
 
@@ -199,7 +200,7 @@ printf 'Verified: exactly 19 preserved branches + main; main and release tags un
 ## Scope and caveats
 
 - This is repository maintenance only; it does not establish pilot readiness.
-- The active pilot issues #109, #130, #131, #134–#141, and #177 have no active implementation branches in the current inventory.
+- The active pilot issues #109, #130, #131, #134–#141, and #193 have no active implementation branches in the current inventory.
 - #130 remains blocked on written opt-in from an independent operator. Repository-owner permission to modify this repository is not operator consent.
 - No live host was accessed, provisioned, contacted, or instrumented.
 
@@ -249,3 +250,16 @@ This audit PR branch is temporary and intentionally not part of the manifest. Re
 - No branch refs were deleted. The connected GitHub integration still exposes no ref-delete action. The owner-run guarded command remains the final action; it must be executed only against a fresh inventory and must verify exactly 19 preserved refs + `main`, with main and both tags unchanged.
 
 Expected post-cleanup inventory: exactly 20 refs. Keep #142 open until the guarded deletion and postconditions are actually executed and confirmed.
+
+
+## Final live inventory revalidation — 2026-12-01 22:48 UTC+04:00
+
+- Main at manifest snapshot: `aa493b7f3c2abb231115f09cbf29e50519d49a50` (after merged PR #246).
+- Live branch refs: 85. The 84 refs in the prior manifest plus the single superseded branch `docs/issue-241-ha-storage-architecture` are now classified; no active PR branches remain.
+- The inventory reconciles to 60 present original cleanup candidates + 5 superseded temporary refs + 19 preserved legacy refs + protected `main` = 85 refs. Seven previously absent candidates remain absent.
+- All 65 present deletion targets match their expected SHAs exactly. All 19 preserve refs are present. Zero missing refs, zero unexpected refs, zero SHA mismatches.
+- The new superseded #242 branch is content-preserved by merged PR #244: ADR-010 blob `b11443d02a6bebac868ea48425760743d94062fb` and architecture decision index blob `f7dd198b5935af8eab6f7736917ee35d8c373cf3` are byte-identical to main.
+- Release tags remain unchanged: `v1.0.0=5b4908b2ed336e00da29414ad7dabf60a3bec594`; `v1.0.0-rc.1=174d09ef4743829ae35726f61771b352d775363c`.
+- No branch refs have been deleted. The guarded owner-run command now targets 65 proven refs and verifies the exact 20-ref postcondition (19 preserve refs + `main`). Re-run it only after confirming the inventory and tag SHAs remain unchanged immediately before execution.
+
+#142 remains open until the owner runs the guarded cleanup and confirms all postconditions. This connected GitHub integration has no branch-ref deletion action, so deletion has not been claimed.
