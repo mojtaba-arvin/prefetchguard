@@ -73,3 +73,86 @@ def test_concurrent_tenant_writes_do_not_cross_scope():
         assert store.query("tenant-c", limit=100, offset=0)[1] == 0
     finally:
         store.close()
+
+
+def _write_from_process(database_path: str, worker_index: int, events_per_worker: int) -> int:
+    store = SQLiteEventStore(database_path)
+    try:
+        inserted = 0
+        for offset in range(events_per_worker):
+            index = worker_index * events_per_worker + offset
+            event_id = f"process-{worker_index:02d}-{offset:04d}"
+            if store.put("tenant-process", event_id, decision_record(index)):
+                inserted += 1
+        return inserted
+    finally:
+        store.close()
+
+
+def _write_duplicate_from_process(database_path: str, _: int) -> bool:
+    store = SQLiteEventStore(database_path)
+    try:
+        return store.put(
+            "tenant-process",
+            "one-cross-process-event",
+            decision_record(1),
+        )
+    finally:
+        store.close()
+
+
+def test_independent_process_writers_preserve_all_distinct_events(tmp_path):
+    import multiprocessing
+    from concurrent.futures import ProcessPoolExecutor
+
+    database_path = str(tmp_path / "cross-process.sqlite3")
+    workers = 4
+    events_per_worker = 50
+    with ProcessPoolExecutor(
+        max_workers=workers,
+        mp_context=multiprocessing.get_context("spawn"),
+    ) as executor:
+        inserted = list(
+            executor.map(
+                _write_from_process,
+                [database_path] * workers,
+                range(workers),
+                [events_per_worker] * workers,
+            )
+        )
+
+    assert inserted == [events_per_worker] * workers
+    store = SQLiteEventStore(database_path)
+    try:
+        items, total = store.query("tenant-process", limit=workers * events_per_worker, offset=0)
+        assert total == workers * events_per_worker
+        assert len({item["eventId"] for item in items}) == total
+    finally:
+        store.close()
+
+
+def test_independent_process_duplicate_writes_commit_exactly_once(tmp_path):
+    import multiprocessing
+    from concurrent.futures import ProcessPoolExecutor
+
+    database_path = str(tmp_path / "cross-process-duplicate.sqlite3")
+    workers = 8
+    with ProcessPoolExecutor(
+        max_workers=workers,
+        mp_context=multiprocessing.get_context("spawn"),
+    ) as executor:
+        outcomes = list(
+            executor.map(
+                _write_duplicate_from_process,
+                [database_path] * workers,
+                range(workers),
+            )
+        )
+
+    assert sum(outcomes) == 1
+    store = SQLiteEventStore(database_path)
+    try:
+        assert store.query("tenant-process", limit=10, offset=0)[1] == 1
+    finally:
+        store.close()
+
