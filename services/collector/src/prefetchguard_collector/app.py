@@ -3,9 +3,11 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import hashlib
 import hmac
 import inspect
 import json
+import logging
 import os
 import re
 from collections.abc import Callable
@@ -27,6 +29,7 @@ _EVENT_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
 _ALLOWED_RESULTS = {"allow", "deny", "defer"}
 _INGEST_PERMISSION = "events:ingest"
 _READ_PERMISSION = "events:read"
+_LOGGER = logging.getLogger(__name__)
 
 
 def _environment_auth(request: Request) -> Principal | None:
@@ -411,7 +414,7 @@ def create_app(
     ):
         if not admin_enabled:
             raise _api_error(404, "admin_not_enabled")
-        await authorize(request, "identity:admin")
+        actor = await authorize(request, "identity:admin")
         registry = admin_service()
         after_id = 0
         if cursor is not None:
@@ -433,6 +436,12 @@ def create_app(
             raise _api_error(503, "admin_registry_unavailable") from exc
         has_more = len(entries) > limit
         items = entries[:limit]
+        _LOGGER.info(
+            "collector_admin_audit_read actor_key=%s returned_count=%d after_id=%d",
+            hashlib.sha256(actor.principal_id.encode("utf-8")).hexdigest()[:16],
+            len(items),
+            after_id,
+        )
         next_cursor = None
         if has_more and items:
             raw_cursor = str(items[-1]["audit_id"]).encode("ascii")

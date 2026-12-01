@@ -72,7 +72,15 @@ class AdminApiTests(unittest.TestCase):
         self.assertEqual(revoked.status_code, 200)
         self.assertEqual(revoked.json(), {"changed": True})
 
-        first_page = self.client.get("/v1/admin/audit", params={"limit": 1})
+        with self.assertLogs(
+            "prefetchguard_collector.app", level="INFO"
+        ) as audit_logs:
+            first_page = self.client.get("/v1/admin/audit", params={"limit": 1})
+        self.assertTrue(
+            any("collector_admin_audit_read" in entry for entry in audit_logs.output)
+        )
+        self.assertNotIn(SUBJECT, repr(audit_logs.output))
+        self.assertNotIn(TOKEN_ID, repr(audit_logs.output))
         self.assertEqual(first_page.status_code, 200)
         self.assertEqual(len(first_page.json()["items"]), 1)
         self.assertIsNotNone(first_page.json()["nextCursor"])
