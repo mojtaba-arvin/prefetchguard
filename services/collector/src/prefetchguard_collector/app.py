@@ -14,7 +14,12 @@ from fastapi.responses import JSONResponse
 
 from .auth import Principal
 from .schemas import DECISION_RECORD_VALIDATOR
-from .storage import EventStore, SQLiteEventStore
+from .storage import (
+    EventStore,
+    LocalOnlyEventStoreAdapter,
+    SQLiteEventStore,
+    TenantEventStore,
+)
 
 _EVENT_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
 _ALLOWED_RESULTS = {"allow", "deny", "defer"}
@@ -36,19 +41,27 @@ def _environment_auth(request: Request) -> Principal | None:
 
 
 def create_app(
-    storage: EventStore | None = None,
+    storage: EventStore | TenantEventStore | None = None,
     *,
     auth_hook: Callable[[Request], Any] | None = None,
     max_body_bytes: int = 1_048_576,
     max_batch_events: int = 100,
     max_query_limit: int = 1000,
 ) -> FastAPI:
-    """Create an isolated app; auth_hook returns a trusted, server-resolved Principal."""
+    """Create an isolated app; auth_hook returns a trusted Principal.
+
+    Legacy boolean auth hooks and EventStore backends remain local-tenant only.
+    Multi-tenant deployments must return Principal and use TenantEventStore.
+    """
     if max_body_bytes < 1 or max_batch_events < 1 or max_query_limit < 1:
         raise ValueError("collector limits must be positive")
-    store = storage or SQLiteEventStore(
+    configured_store = storage or SQLiteEventStore(
         os.environ.get("PREFETCHGUARD_DB", "prefetchguard-events.sqlite3")
     )
+    if getattr(configured_store, "tenant_scoped", False):
+        store: TenantEventStore = configured_store
+    else:
+        store = LocalOnlyEventStoreAdapter(configured_store)
     app = FastAPI(
         title="PrefetchGuard Collector API",
         version="1.0.0",
@@ -65,6 +78,15 @@ def create_app(
                 principal = await principal
         except Exception as exc:
             raise _api_error(503, "auth_unavailable") from exc
+        # 1.x boolean hooks remain safe for the fixed local tenant only.
+        if isinstance(principal, bool):
+            if not principal:
+                raise _api_error(401, "unauthorized")
+            principal = Principal(
+                principal_id="legacy-auth-hook",
+                tenant_id="local",
+                permissions=frozenset({_INGEST_PERMISSION, _READ_PERMISSION}),
+            )
         if principal is None:
             raise _api_error(401, "unauthorized")
         if not isinstance(principal, Principal):
@@ -147,6 +169,8 @@ def create_app(
                 inserted = store.put(
                     principal.tenant_id, event["eventId"], event["decisionRecord"]
                 )
+            except PermissionError as exc:
+                raise _api_error(403, "tenant_scope_unavailable") from exc
             except Exception as exc:
                 # Earlier inserts are committed and safe to retry by tenant + eventId.
                 raise _api_error(503, "storage_unavailable") from exc
@@ -183,6 +207,8 @@ def create_app(
                 policy_id=policy_id,
                 decision_result=decision_result,
             )
+        except PermissionError as exc:
+            raise _api_error(403, "tenant_scope_unavailable") from exc
         except Exception as exc:
             raise _api_error(503, "storage_unavailable") from exc
         return {
