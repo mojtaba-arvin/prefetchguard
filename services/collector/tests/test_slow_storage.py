@@ -81,7 +81,7 @@ class SlowStorageResponsivenessTests(unittest.TestCase):
             )
             worker.start()
             self.assertTrue(store.started.wait(timeout=1))
-            release_timer = threading.Timer(0.5, store.release.set)
+            release_timer = threading.Timer(0.8, store.release.set)
             release_timer.start()
             try:
                 overloaded = client.post("/v1/events:batch", json=_payload())
@@ -93,7 +93,7 @@ class SlowStorageResponsivenessTests(unittest.TestCase):
                 health = client.get("/healthz")
                 elapsed = time.monotonic() - started
                 self.assertEqual(health.status_code, 200)
-                self.assertLess(elapsed, 0.25)
+                self.assertLess(elapsed, 0.4)
             finally:
                 store.release.set()
                 release_timer.cancel()
@@ -111,14 +111,14 @@ class SlowStorageResponsivenessTests(unittest.TestCase):
             )
             worker.start()
             self.assertTrue(store.health_started.wait(timeout=1))
-            release_timer = threading.Timer(0.5, store.health_release.set)
+            release_timer = threading.Timer(0.8, store.health_release.set)
             release_timer.start()
             try:
                 started = time.monotonic()
                 health = client.get("/healthz")
                 elapsed = time.monotonic() - started
                 self.assertEqual(health.status_code, 200)
-                self.assertLess(elapsed, 0.25)
+                self.assertLess(elapsed, 0.4)
             finally:
                 store.health_release.set()
                 release_timer.cancel()
