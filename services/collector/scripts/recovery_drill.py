@@ -23,11 +23,12 @@ from prefetchguard_collector import SQLiteEventStore
 
 ROOT = Path(__file__).resolve().parents[3]
 FIXTURE_PATH = ROOT / "schemas/decision/fixtures/valid/allow.json"
+VALID_RECORD = json.loads(FIXTURE_PATH.read_text(encoding="utf-8"))
 BASE_TIME = datetime(2026, 1, 1, tzinfo=timezone.utc)
 
 
 def _record(index: int) -> dict:
-    value = copy.deepcopy(json.loads(FIXTURE_PATH.read_text(encoding="utf-8")))
+    value = copy.deepcopy(VALID_RECORD)
     occurred_at = BASE_TIME + timedelta(microseconds=index)
     value["occurredAt"] = occurred_at.isoformat(timespec="microseconds").replace(
         "+00:00", "Z"
@@ -40,8 +41,8 @@ def _count(store: SQLiteEventStore, tenant_id: str) -> int:
 
 
 def run_drill(events_per_tenant: int, tenants: int, output_dir: Path) -> dict:
-    if events_per_tenant < 1:
-        raise ValueError("events_per_tenant must be positive")
+    if not 1 <= events_per_tenant <= 100_000:
+        raise ValueError("events_per_tenant must be between 1 and 100000")
     if not 1 <= tenants <= 16:
         raise ValueError("tenants must be between 1 and 16")
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -53,7 +54,6 @@ def run_drill(events_per_tenant: int, tenants: int, output_dir: Path) -> dict:
         if path.exists():
             raise FileExistsError(path)
 
-    fixture = json.loads(FIXTURE_PATH.read_text(encoding="utf-8"))
     store = SQLiteEventStore(str(database_path))
     barrier = threading.Barrier(tenants + 1)
     writer_started = time.perf_counter()
@@ -72,6 +72,7 @@ def run_drill(events_per_tenant: int, tenants: int, output_dir: Path) -> dict:
         return inserted
 
     restored = None
+    store_closed = False
     try:
         with ThreadPoolExecutor(max_workers=tenants) as executor:
             futures = [
@@ -89,6 +90,7 @@ def run_drill(events_per_tenant: int, tenants: int, output_dir: Path) -> dict:
             for index in range(tenants)
         }
         store.close()
+        store_closed = True
 
         restore_started = time.perf_counter()
         restored = SQLiteEventStore.restore_from(backup_path, restored_path)
@@ -110,9 +112,11 @@ def run_drill(events_per_tenant: int, tenants: int, output_dir: Path) -> dict:
             ):
                 raise AssertionError("restored sample validation failed")
 
-        integrity = sqlite3.connect(backup_path).execute(
-            "PRAGMA integrity_check"
-        ).fetchone()[0]
+        backup_connection = sqlite3.connect(backup_path)
+        try:
+            integrity = backup_connection.execute("PRAGMA integrity_check").fetchone()[0]
+        finally:
+            backup_connection.close()
         if integrity != "ok":
             raise AssertionError(f"backup integrity_check returned {integrity!r}")
 
@@ -156,6 +160,8 @@ def run_drill(events_per_tenant: int, tenants: int, output_dir: Path) -> dict:
         )
         return report
     finally:
+        if not store_closed:
+            store.close()
         if restored is not None:
             restored.close()
 
