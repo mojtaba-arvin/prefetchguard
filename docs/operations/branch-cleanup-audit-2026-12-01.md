@@ -143,50 +143,50 @@ Run from a checkout containing the refreshed manifest with authenticated gh and 
 set -euo pipefail
 repo=mojtaba-arvin/prefetchguard
 manifest=docs/operations/branch-cleanup-manifest-2026-12-01.json
-expected_before="$( { jq -r '.candidates[].ref, .supersededBranches[].ref, .preserve[]' "$manifest"; printf '%s\\n' main; } | LC_ALL=C sort)"
+expected_before="$( { jq -r '.candidates[].ref, .supersededBranches[].ref, .preserve[]' "$manifest"; printf '%s\n' main; } | LC_ALL=C sort)"
 actual_before="$(gh api "repos/$repo/branches?per_page=100" --jq '.[].name' | LC_ALL=C sort)"
 if [[ "$actual_before" != "$expected_before" ]]; then
-  diff -u <(printf '%s\\n' "$expected_before") <(printf '%s\\n' "$actual_before") || true
-  printf 'STOP: branch inventory differs from manifest; no refs deleted.\\n' >&2
+  diff -u <(printf '%s\n' "$expected_before") <(printf '%s\n' "$actual_before") || true
+  printf 'STOP: branch inventory differs from manifest; no refs deleted.\n' >&2
   exit 1
 fi
 
-while IFS=$'\\t' read -r branch expected; do
+while IFS=$'\t' read -r branch expected; do
   actual="$(gh api "repos/$repo/git/ref/heads/$branch" --jq '.object.sha')"
   if [[ "$actual" != "$expected" ]]; then
-    printf 'STOP before deletion: %s moved (expected %s, got %s)\\n' "$branch" "$expected" "$actual" >&2
+    printf 'STOP before deletion: %s moved (expected %s, got %s)\n' "$branch" "$expected" "$actual" >&2
     exit 1
   fi
 done < <(jq -r '.candidates[], .supersededBranches[] | [.ref, .expectedSha] | @tsv' "$manifest")
 
 main_before="$(gh api "repos/$repo/git/ref/heads/main" --jq '.object.sha')"
-while IFS=$'\\t' read -r tag expected; do
+while IFS=$'\t' read -r tag expected; do
   actual="$(gh api "repos/$repo/git/ref/tags/$tag" --jq '.object.sha')"
-  test "$actual" = "$expected" || { printf 'STOP: tag %s changed\\n' "$tag" >&2; exit 1; }
+  test "$actual" = "$expected" || { printf 'STOP: tag %s changed\n' "$tag" >&2; exit 1; }
 done < <(jq -r '.releaseTags | to_entries[] | [.key, .value] | @tsv' "$manifest")
 
-while IFS=$'\\t' read -r branch expected; do
+while IFS=$'\t' read -r branch expected; do
   actual="$(gh api "repos/$repo/git/ref/heads/$branch" --jq '.object.sha')"
   if [[ "$actual" != "$expected" ]]; then
-    printf 'STOP: %s moved (expected %s, got %s)\\n' "$branch" "$expected" "$actual" >&2
+    printf 'STOP: %s moved (expected %s, got %s)\n' "$branch" "$expected" "$actual" >&2
     exit 1
   fi
   gh api --method DELETE "repos/$repo/git/refs/heads/$branch"
 done < <(jq -r '.candidates[], .supersededBranches[] | [.ref, .expectedSha] | @tsv' "$manifest")
 
 actual_after="$(gh api "repos/$repo/branches?per_page=100" --jq '.[].name' | LC_ALL=C sort)"
-expected_after="$( { jq -r '.preserve[]' "$manifest"; printf '%s\\n' main; } | LC_ALL=C sort)"
+expected_after="$( { jq -r '.preserve[]' "$manifest"; printf '%s\n' main; } | LC_ALL=C sort)"
 if [[ "$actual_after" != "$expected_after" ]]; then
-  diff -u <(printf '%s\\n' "$expected_after") <(printf '%s\\n' "$actual_after") || true
+  diff -u <(printf '%s\n' "$expected_after") <(printf '%s\n' "$actual_after") || true
   exit 1
 fi
 main_after="$(gh api "repos/$repo/git/ref/heads/main" --jq '.object.sha')"
 test "$main_before" = "$main_after"
-while IFS=$'\\t' read -r tag expected; do
+while IFS=$'\t' read -r tag expected; do
   actual="$(gh api "repos/$repo/git/ref/tags/$tag" --jq '.object.sha')"
   test "$actual" = "$expected"
 done < <(jq -r '.releaseTags | to_entries[] | [.key, .value] | @tsv' "$manifest")
-printf 'Verified: exactly 19 preserved branches + main; main and release tags unchanged.\\n'
+printf 'Verified: exactly 19 preserved branches + main; main and release tags unchanged.\n'
 ~~~
 
 ## Post-delete acceptance
