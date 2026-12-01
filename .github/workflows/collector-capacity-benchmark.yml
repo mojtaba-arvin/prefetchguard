@@ -1,0 +1,44 @@
+name: Collector Capacity Benchmark
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "services/collector/**"
+      - "docs/operations/collector-capacity-failure-model.md"
+      - ".github/workflows/collector-capacity-benchmark.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: collector-capacity-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  loopback-sqlite:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install collector
+        run: python -m pip install -e "services/collector[test]"
+      - name: Run synthetic loopback benchmark
+        run: |
+          mkdir -p artifacts
+          python services/collector/scripts/capacity_benchmark.py \
+            --requests 100 \
+            --batch-size 10 \
+            --concurrency 8 \
+            --output artifacts/collector-capacity-report.json
+      - name: Upload benchmark report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: collector-capacity-${{ github.sha }}
+          path: artifacts/collector-capacity-report.json
+          if-no-files-found: warn
+          retention-days: 30
