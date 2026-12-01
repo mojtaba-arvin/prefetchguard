@@ -188,8 +188,8 @@ class CollectorApiTests(unittest.TestCase):
             response = client.post("/v1/events:batch", json=envelope(event("shared-id")))
             self.assertEqual(response.status_code, 200)
 
-        a_items = tenant_a.get("/v1/events").json()
-        b_items = tenant_b.get("/v1/events").json()
+        a_items = tenant_a.get("/v1/events", params={"limit": 10}).json()
+        b_items = tenant_b.get("/v1/events", params={"limit": 10}).json()
         self.assertEqual(a_items["total"], 1)
         self.assertEqual(b_items["total"], 1)
         self.assertEqual(a_items["items"][0]["eventId"], "shared-id")
@@ -201,7 +201,7 @@ class CollectorApiTests(unittest.TestCase):
                 auth_hook=lambda _request: principal("tenant-c"),
             )
         )
-        self.assertEqual(tenant_c.get("/v1/events").json()["total"], 0)
+        self.assertEqual(tenant_c.get("/v1/events", params={"limit": 10}).json()["total"], 0)
 
     def test_client_cannot_choose_tenant_in_event_envelope(self):
         response = self.client.post(
