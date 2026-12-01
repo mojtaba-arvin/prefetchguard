@@ -11,6 +11,7 @@ import copy
 import json
 import os
 import platform
+import re
 import shutil
 import sqlite3
 import sys
@@ -54,7 +55,7 @@ def _filesystem_type(path: Path) -> str | None:
             left, right = line.split(" - ", 1)
             mount_point = left.split()[4]
             mount_point = re.sub(
-                r"\\\\([0-7]{3})",
+                r"\\([0-7]{3})",
                 lambda match: chr(int(match.group(1), 8)),
                 mount_point,
             )
