@@ -55,6 +55,7 @@ class OidcPrincipalProvider:
         leeway_seconds: int = 0,
         jwks_cache_seconds: int = 300,
         jwks_timeout_seconds: int = 5,
+        grant_timeout_seconds: float = 2.0,
     ) -> None:
         if not issuer.startswith("https://") or not audience:
             raise ValueError("issuer must use HTTPS and audience must be configured")
@@ -67,7 +68,12 @@ class OidcPrincipalProvider:
             for algorithm in algorithms
         ):
             raise ValueError("an explicit non-none signing algorithm allowlist is required")
-        if leeway_seconds < 0 or jwks_cache_seconds < 1 or jwks_timeout_seconds < 1:
+        if (
+            leeway_seconds < 0
+            or jwks_cache_seconds < 1
+            or jwks_timeout_seconds < 1
+            or grant_timeout_seconds <= 0
+        ):
             raise ValueError("OIDC timing settings must be positive (leeway may be zero)")
         if not callable(grant_resolver):
             raise ValueError("grant_resolver must be callable")
@@ -113,6 +119,7 @@ class OidcPrincipalProvider:
         self._algorithms = algorithms
         self._tenant_header = tenant_header.lower()
         self._leeway_seconds = leeway_seconds
+        self._grant_timeout_seconds = grant_timeout_seconds
 
     def _verify_token(self, token: str) -> dict[str, Any]:
         signing_key = self._jwks.get_signing_key_from_jwt(token).key
@@ -150,14 +157,15 @@ class OidcPrincipalProvider:
                 grants = await grants
         if grants is None:
             return []
-        if not isinstance(grants, (list, tuple)) or any(
-            not isinstance(grant, TenantGrant) for grant in grants
-        ):
+        if isinstance(grants, (str, bytes)) or not isinstance(grants, Iterable):
             raise RuntimeError("grant resolver returned an invalid result")
-        tenant_ids = [grant.tenant_id for grant in grants]
+        grant_list = list(grants)
+        if any(not isinstance(grant, TenantGrant) for grant in grant_list):
+            raise RuntimeError("grant resolver returned an invalid result")
+        tenant_ids = [grant.tenant_id for grant in grant_list]
         if len(tenant_ids) != len(set(tenant_ids)):
             raise RuntimeError("grant resolver returned duplicate tenant grants")
-        return list(grants)
+        return grant_list
 
     async def __call__(self, request: Request) -> Principal | None:
         """Return a trusted principal, None for rejected credentials, or raise on outage."""
@@ -180,7 +188,10 @@ class OidcPrincipalProvider:
 
         # The resolver is the server-side source of active status, revocation,
         # tenant membership, and role grants. No request claim can replace it.
-        grants = await self._resolve_grants(self._issuer, subject, token_id)
+        grants = await asyncio.wait_for(
+            self._resolve_grants(self._issuer, subject, token_id),
+            timeout=self._grant_timeout_seconds,
+        )
         if not grants:
             return None
 
