@@ -500,3 +500,17 @@ After PR #183 and PR #184 merged, a fresh Git refs inventory returned **80 refs*
 - Release tags remain unchanged: `v1.0.0=5b4908b2ed336e00da29414ad7dabf60a3bec594`, `v1.0.0-rc.1=174d09ef4743829ae35726f61771b352d775363c`.
 
 Arithmetic: 60 candidate refs + 19 preserved legacy refs + main = 80. This pass confirms names/presence, not current-tip equality to every recorded candidate SHA. Re-read and compare each candidate tip immediately before deletion. No refs were deleted by this execution. #142 remains open pending authorized deletion and post-delete inventory/tag verification.
+
+
+## Exact SHA revalidation — 2026-12-01 12:20 local
+
+A fresh Git refs inventory was compared against every branch-tip SHA recorded in the ancestry-safe, squash-merged, and content-consolidated candidate tables above:
+
+- 67 candidate names in the historical audit.
+- 60 are currently present; **all 60 current tip SHAs exactly match** their recorded audit SHAs.
+- The other seven candidate refs remain absent.
+- No candidate has moved since its recorded safe classification.
+- Current inventory remains 80 refs: 60 candidates + 19 preserved legacy refs + protected main.
+- Main remains `c7b2f9941465ab065cdda3df80274697a8aa3151`; stable and RC tags remain unchanged.
+
+The 60 listed candidate refs are therefore verified cleanup targets at this snapshot. Delete only those 60 names, and re-read their tips immediately before deletion if any time has elapsed. Preserve all 19 legacy refs and `main`. This assistant did not delete any refs because no ref-delete action is exposed by the connected GitHub integration. Keep #142 open until an authorized identity performs the deletions and post-delete inventory/tag verification succeeds.
