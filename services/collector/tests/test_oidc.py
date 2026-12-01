@@ -143,6 +143,12 @@ class OidcPrincipalProviderTests(unittest.TestCase):
                 token = self.make_token(**claims)
                 self.assertIsNone(asyncio.run(provider(self.request(token))))
 
+    def test_hmac_and_none_algorithms_are_rejected_at_configuration(self):
+        for algorithm in ("HS256", "none"):
+            with self.subTest(algorithm=algorithm):
+                with self.assertRaises(ValueError):
+                    self.provider(algorithms=(algorithm,))
+
     def test_missing_bearer_credential_is_rejected(self):
         self.assertIsNone(asyncio.run(self.provider()(self.request())))
 
