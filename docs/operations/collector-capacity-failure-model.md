@@ -67,3 +67,10 @@ Report p50/p95/p99 latency, throughput, errors/rejections, memory high-water mar
 - `services/collector/src/prefetchguard_collector/storage.py`: SQLite timeout, WAL, locking, commit, backup, and restore behavior.
 - `services/collector/src/prefetchguard_collector/asgi.py` and `services/collector/Dockerfile`: deployed entrypoint and container topology.
 - #189: production collector profile; #207: capacity/backpressure/failure qualification.
+
+
+## Automated loopback baseline
+
+The repository now includes a synthetic loopback HTTP benchmark at `services/collector/scripts/capacity_benchmark.py` and a pull-request/manual workflow at `.github/workflows/collector-capacity-benchmark.yml`. The workflow runs one Uvicorn process against a temporary local SQLite database, sends 100 requests of 10 events each with concurrency 8, verifies the stored count, and uploads a 30-day JSON artifact. The report includes request p50/p95/p99, throughput, environment, runner commit, and child maximum RSS as a platform-dependent raw value.
+
+This is a repeatable CI-runner baseline only. Loopback and hosted-runner measurements are not representative of a production network, hardware, storage device, concurrency envelope, or sustained workload. Compare reports only when the environment and exact workflow inputs match. Do not treat these values as an SLA or capacity guarantee.
