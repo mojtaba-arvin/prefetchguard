@@ -37,6 +37,40 @@ The hook may be synchronous or asynchronous. A deployment adapter must validate 
 
 This principal/tenant-scoped storage contract is an initial implementation increment for the proposed opt-in production profile in ADR-009. It does not by itself provide a production-ready identity provider, role administration, high availability, archival, backup/restore, retention/deletion lifecycle, or an SLA.
 
+## Optional OIDC identity adapter
+
+The production profile can use the optional OIDC/JWKS adapter. Install it separately; the local-first collector and embedded SDKs do not require PyJWT or a remote identity provider:
+
+```sh
+python -m pip install -e "services/collector[oidc]"
+```
+
+Construct `OidcPrincipalProvider` with an HTTPS issuer, audience, JWKS URL, an explicit asymmetric signing-algorithm allowlist (HMAC and `none` are rejected), a server-side grant resolver, and an allowlisted role-to-permission mapping. Pass the provider as `create_app(..., auth_hook=provider)`. The provider verifies signature, issuer, audience, expiry, issued-at, and required subject/token ID claims using PyJWT; unknown keys can trigger JWKS refresh. JWKS fetch and grant lookup are bounded by configured timeouts.
+
+The grant resolver receives the verified issuer, subject, and token ID on every request. It is responsible for checking principal disablement, token/session revocation, and current tenant/workspace grants against a trusted server-side source. It must return `TenantGrant` objects; request claims and headers never create grants. If the principal has multiple authorized tenants, the optional `X-PrefetchGuard-Tenant` header only selects among grants already returned by the resolver. Unknown roles, missing grants, invalid credentials, and ungranted tenant selections fail closed; identity/JWKS/grant-service outages fail the collector operation rather than falling back to the local principal.
+
+Example configuration (the resolver implementation is deployment-owned and must use its own trusted grant/revocation store):
+
+```python
+from prefetchguard_collector import OidcPrincipalProvider, SQLiteEventStore, create_app
+
+provider = OidcPrincipalProvider(
+    issuer="https://identity.example.com/",
+    audience="prefetchguard-collector",
+    jwks_url="https://identity.example.com/.well-known/jwks.json",
+    grant_resolver=trusted_grant_resolver,
+    role_permissions={
+        "collector-reader": {"events:read"},
+        "collector-writer": {"events:ingest", "events:read"},
+    },
+    jwks_timeout_seconds=5,
+    grant_timeout_seconds=2,
+)
+app = create_app(SQLiteEventStore("./events.sqlite3"), auth_hook=provider)
+```
+
+Do not map unverified JWT role claims directly to permissions. The resolver must check revocation and grants on each request; this adapter intentionally does not cache positive authorization. Configure the resolver with bounded network/database operations and treat timeout as unavailable. The adapter does not provide a built-in grant database, role administration UI, token issuance, or identity-provider service. Test key rotation, revocation bounds, provider outages, and tenant-grant changes against the actual deployment before production use.
+
 ## Storage and compatibility
 
 SQLite is the lightweight local backend, with WAL mode, a busy timeout, tenant-scoped event IDs, and indexed tenant/policy/result queries. The new `TenantEventStore` interface requires tenant scope on every write and query. The legacy `EventStore` interface remains supported through a local-only adapter; it rejects non-local tenant access. Existing pre-tenant SQLite databases are migrated by assigning existing rows to the fixed `local` tenant; this preserves local data without trusting request metadata. Back up the database before upgrades and verify the migration in a staging copy.
