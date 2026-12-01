@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import asyncio
+
+import anyio
 import base64
 import hmac
 import inspect
@@ -75,12 +77,14 @@ async def _run_blocking(operation, *args, **kwargs):
     try:
         return await asyncio.shield(worker)
     except asyncio.CancelledError:
-        try:
-            await asyncio.shield(worker)
-        except Exception:
-            # The request is already cancelled; preserve cancellation as the
-            # caller-visible outcome while ensuring the worker has terminated.
-            pass
+        # Starlette may cancel the request inside an AnyIO cancel scope. Shield
+        # the wait itself so the worker finishes before admission is released.
+        with anyio.CancelScope(shield=True):
+            try:
+                await asyncio.shield(worker)
+            except Exception:
+                # Preserve request cancellation while ensuring worker completion.
+                pass
         raise
 
 
