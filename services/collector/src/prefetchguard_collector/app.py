@@ -300,7 +300,7 @@ def create_app(
                 )
                 continue
             try:
-                inserted = await asyncio.to_thread(
+                inserted = await _run_blocking(
                     store.put,
                     principal.tenant_id,
                     event["eventId"],
@@ -337,7 +337,7 @@ def create_app(
         if policy_id is not None and not _EVENT_ID.fullmatch(policy_id):
             raise _api_error(422, "invalid_policy_id")
         try:
-            items, total = await asyncio.to_thread(
+            items, total = await _run_blocking(
                 store.query,
                 principal.tenant_id,
                 limit=limit,
@@ -367,7 +367,7 @@ def create_app(
         payload = await admin_payload(
             request, {"issuer", "subject", "tenantId", "role"}
         )
-        changed = await asyncio.to_thread(
+        changed = await _run_blocking(
             admin_mutation,
             lambda: registry.grant_role(
                 actor,
@@ -388,7 +388,7 @@ def create_app(
         payload = await admin_payload(
             request, {"issuer", "subject", "tenantId", "role"}
         )
-        changed = await asyncio.to_thread(
+        changed = await _run_blocking(
             admin_mutation,
             lambda: registry.revoke_role(
                 actor,
@@ -407,7 +407,7 @@ def create_app(
         actor = await authorize(request, "identity:admin")
         registry = admin_service()
         payload = await admin_payload(request, {"issuer", "subject"})
-        changed = await asyncio.to_thread(
+        changed = await _run_blocking(
             admin_mutation,
             lambda: registry.disable_principal(
                 actor, payload["issuer"], payload["subject"]
@@ -422,7 +422,7 @@ def create_app(
         actor = await authorize(request, "identity:admin")
         registry = admin_service()
         payload = await admin_payload(request, {"issuer", "subject"})
-        changed = await asyncio.to_thread(
+        changed = await _run_blocking(
             admin_mutation,
             lambda: registry.enable_principal(
                 actor, payload["issuer"], payload["subject"]
@@ -437,7 +437,7 @@ def create_app(
         actor = await authorize(request, "identity:admin")
         registry = admin_service()
         payload = await admin_payload(request, {"issuer", "tokenId"})
-        changed = await asyncio.to_thread(
+        changed = await _run_blocking(
             admin_mutation,
             lambda: registry.revoke_token(
                 actor, payload["issuer"], payload["tokenId"]
@@ -468,7 +468,7 @@ def create_app(
             except (ValueError, UnicodeDecodeError) as exc:
                 raise _api_error(422, "invalid_audit_cursor") from exc
         try:
-            entries = await asyncio.to_thread(
+            entries = await _run_blocking(
                 registry.audit_entries, limit=limit + 1, after_id=after_id
             )
         except Exception as exc:
