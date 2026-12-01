@@ -1,6 +1,10 @@
 """Storage contract tests for tenant isolation, migration, and indexed queries."""
 
 import json
+import os
+import signal
+import subprocess
+import sys
 import sqlite3
 import tempfile
 import unittest
@@ -282,6 +286,77 @@ class SQLiteEventStoreTests(unittest.TestCase):
     def test_health_probe_reports_storage_state(self):
         self.assertTrue(self.store.health())
 
+
+
+    @unittest.skipUnless(os.name == "posix", "RLIMIT_FSIZE is POSIX-specific")
+    def test_backup_size_limit_failure_never_publishes_partial_snapshot(self):
+        with tempfile.TemporaryDirectory() as directory:
+            database = Path(directory) / "events.sqlite3"
+            backup = Path(directory) / "events.backup.sqlite3"
+            fixture_path = (
+                Path(__file__).resolve().parents[3]
+                / "schemas/decision/fixtures/valid/allow.json"
+            )
+            record = json.loads(fixture_path.read_text(encoding="utf-8"))
+            store = SQLiteEventStore(str(database))
+            try:
+                for index in range(2500):
+                    self.assertTrue(
+                        store.put("tenant-a", f"size-limit-{index:05d}", record)
+                    )
+            finally:
+                store.close()
+
+            child = """
+import resource
+import signal
+import sqlite3
+import sys
+
+from prefetchguard_collector import SQLiteEventStore
+
+signal.signal(signal.SIGXFSZ, signal.SIG_IGN)
+resource.setrlimit(resource.RLIMIT_FSIZE, (1_048_576, 1_048_576))
+store = SQLiteEventStore(sys.argv[1])
+try:
+    try:
+        store.backup_to(sys.argv[2])
+    except sqlite3.Error:
+        print("backup-failed-as-expected")
+    else:
+        raise SystemExit("backup unexpectedly fit within the file-size limit")
+finally:
+    store.close()
+"""
+            result = subprocess.run(
+                [sys.executable, "-c", child, str(database), str(backup)],
+                check=False,
+                capture_output=True,
+                text=True,
+                timeout=20,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("backup-failed-as-expected", result.stdout)
+            self.assertFalse(backup.exists())
+            self.assertEqual(
+                list(Path(directory).glob(".events.backup.sqlite3.*.tmp")), []
+            )
+
+            reopened = SQLiteEventStore(str(database))
+            try:
+                self.assertEqual(
+                    reopened.query("tenant-a", limit=1, offset=0)[1], 2500
+                )
+            finally:
+                reopened.close()
+            connection = sqlite3.connect(database)
+            try:
+                self.assertEqual(
+                    connection.execute("PRAGMA integrity_check").fetchone()[0],
+                    "ok",
+                )
+            finally:
+                connection.close()
 
 if __name__ == "__main__":
     unittest.main()
