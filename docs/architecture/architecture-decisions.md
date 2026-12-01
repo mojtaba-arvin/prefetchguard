@@ -68,6 +68,12 @@ Do not silently rewrite an accepted decision. Supersede it with a new ADR that l
 **Rationale:** Users need to distinguish verified behavior from assumptions and plans.  
 **Consequences:** Benchmark and acceptance outputs preserve raw data, environment metadata, exact commit SHA, and reproducible analysis.
 
+### ADR-009: Separate production collector operating profile
+**Status:** Proposed  
+**Decision:** Preserve the existing local-first single-process collector as the default. Any production-grade tenancy, RBAC, HA, archival, recovery, and capacity capabilities must be delivered as an opt-in operating profile with independent contracts and evidence. Tenant scope must derive from authenticated server-side identity and be enforced at the storage boundary.  
+**Rationale:** The bounded pilot and local-first collector are not evidence of enterprise operational readiness; production complexity must not weaken embedded-first semantics or expand pilot scope.  
+**Consequences:** #189 owns the threat model, design, implementation, migration, and validation. Backend, consistency, HA topology, retention defaults, and capacity targets remain unresolved until measured and reviewed. See [ADR-009](adr/adr-009-production-collector-profile.md).
+
 ## Product and technical decisions still requiring explicit resolution
 
 - Final repository/package layout and dependency direction: resolve in the architecture RFC issue #6.
@@ -79,4 +85,4 @@ Do not silently rewrite an accepted decision. Supersede it with a new ADR that l
 
 ## Change control
 
-A proposed decision must identify affected issues, packages, schemas, docs, and migration needs. Breaking public contract changes require an explicit issue, migration path, compatibility tests, and release-note entry. Product scope changes require an updated product boundary and roadmap before implementation.
+A proposed decision must identify affected issues, packages, schemas, docs, and migration needs. Breaking public contract changes require an explicit issue, migration path, compatibility tests, and release-note entry.
