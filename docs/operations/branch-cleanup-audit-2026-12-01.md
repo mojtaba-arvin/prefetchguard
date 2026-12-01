@@ -204,9 +204,9 @@ printf 'Verified: exactly 19 preserved branches + main; main and release tags un
 - No live host was accessed, provisioned, contacted, or instrumented.
 
 
-## Final live preflight refresh — 2026-12-01 21:44 UTC+04:00
+## Final live preflight refresh — 2026-12-01 21:48 UTC+04:00
 
-- Main at preflight: `6d453afbb4915811ec2422b5fae27e4706b41ea7`.
+- Main at preflight: `e1f010cc2f3ee66f18d9bc237f7afe7b3cdde03f`.
 - Live branch refs: 84 including this open audit PR branch. Excluding the temporary `docs/issue-142-final-branch-preflight` branch, the complete manifest branch-name set matched exactly: 60 present cleanup candidates + 3 superseded temporary refs + 19 preserved legacy refs + protected `main`.
 - All 63 present deletion targets matched their manifest `expectedSha` values exactly. Zero missing refs, zero mismatches, zero unexpected refs; all 19 preserve refs were present. The seven `alreadyAbsent` entries remained absent.
 - Release tags remained unchanged: `v1.0.0=5b4908b2ed336e00da29414ad7dabf60a3bec594`; `v1.0.0-rc.1=174d09ef4743829ae35726f61771b352d775363c`.
