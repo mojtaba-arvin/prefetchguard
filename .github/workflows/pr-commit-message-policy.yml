@@ -1,0 +1,130 @@
+name: PR Commit Message Policy
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+    types: [opened, synchronize, reopened, edited, ready_for_review]
+
+permissions:
+  pull-requests: read
+
+jobs:
+  push-context:
+    name: push-context
+    runs-on: ubuntu-latest
+    steps:
+      - name: Mark push event as intentionally out of scope
+        run: echo "Commit-message validation is pull-request-only; push event is a successful no-op."
+
+  commit-message-policy:
+    if: github.event_name == 'pull_request'
+    name: commit-message-policy
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate PR title and every commit message
+        uses: actions/github-script@v7
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        with:
+          script: |
+            const title = process.env.PR_TITLE;
+            const allowedTypes = new Set([
+              "feat", "fix", "docs", "test", "refactor",
+              "perf", "style", "ci", "build", "chore", "revert",
+            ]);
+
+            function validate(message, label, subjectOnly = false) {
+              if (typeof message !== "string" || message.length === 0) {
+                throw new Error(`${label}: missing or empty commit message`);
+              }
+
+              const lines = message.split(/\r?\n/);
+              const subject = lines[0];
+              const match = /^(feat|fix|docs|test|refactor|perf|ci|build|chore|revert)(?:\(([a-z0-9][a-z0-9-]*)\))?(!)?: ([a-z][a-z0-9 -]*)$/.exec(subject);
+
+              if (!match) {
+                throw new Error(`${label}: invalid Conventional Commit header: ${JSON.stringify(subject)}`);
+              }
+              if (subject.length > 100) {
+                throw new Error(`${label}: subject exceeds 100 characters`);
+              }
+              if (subject.endsWith(".")) {
+                throw new Error(`${label}: subject must not end with a period`);
+              }
+              const summary = subject.slice(subject.indexOf(": ") + 2);
+              if (["updates", "work", "misc", "fix stuff", "wip"].includes(summary)) {
+                throw new Error(`${label}: subject is too vague`);
+              }
+              if (!allowedTypes.has(match[1])) {
+                throw new Error(`${label}: unsupported commit type ${match[1]}`);
+              }
+              if (!subjectOnly && match[3] && !lines.some(line => /^BREAKING CHANGE: \S.*$/.test(line))) {
+                throw new Error(`${label}: breaking commit requires a non-empty BREAKING CHANGE: footer`);
+              }
+            }
+
+            function validateCommitList(commits) {
+              if (!Array.isArray(commits) || commits.length === 0) {
+                throw new Error("GitHub returned no PR commits; refusing to pass without complete evidence");
+              }
+
+              for (let index = 0; index < commits.length; index += 1) {
+                const item = commits[index];
+                if (!item || !item.commit || typeof item.commit.message !== "string") {
+                  throw new Error(`PR commit #${index + 1}: missing commit message data`);
+                }
+                validate(item.commit.message, `PR commit #${index + 1} (${item.sha || "unknown SHA"})`);
+              }
+            }
+
+            function expectFailure(label, operation) {
+              try {
+                operation();
+              } catch {
+                core.info(`Negative fixture rejected: ${label}`);
+                return;
+              }
+              throw new Error(`Negative fixture unexpectedly passed: ${label}`);
+            }
+
+            // Exercise the same validator and list loop used for real PR data.
+            validate("feat(core): add request prefetch", "valid commit fixture", true);
+validate("style(core): format decision helpers", "valid style commit fixture", true);
+            expectFailure("invalid PR title", () => validate("quick fix", "invalid PR title", true));
+            expectFailure("invalid non-head commit", () => validateCommitList([
+              { sha: "fixture-head", commit: { message: "feat(core): add request prefetch" } },
+              { sha: "fixture-non-head", commit: { message: "work in progress" } },
+            ]));
+            expectFailure("breaking commit without footer", () =>
+              validate("feat(api)!: remove the legacy response field", "breaking fixture")
+            );
+
+            validate(title, "PR title", true);
+
+            const { owner, repo } = context.repo;
+            const pullNumber = context.issue.number;
+            const commits = await github.paginate(
+              github.rest.pulls.listCommits,
+              { owner, repo, pull_number: pullNumber, per_page: 100 }
+            );
+
+            validateCommitList(commits);
+
+            core.info(`Validated PR title and all ${commits.length} commits.`);
+
+  required:
+    name: required
+    needs: [commit-message-policy]
+    if: always() && github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Propagate validation result
+        env:
+          VALIDATION_RESULT: ${{ needs.commit-message-policy.result }}
+        run: |
+          if [ "$VALIDATION_RESULT" != "success" ]; then
+            echo "Commit-message validation did not succeed: $VALIDATION_RESULT"
+            exit 1
+          fi
+          echo "All PR commit messages satisfy the policy."
