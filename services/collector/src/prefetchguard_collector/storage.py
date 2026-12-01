@@ -130,6 +130,33 @@ def _parse_archive_record(line: str) -> tuple[dict[str, Any], str, tuple[int, st
     return record, canonical, sort_key
 
 
+
+def _epoch_us_to_timestamp(value: int) -> str:
+    return datetime.fromtimestamp(value / 1_000_000, timezone.utc).isoformat(
+        timespec="microseconds"
+    ).replace("+00:00", "Z")
+
+
+def _parse_tombstone_record(line: str) -> tuple[dict[str, Any], str, tuple[int, str]]:
+    try:
+        record = json.loads(line)
+    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+        raise ValueError("invalid tombstone record JSON") from exc
+    if (
+        not isinstance(record, dict)
+        or set(record) != {"eventId", "deletedAt"}
+        or not isinstance(record.get("eventId"), str)
+        or not _EVENT_ID.fullmatch(record["eventId"])
+        or not isinstance(record.get("deletedAt"), str)
+    ):
+        raise ValueError("invalid tombstone record envelope")
+    epoch_us = _timestamp_to_epoch_us(record["deletedAt"])
+    canonical = _archive_line(record)
+    if line != canonical:
+        raise ValueError("tombstone record is not canonical")
+    return record, canonical, (epoch_us, record["eventId"])
+
+
 @dataclass(frozen=True)
 class TenantRetentionPolicy:
     """Caller-supplied retention configuration for one tenant's maintenance run.
@@ -268,6 +295,20 @@ class SQLiteEventStore:
             "CREATE INDEX IF NOT EXISTS idx_events_tenant_occurred "
             "ON events(tenant_id, occurred_at_epoch_us)"
         )
+        self._connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS event_tombstones (
+                tenant_id TEXT NOT NULL,
+                event_id TEXT NOT NULL,
+                deleted_at_epoch_us INTEGER NOT NULL,
+                PRIMARY KEY (tenant_id, event_id)
+            )
+            """
+        )
+        self._connection.execute(
+            "CREATE INDEX IF NOT EXISTS idx_event_tombstones_tenant_deleted "
+            "ON event_tombstones(tenant_id, deleted_at_epoch_us)"
+        )
 
     def _create_events_table(self) -> None:
         self._connection.execute(
@@ -352,6 +393,12 @@ class SQLiteEventStore:
         decision = record["decision"]
         policy = record["policyContext"]
         with self._lock:
+            tombstone = self._connection.execute(
+                "SELECT 1 FROM event_tombstones WHERE tenant_id = ? AND event_id = ?",
+                (tenant_id, event_id),
+            ).fetchone()
+            if tombstone is not None:
+                return False
             cursor = self._connection.execute(
                 """
                 INSERT OR IGNORE INTO events(
@@ -520,6 +567,162 @@ class SQLiteEventStore:
             raise ValueError("archive count or checksum mismatch")
         return manifest
 
+    def export_tenant_tombstones(
+        self, actor: Principal, tenant_id: str, tombstone_path: str | Path
+    ) -> dict[str, Any]:
+        """Export metadata-only deletion markers for one tenant."""
+        self._require_archive_permission(actor, tenant_id, "events:export")
+        if not isinstance(tenant_id, str) or not _EVENT_ID.fullmatch(tenant_id):
+            raise ValueError("invalid tenant_id")
+        destination = Path(tombstone_path).expanduser()
+        if destination.exists():
+            raise FileExistsError(destination)
+        if not destination.parent.is_dir():
+            raise FileNotFoundError(destination.parent)
+        descriptor, temporary_path = tempfile.mkstemp(
+            prefix=f".{destination.name}.", suffix=".tmp", dir=destination.parent
+        )
+        try:
+            digest = hashlib.sha256()
+            count = 0
+            with os.fdopen(descriptor, "w", encoding="utf-8", newline="") as output:
+                descriptor = -1
+                output.write("")
+            with self._lock:
+                rows = self._connection.execute(
+                    "SELECT event_id, deleted_at_epoch_us FROM event_tombstones "
+                    "WHERE tenant_id = ? ORDER BY deleted_at_epoch_us ASC, event_id ASC",
+                    (tenant_id,),
+                ).fetchall()
+            with open(temporary_path, "w", encoding="utf-8", newline="") as output:
+                for event_id, deleted_at_epoch_us in rows:
+                    record = {
+                        "eventId": event_id,
+                        "deletedAt": _epoch_us_to_timestamp(deleted_at_epoch_us),
+                    }
+                    line = _archive_line(record)
+                    _parse_tombstone_record(line)
+                    output.write(line)
+                    digest.update(line.encode("utf-8"))
+                    count += 1
+            manifest = {
+                "archiveVersion": _ARCHIVE_VERSION,
+                "tenantId": tenant_id,
+                "recordCount": count,
+                "sha256": digest.hexdigest(),
+            }
+            final_descriptor, final_path = tempfile.mkstemp(
+                prefix=f".{destination.name}.", suffix=".publish", dir=destination.parent
+            )
+            try:
+                with os.fdopen(final_descriptor, "w", encoding="utf-8", newline="") as output:
+                    output.write(_archive_line(manifest))
+                    with open(temporary_path, "r", encoding="utf-8", newline="") as records:
+                        shutil.copyfileobj(records, output)
+                os.link(final_path, destination)
+            finally:
+                try:
+                    os.unlink(final_path)
+                except FileNotFoundError:
+                    pass
+            return manifest
+        finally:
+            if descriptor >= 0:
+                os.close(descriptor)
+            try:
+                os.unlink(temporary_path)
+            except FileNotFoundError:
+                pass
+
+    @staticmethod
+    def verify_tenant_tombstones(tombstone_path: str | Path) -> dict[str, Any]:
+        """Verify tenant tombstone manifest, canonical records, order, count, and digest."""
+        digest = hashlib.sha256()
+        count = 0
+        seen: set[str] = set()
+        previous_sort_key: tuple[int, str] | None = None
+        with open(Path(tombstone_path).expanduser(), "r", encoding="utf-8", newline="") as archive:
+            manifest_line = archive.readline()
+            if not manifest_line.endswith("\n"):
+                raise ValueError("tombstone manifest is truncated")
+            manifest = _parse_archive_manifest(manifest_line)
+            for line in archive:
+                if not line.endswith("\n"):
+                    raise ValueError("tombstone record is truncated")
+                record, canonical, sort_key = _parse_tombstone_record(line)
+                event_id = record["eventId"]
+                if event_id in seen:
+                    raise ValueError("tombstone archive contains a duplicate event ID")
+                if previous_sort_key is not None and sort_key < previous_sort_key:
+                    raise ValueError("tombstone records are not in canonical order")
+                seen.add(event_id)
+                previous_sort_key = sort_key
+                digest.update(canonical.encode("utf-8"))
+                count += 1
+        if count != manifest["recordCount"] or digest.hexdigest() != manifest["sha256"]:
+            raise ValueError("tombstone count or checksum mismatch")
+        return manifest
+
+    def import_tenant_tombstones(
+        self, actor: Principal, tombstone_path: str | Path, target_tenant_id: str
+    ) -> dict[str, int | str]:
+        """Apply a same-tenant tombstone sidecar atomically before restoring old archives."""
+        self._require_archive_permission(actor, target_tenant_id, "events:import")
+        if not isinstance(target_tenant_id, str) or not _EVENT_ID.fullmatch(target_tenant_id):
+            raise ValueError("invalid target_tenant_id")
+        digest = hashlib.sha256()
+        count = 0
+        deleted_events = 0
+        seen: set[str] = set()
+        previous_sort_key: tuple[int, str] | None = None
+        with open(Path(tombstone_path).expanduser(), "r", encoding="utf-8", newline="") as archive:
+            manifest_line = archive.readline()
+            if not manifest_line.endswith("\n"):
+                raise ValueError("tombstone manifest is truncated")
+            manifest = _parse_archive_manifest(manifest_line)
+            if manifest["tenantId"] != target_tenant_id:
+                raise ValueError("cross-tenant tombstone import is prohibited")
+            with self._lock:
+                self._connection.execute("BEGIN IMMEDIATE")
+                try:
+                    for line in archive:
+                        if not line.endswith("\n"):
+                            raise ValueError("tombstone record is truncated")
+                        record, canonical, sort_key = _parse_tombstone_record(line)
+                        event_id = record["eventId"]
+                        if event_id in seen:
+                            raise ValueError("tombstone archive contains a duplicate event ID")
+                        if previous_sort_key is not None and sort_key < previous_sort_key:
+                            raise ValueError("tombstone records are not in canonical order")
+                        seen.add(event_id)
+                        previous_sort_key = sort_key
+                        digest.update(canonical.encode("utf-8"))
+                        count += 1
+                        deleted_at_epoch_us = sort_key[0]
+                        self._connection.execute(
+                            "INSERT INTO event_tombstones(tenant_id, event_id, deleted_at_epoch_us) "
+                            "VALUES (?, ?, ?) ON CONFLICT(tenant_id, event_id) DO UPDATE SET "
+                            "deleted_at_epoch_us = MAX(event_tombstones.deleted_at_epoch_us, "
+                            "excluded.deleted_at_epoch_us)",
+                            (target_tenant_id, event_id, deleted_at_epoch_us),
+                        )
+                        cursor = self._connection.execute(
+                            "DELETE FROM events WHERE tenant_id = ? AND event_id = ?",
+                            (target_tenant_id, event_id),
+                        )
+                        deleted_events += cursor.rowcount
+                    if count != manifest["recordCount"] or digest.hexdigest() != manifest["sha256"]:
+                        raise ValueError("tombstone count or checksum mismatch")
+                    self._connection.commit()
+                except Exception:
+                    self._connection.rollback()
+                    raise
+        return {
+            "tenantId": target_tenant_id,
+            "tombstones": count,
+            "deletedEvents": deleted_events,
+        }
+
     def import_tenant_archive(
         self, actor: Principal, archive_path: str | Path, target_tenant_id: str
     ) -> dict[str, int | str]:
@@ -529,6 +732,7 @@ class SQLiteEventStore:
             raise ValueError("invalid target_tenant_id")
         inserted = 0
         duplicates = 0
+        tombstoned = 0
         digest = hashlib.sha256()
         count = 0
         seen: set[str] = set()
@@ -560,6 +764,13 @@ class SQLiteEventStore:
                         payload = json.dumps(
                             decision_record, sort_keys=True, separators=(",", ":")
                         )
+                        tombstone = self._connection.execute(
+                            "SELECT 1 FROM event_tombstones WHERE tenant_id = ? AND event_id = ?",
+                            (target_tenant_id, event_id),
+                        ).fetchone()
+                        if tombstone is not None:
+                            tombstoned += 1
+                            continue
                         existing = self._connection.execute(
                             "SELECT payload FROM events WHERE tenant_id = ? AND event_id = ?",
                             (target_tenant_id, event_id),
@@ -597,7 +808,12 @@ class SQLiteEventStore:
                 except Exception:
                     self._connection.rollback()
                     raise
-        return {"tenantId": target_tenant_id, "inserted": inserted, "duplicates": duplicates}
+        return {
+            "tenantId": target_tenant_id,
+            "inserted": inserted,
+            "duplicates": duplicates,
+            "tombstoned": tombstoned,
+        }
 
     def apply_retention_policy(
         self,
@@ -625,13 +841,32 @@ class SQLiteEventStore:
         exposing it remotely must add a dedicated authorization and audit path.
         """
         cutoff_epoch_us = _timestamp_to_epoch_us(occurred_before)
+        deleted_at_epoch_us = _timestamp_to_epoch_us(
+            datetime.now(timezone.utc).isoformat(timespec="microseconds").replace("+00:00", "Z")
+        )
         with self._lock:
-            cursor = self._connection.execute(
-                "DELETE FROM events WHERE tenant_id = ? AND occurred_at_epoch_us < ?",
-                (tenant_id, cutoff_epoch_us),
-            )
-            self._connection.commit()
-            return cursor.rowcount
+            self._connection.execute("BEGIN IMMEDIATE")
+            try:
+                rows = self._connection.execute(
+                    "SELECT event_id FROM events WHERE tenant_id = ? AND occurred_at_epoch_us < ?",
+                    (tenant_id, cutoff_epoch_us),
+                ).fetchall()
+                self._connection.executemany(
+                    "INSERT INTO event_tombstones(tenant_id, event_id, deleted_at_epoch_us) "
+                    "VALUES (?, ?, ?) ON CONFLICT(tenant_id, event_id) DO UPDATE SET "
+                    "deleted_at_epoch_us = MAX(event_tombstones.deleted_at_epoch_us, "
+                    "excluded.deleted_at_epoch_us)",
+                    [(tenant_id, row[0], deleted_at_epoch_us) for row in rows],
+                )
+                cursor = self._connection.execute(
+                    "DELETE FROM events WHERE tenant_id = ? AND occurred_at_epoch_us < ?",
+                    (tenant_id, cutoff_epoch_us),
+                )
+                self._connection.commit()
+                return cursor.rowcount
+            except Exception:
+                self._connection.rollback()
+                raise
 
     def backup_to(self, destination_path: str | Path) -> None:
         """Write a consistent, integrity-checked snapshot without overwriting."""
