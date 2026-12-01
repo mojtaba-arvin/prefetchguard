@@ -69,3 +69,8 @@ Do not publish raw credentials, absolute host paths that disclose sensitive infr
 6. Record the restore commit, backup identity, observed data boundary, operator, and rollback decision in the deployment's approved operational record.
 
 A successful integrity check is necessary but not sufficient for disaster recovery. Tombstones must remain available for as long as any older backup/archive can be restored. Immutable media cannot be retroactively rewritten; no physical-erasure or compliance claim follows from this procedure.
+
+
+## Automated CI smoke drill
+
+The repository workflow at .github/workflows/collector-sqlite-recovery-drill.yml runs a bounded 3-tenant × 100-event synthetic drill on pull requests touching the recovery harness and supports manual dispatch. Its JSON report is uploaded as a 30-day artifact. This validates the harness and hosted-runner backup/restore behavior; the operator must still run larger datasets and environment-specific fault scenarios before accepting a recovery boundary.
