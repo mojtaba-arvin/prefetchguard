@@ -155,17 +155,30 @@ jobs:
           if [[ "$RELEASE_STATUS" == "release-candidate" ]]; then
             release_flags+=(--prerelease)
           fi
-          if git rev-parse "$RELEASE_TAG^{commit}" >/dev/null 2>&1; then
+          remote_tag_refs="$(git ls-remote origin "refs/tags/${RELEASE_TAG}" "refs/tags/${RELEASE_TAG}^{}")"
+          if [[ -n "$remote_tag_refs" ]]; then
+            git fetch --no-tags origin "refs/tags/${RELEASE_TAG}:refs/tags/${RELEASE_TAG}"
             existing_tag_sha="$(git rev-parse "$RELEASE_TAG^{commit}")"
-            if [[ "$existing_tag_sha" != "$GITHUB_SHA" ]]; then
-              echo "existing release tag points at a different commit" >&2
-              exit 1
-            fi
-            if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-              gh release upload "$RELEASE_TAG" "${assets[@]}" --clobber
-            else
-              gh release create "$RELEASE_TAG" "${assets[@]}" "${release_flags[@]}" --target "$GITHUB_SHA" --title "PrefetchGuard $RELEASE_TAG" --notes-file CHANGELOG.md
-            fi
+            tag_exists=true
           else
-            gh release create "$RELEASE_TAG" "${assets[@]}" "${release_flags[@]}" --target "$GITHUB_SHA" --title "PrefetchGuard $RELEASE_TAG" --notes-file CHANGELOG.md
+            existing_tag_sha=""
+            tag_exists=false
           fi
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            release_exists=true
+          else
+            release_exists=false
+          fi
+          publish_action="$(python scripts/release/resolve_publish_action.py \
+            --current-sha "$GITHUB_SHA" \
+            --tag-exists "$tag_exists" \
+            --tag-sha "$existing_tag_sha" \
+            --release-exists "$release_exists")"
+          case "$publish_action" in
+            upload)
+              gh release upload "$RELEASE_TAG" "${assets[@]}" --clobber
+              ;;
+            create)
+              gh release create "$RELEASE_TAG" "${assets[@]}" "${release_flags[@]}" --target "$GITHUB_SHA" --title "PrefetchGuard $RELEASE_TAG" --notes-file CHANGELOG.md
+              ;;
+          esac
