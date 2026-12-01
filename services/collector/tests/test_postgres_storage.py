@@ -85,7 +85,7 @@ class PostgresEventStoreTests(unittest.TestCase):
             cls.migrator.close()
             cls.store = PostgresEventStore(
                 app_dsn,
-                pool_size=2,
+                pool_size=1,
                 pool_timeout=0.5,
                 statement_timeout_ms=3000,
                 initialize_schema=False,
@@ -159,9 +159,9 @@ class PostgresEventStoreTests(unittest.TestCase):
 
     def test_pool_is_explicitly_bounded(self):
         stats = self.store.pool_stats()
-        self.assertLessEqual(stats["pool_size"], 2)
-        self.assertLessEqual(stats["requests_waiting"], 2)
-        self.assertLessEqual(stats["requests_queued"], 2)
+        self.assertLessEqual(stats["pool_size"], 1)
+        self.assertLessEqual(stats["requests_waiting"], 1)
+        self.assertLessEqual(stats["requests_queued"], 1)
 
     def test_collector_api_uses_tenant_scoped_postgres_store(self):
         principal_a = Principal(
