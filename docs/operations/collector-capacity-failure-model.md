@@ -81,3 +81,8 @@ This is a repeatable CI-runner baseline only. Loopback and hosted-runner measure
 ## Bounded request admission implementation
 
 `create_app(max_concurrent_requests=16)` admits at most 16 active HTTP requests per process by default. It does not queue excess requests: it rejects them immediately with HTTP 503, detail code `overloaded`, and `Retry-After: 1`, before reading their request body. `/healthz` and `/readyz` bypass the admission counter so an overload does not mask liveness/readiness. The cap is process-local; multiple Uvicorn workers multiply the effective total. It does not bound kernel accept queues, proxy buffers, or upstream client queues. Deployments must align worker count, proxy limits, and this per-process cap. Regression tests hold one async authentication request open, prove the second request is rejected before auth/storage, and prove admission resumes after release.
+
+
+## Two-scale hosted-runner benchmark protocol
+
+The CI benchmark workflow now runs two sequential synthetic workloads against separate fresh collector processes and SQLite files: (1) 1,000 requests × 10 events at concurrency 8, and (2) 10,000 requests × 10 events at concurrency 8. Each run emits a separate JSON report with its own accepted/stored-event reconciliation, latency distribution, wall time, throughput, environment metadata, and child RSS observation. The second run increases the sample and event count by 10×; it is a longer bounded stress sample, not a sustained soak, representative deployment test, or capacity guarantee. Compare the two reports only as measurements from their recorded ephemeral runner environment and exact commit. The workflow timeout is 30 minutes to bound CI resource consumption.
