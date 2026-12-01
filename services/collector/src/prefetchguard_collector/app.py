@@ -55,8 +55,10 @@ def create_app(
     """
     if max_body_bytes < 1 or max_batch_events < 1 or max_query_limit < 1:
         raise ValueError("collector limits must be positive")
-    configured_store = storage or SQLiteEventStore(
-        os.environ.get("PREFETCHGUARD_DB", "prefetchguard-events.sqlite3")
+    configured_store = (
+        storage
+        if storage is not None
+        else SQLiteEventStore(os.environ.get("PREFETCHGUARD_DB", "prefetchguard-events.sqlite3"))
     )
     if getattr(configured_store, "tenant_scoped", False):
         store: TenantEventStore = configured_store

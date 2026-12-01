@@ -42,6 +42,10 @@ class LegacyMemoryStore:
     def __init__(self):
         self.records = {}
 
+    def __bool__(self):
+        # A valid injected backend must not be discarded because it is falsey.
+        return False
+
     def put(self, event_id, decision_record):
         if event_id in self.records:
             return False
