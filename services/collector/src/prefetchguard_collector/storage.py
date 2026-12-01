@@ -8,6 +8,7 @@ import re
 import shutil
 import sqlite3
 import tempfile
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from threading import RLock
