@@ -102,6 +102,27 @@ provider = OidcPrincipalProvider(
 app = create_app(SQLiteEventStore("./events.sqlite3"), auth_hook=provider)
 ```
 
+
+
+The registry uses schema version 1 and upgrades the earlier unversioned registry schema additively on open. Unknown future schema versions fail closed. For first-admin bootstrap, run a trusted local provisioning process with filesystem access to the grant database:
+
+```python
+registry = SQLiteGrantRegistry("./prefetchguard-grants.sqlite3")
+bootstrap_token = registry.issue_bootstrap_token()
+# Deliver this one-time token through a secure out-of-band channel; never log it.
+registry.bootstrap_admin(
+    bootstrap_token,
+    "https://identity.example.com/",
+    "first-admin-subject",
+    "control-plane",
+    "collector-admin",
+)
+```
+
+Configure the OIDC role map so `collector-admin` maps to `identity:admin`. The bootstrap token hash is stored, the token is consumed transactionally, and the bootstrap path cannot be replayed after the first administrator is seeded. The first-admin role assignment is not a network endpoint; protect the local provisioning process and the token delivery channel.
+
+The registry also supports `backup_to(path)` and `SQLiteGrantRegistry.restore_from(backup_path, destination_path)`. These operations use SQLite's online backup API, verify integrity and schema version, and refuse to overwrite existing files. Back up the grant database separately from event data; it contains authorization state and minimized audit records. Test restoration and control-plane access recovery before production use.
+
 The registry does not expose a network administration API, provide a role-management UI, or select an identity provider. A deployment must protect the grant database and control-plane process, provision the initial administrator through a separately trusted bootstrap procedure, and restrict access to audit records. The registry does not store raw credentials, token IDs, prompts, documents, embeddings, MCP arguments/results, or customer payloads. Back up the grant database separately from event data and test its recovery. No production readiness or compliance claim is implied.
 
 ## Storage and compatibility
