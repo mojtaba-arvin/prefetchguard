@@ -185,6 +185,8 @@ curl -H "Authorization: Bearer $PREFETCHGUARD_API_TOKEN" \
 
 ## Tenant-scoped retention and SQLite recovery primitives
 
+A deployment may supply a per-tenant `TenantRetentionPolicy(retention_seconds=...)` to the trusted `SQLiteEventStore.apply_retention_policy(tenant_id, policy, now=...)` maintenance method. The cutoff is computed from an explicit timezone-aware clock (UTC-normalized) and deletes only events strictly older than that cutoff. A disabled policy is a no-op. The policy object is configuration input; it is not persisted, scheduled, or remotely mutable by the collector. The deployment control plane owns policy storage, schedule, actor authorization, audit, and operational retry behavior.
+
 The SQLite backend stores an exact UTC-microsecond sort key derived from each RFC 3339 `occurredAt` value. Existing local and tenant-scoped databases are migrated on open; migrations reject timestamps without an explicit timezone rather than silently applying the host's local timezone. Queries sort by the represented instant, not by the original offset-bearing string.
 
 The storage backend exposes trusted maintenance methods:
