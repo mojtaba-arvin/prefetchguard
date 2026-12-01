@@ -1,0 +1,437 @@
+{
+  "schemaVersion": 1,
+  "repository": "mojtaba-arvin/prefetchguard",
+  "snapshotAt": "2026-12-01T13:29:00+04:00",
+  "snapshotMainSha": "1df2ae768149277945b52744a29554380ad41f42",
+  "inventory": {
+    "branchRefs": 80,
+    "cleanupCandidatesPresent": 60,
+    "previouslyAbsentCandidates": 7,
+    "preservedLegacyBranches": 19,
+    "protectedMain": true
+  },
+  "releaseTags": {
+    "v1.0.0": "5b4908b2ed336e00da29414ad7dabf60a3bec594",
+    "v1.0.0-rc.1": "174d09ef4743829ae35726f61771b352d775363c"
+  },
+  "candidates": [
+    {
+      "ref": "build/issue-149-stable-v1-0-0",
+      "expectedSha": "2277cfe173f8508dae010d4a0e6beecc63b7df3c",
+      "proof": "ancestry",
+      "source": "ahead_by=0; tip ancestor of main"
+    },
+    {
+      "ref": "build/issue-154-release-branch-naming",
+      "expectedSha": "a974de117762ae636ce119cd1d6e119472e8f041",
+      "proof": "ancestry",
+      "source": "ahead_by=0; tip ancestor of main"
+    },
+    {
+      "ref": "build/issue-158-idempotent-release-publish",
+      "expectedSha": "129149055a0202ec7dbf651e88c8291b905778bf",
+      "proof": "ancestry",
+      "source": "ahead_by=0; tip ancestor of main"
+    },
+    {
+      "ref": "build/issue-158-release-v1-0-0",
+      "expectedSha": "342a41b0a62dee8d39e7009752add91d81d7cea9",
+      "proof": "content-preserved",
+      "source": "release/issue-158-idempotency-dry-run.md — content preserved in merged PR #174"
+    },
+    {
+      "ref": "build/issue-33-release-branch-workflow",
+      "expectedSha": "a72f77ff8f86793c788de64067c3cbf3dc6c4239",
+      "proof": "ancestry",
+      "source": "ahead_by=0; tip ancestor of main"
+    },
+    {
+      "ref": "build/issue-33-release-readiness",
+      "expectedSha": "7bc051ad2d42c52f4b9f0b8f4bc65d945b4b0820",
+      "proof": "ancestry",
+      "source": "ahead_by=0; tip ancestor of main"
+    },
+    {
+      "ref": "build/issue-33-release-readiness-clean-format",
+      "expectedSha": "f761808d016bacdae7159a6f9b75a4787f31bf89",
+      "proof": "ancestry",
+      "source": "ahead_by=0; tip ancestor of main"
+    },
+    {
+      "ref": "build/issue-33-release-readiness-final-checks",
+      "expectedSha": "2270dc1cae2ab045c1f83a41ea1470fd3175a9f2",
+      "proof": "ancestry",
+      "source": "ahead_by=0; tip ancestor of main"
+    },
+    {
+      "ref": "build/issue-33-release-readiness-final-ci",
+      "expectedSha": "51ce27e2ffe26be418e168099e79b901db3255ab",
+      "proof": "ancestry",
+      "source": "ahead_by=0; tip ancestor of main"
+    },
+    {
+      "ref": "build/issue-33-release-readiness-final-import-fix",
+      "expectedSha": "2d6f54ba2bb7d8405cee9b27a7cee4b89537f5b6",
+      "proof": "ancestry",
+      "source": "ahead_by=0; tip ancestor of main"
+    },
+    {
+      "ref": "build/issue-33-release-readiness-final-lint",
+      "expectedSha": "72680a3dd16e705460709ccfe99f72e57bfa3526",
+      "proof": "ancestry",
+      "source": "ahead_by=0; tip ancestor of main"
+    },
+    {
+      "ref": "build/issue-33-release-readiness-final-lint-py310",
+      "expectedSha": "602643b2a9a023d09855084845a3ef0b645e5ac5",
+      "proof": "ancestry",
+      "source": "ahead_by=0; tip ancestor of main"
+    },
+    {
+      "ref": "build/issue-33-release-readiness-finalized",
+      "expectedSha": "f761808d016bacdae7159a6f9b75a4787f31bf89",
+      "proof": "ancestry",
+      "source": "ahead_by=0; tip ancestor of main"
+    },
+    {
+      "ref": "build/issue-33-release-readiness-release-gate",
+      "expectedSha": "532ca40a62b99406b39fcc3314116ddafa91c9d7",
+      "proof": "ancestry",
+      "source": "ahead_by=0; tip ancestor of main"
+    },
+    {
+      "ref": "build/issue-33-release-readiness-ruff-fix",
+      "expectedSha": "fc4b1d8628da859802f6e8b7776a2c0dfced9a20",
+      "proof": "ancestry",
+      "source": "ahead_by=0; tip ancestor of main"
+    },
+    {
+      "ref": "build/issue-33-release-readiness-verification",
+      "expectedSha": "81209e455bbad9bd72d5bd7aecd31c8e55e3b764",
+      "proof": "ancestry",
+      "source": "ahead_by=0; tip ancestor of main"
+    },
+    {
+      "ref": "build/issue-33-release-v1.0.0",
+      "expectedSha": "f257552698cf869e61403781dd68cea9198becdb",
+      "proof": "content-preserved",
+      "source": "release/v1.0.0-ga-promotion.md — content preserved in merged PR #174"
+    },
+    {
+      "ref": "build/issue-33-v1-rc1",
+      "expectedSha": "a751896e6e00c8244409f6ace3bc80353b6b4dca",
+      "proof": "ancestry",
+      "source": "ahead_by=0; tip ancestor of main"
+    },
+    {
+      "ref": "build/issue-33-v1-rc1-final",
+      "expectedSha": "cf465786dc96c86140bb71ba6d47da10162a8320",
+      "proof": "ancestry",
+      "source": "ahead_by=0; tip ancestor of main"
+    },
+    {
+      "ref": "build/issue-33-v1-rc1-verified",
+      "expectedSha": "cf465786dc96c86140bb71ba6d47da10162a8320",
+      "proof": "ancestry",
+      "source": "ahead_by=0; tip ancestor of main"
+    },
+    {
+      "ref": "build/issue-98-mcp-standalone-package",
+      "expectedSha": "54852e44f334fe28e42ce2e7cf2a6b9e273b3d05",
+      "proof": "merged-pr-head",
+      "source": "[#100](https://github.com/mojtaba-arvin/prefetchguard/pull/100)"
+    },
+    {
+      "ref": "chore/issue-55-python-formatting",
+      "expectedSha": "9f3c6245978276ae50aa977ffd00381bfdc0ab1f",
+      "proof": "merged-pr-head",
+      "source": "[#56](https://github.com/mojtaba-arvin/prefetchguard/pull/56)"
+    },
+    {
+      "ref": "chore/issue-55-python-formatting-v3",
+      "expectedSha": "f2250fa977d2768e573ecc867a350b1f603d57bc",
+      "proof": "merged-pr-head",
+      "source": "[#60](https://github.com/mojtaba-arvin/prefetchguard/pull/60)"
+    },
+    {
+      "ref": "ci/issue-90-commit-style-type",
+      "expectedSha": "0a0e02aee129b942f6b43e09629185f18a40dc5d",
+      "proof": "merged-pr-head",
+      "source": "[#91](https://github.com/mojtaba-arvin/prefetchguard/pull/91)"
+    },
+    {
+      "ref": "ci/issue-95-security-branch-prefix",
+      "expectedSha": "239b6292bf8284e187fb5df6e162d5c410448118",
+      "proof": "merged-pr-head",
+      "source": "[#96](https://github.com/mojtaba-arvin/prefetchguard/pull/96)"
+    },
+    {
+      "ref": "docs/issue-132-pilot-workload-protocol",
+      "expectedSha": "92e7f2d8d4347304fdf5ea95a5ea66adba6b8dfa",
+      "proof": "ancestry",
+      "source": "ahead_by=0; tip ancestor of main"
+    },
+    {
+      "ref": "docs/issue-133-anythingllm-hook-assessment",
+      "expectedSha": "c4ad612a6b932005d00de3256bfc16ee85778c20",
+      "proof": "ancestry",
+      "source": "ahead_by=0; tip ancestor of main"
+    },
+    {
+      "ref": "docs/issue-133-prefetch-boundary-audit",
+      "expectedSha": "a8fd6edc6e569d55f74503cbef53d971ff9b21aa",
+      "proof": "ancestry",
+      "source": "ahead_by=0; tip ancestor of main"
+    },
+    {
+      "ref": "docs/issue-149-ga-release-record",
+      "expectedSha": "acb778e8106aa8df34a4528b6279d603ff864ae3",
+      "proof": "ancestry",
+      "source": "ahead_by=0; tip ancestor of main"
+    },
+    {
+      "ref": "docs/issue-162-pilot-candidate-selection",
+      "expectedSha": "7c0d1ebcca5f5acd65867d3e3b9c95b89bf5c25d",
+      "proof": "ancestry",
+      "source": "ahead_by=0; tip ancestor of main"
+    },
+    {
+      "ref": "docs/issue-31-adoption-guides",
+      "expectedSha": "476622a9015c4033e5a6dd8a8c8c4049d18a48a7",
+      "proof": "merged-pr-head",
+      "source": "[#97](https://github.com/mojtaba-arvin/prefetchguard/pull/97)"
+    },
+    {
+      "ref": "docs/issue-31-operator-troubleshooting-v2",
+      "expectedSha": "0d388f5344dd4985700e15cdeb1edf592606a115",
+      "proof": "ancestry",
+      "source": "ahead_by=0; tip ancestor of main"
+    },
+    {
+      "ref": "feat/issue-102-benchmark-evidence-bundles",
+      "expectedSha": "f9b2477ce1552a4f6f57672fee11bf679d4dd871",
+      "proof": "ancestry",
+      "source": "ahead_by=0; tip ancestor of main"
+    },
+    {
+      "ref": "feat/issue-12-python-sdk-v2",
+      "expectedSha": "1555089b47c0380c674b1a66baa0c4a8bf5e4cba",
+      "proof": "merged-pr-head",
+      "source": "[#71](https://github.com/mojtaba-arvin/prefetchguard/pull/71)"
+    },
+    {
+      "ref": "feat/issue-13-typescript-sdk-rebased",
+      "expectedSha": "73876c89f38a19c544026b21289a6c05c24b5a32",
+      "proof": "merged-pr-head",
+      "source": "[#65](https://github.com/mojtaba-arvin/prefetchguard/pull/65)"
+    },
+    {
+      "ref": "feat/issue-14-policy-evaluator-clean",
+      "expectedSha": "d61e6fc71b7e8e3170fdc9f431f9b9c5026f49d3",
+      "proof": "merged-pr-head",
+      "source": "[#75](https://github.com/mojtaba-arvin/prefetchguard/pull/75)"
+    },
+    {
+      "ref": "feat/issue-15-provenance-v2",
+      "expectedSha": "616b004e7abcfa77fe3c735c88bbbe5dbc3a626a",
+      "proof": "merged-pr-head",
+      "source": "[#72](https://github.com/mojtaba-arvin/prefetchguard/pull/72)"
+    },
+    {
+      "ref": "feat/issue-17-opentelemetry-exporter",
+      "expectedSha": "ce2d10b3d11c5c96187f3cd71ff4e38d051e90d7",
+      "proof": "merged-pr-head",
+      "source": "[#69](https://github.com/mojtaba-arvin/prefetchguard/pull/69)"
+    },
+    {
+      "ref": "feat/issue-18-langchain-adapter",
+      "expectedSha": "b2b1fcdd86b0a7ad1579798d6c356a142b3745c9",
+      "proof": "merged-pr-head",
+      "source": "[#85](https://github.com/mojtaba-arvin/prefetchguard/pull/85)"
+    },
+    {
+      "ref": "feat/issue-19-mcp-middleware",
+      "expectedSha": "f7006d63cf559d67f710d118ecc5b37826ee1b70",
+      "proof": "merged-pr-head",
+      "source": "[#83](https://github.com/mojtaba-arvin/prefetchguard/pull/83)"
+    },
+    {
+      "ref": "feat/issue-20-synthetic-erp-workload",
+      "expectedSha": "86382c3b8d0d2d1964e6176e049206ab7e1516ea",
+      "proof": "merged-pr-head",
+      "source": "[#74](https://github.com/mojtaba-arvin/prefetchguard/pull/74)"
+    },
+    {
+      "ref": "feat/issue-21-collector-api",
+      "expectedSha": "b4c3d3ec99b453be2587acad01caefdf019d8e6f",
+      "proof": "merged-pr-head",
+      "source": "[#77](https://github.com/mojtaba-arvin/prefetchguard/pull/77)"
+    },
+    {
+      "ref": "feat/issue-22-readonly-dashboard",
+      "expectedSha": "2e501f2babc85a5f197e00d9d568a404b6571aee",
+      "proof": "merged-pr-head",
+      "source": "[#81](https://github.com/mojtaba-arvin/prefetchguard/pull/81)"
+    },
+    {
+      "ref": "feat/issue-23-operational-metrics",
+      "expectedSha": "afd628375aff871f1ca46892472d41fea42bde4e",
+      "proof": "merged-pr-head",
+      "source": "[#79](https://github.com/mojtaba-arvin/prefetchguard/pull/79)"
+    },
+    {
+      "ref": "feat/issue-24-audit-export",
+      "expectedSha": "063a90851f8d9b73f005a759ecf6497591fb931b",
+      "proof": "merged-pr-head",
+      "source": "[#87](https://github.com/mojtaba-arvin/prefetchguard/pull/87)"
+    },
+    {
+      "ref": "feat/issue-25-policy-alerts",
+      "expectedSha": "c6aaec78b180ffcca16312821daadf9fad3dc602",
+      "proof": "merged-pr-head",
+      "source": "[#88](https://github.com/mojtaba-arvin/prefetchguard/pull/88)"
+    },
+    {
+      "ref": "feat/issue-26-comparative-evaluation",
+      "expectedSha": "8d5c996de0ab7b5e2a1327d878fa6c977dcdb98c",
+      "proof": "merged-pr-head",
+      "source": "[#89](https://github.com/mojtaba-arvin/prefetchguard/pull/89)"
+    },
+    {
+      "ref": "feat/issue-28-offline-deployment",
+      "expectedSha": "16309dfdbacd3554957c286274f0a4314c813332",
+      "proof": "merged-pr-head",
+      "source": "[#93](https://github.com/mojtaba-arvin/prefetchguard/pull/93)"
+    },
+    {
+      "ref": "feat/issue-32-evidence-artifact-and-corrections",
+      "expectedSha": "3c955ead256c8780d2d69fd8fce1e1f5b8a45d8c",
+      "proof": "ancestry",
+      "source": "ahead_by=0; tip ancestor of main"
+    },
+    {
+      "ref": "fix/issue-164-bound-telemetry-callbacks",
+      "expectedSha": "ecc0dd30eab92c597cd9933c80fd094de2f72673",
+      "proof": "ancestry",
+      "source": "ahead_by=0; tip ancestor of main"
+    },
+    {
+      "ref": "fix/issue-50-privacy-test-lint",
+      "expectedSha": "f13e4a5c11071f56c740afe6edaa882827d28d1e",
+      "proof": "merged-pr-head",
+      "source": "[#51](https://github.com/mojtaba-arvin/prefetchguard/pull/51)"
+    },
+    {
+      "ref": "fix/issue-50-privacy-test-lint-v2",
+      "expectedSha": "d99a56c4b5a5e5f56dea6a5a24016ca34f1a341c",
+      "proof": "merged-pr-head",
+      "source": "[#54](https://github.com/mojtaba-arvin/prefetchguard/pull/54)"
+    },
+    {
+      "ref": "perf/issue-27-decision-overhead-benchmark",
+      "expectedSha": "3292517b4833ee8caf31049228e31f6fdc486c9c",
+      "proof": "merged-pr-head",
+      "source": "[#92](https://github.com/mojtaba-arvin/prefetchguard/pull/92)"
+    },
+    {
+      "ref": "release/issue-149-stable-v1.0.0",
+      "expectedSha": "2277cfe173f8508dae010d4a0e6beecc63b7df3c",
+      "proof": "ancestry",
+      "source": "ahead_by=0; tip ancestor of main"
+    },
+    {
+      "ref": "security/issue-29-runtime-hardening",
+      "expectedSha": "957f57f39ec8ba0e247d7e8f3b87ae6523d46e32",
+      "proof": "merged-pr-head",
+      "source": "[#94](https://github.com/mojtaba-arvin/prefetchguard/pull/94)"
+    },
+    {
+      "ref": "test/issue-30-cross-language-acceptance",
+      "expectedSha": "5050e1912ee4bcfa53bb7733a15eeff2778bf2e3",
+      "proof": "merged-pr-head",
+      "source": "[#99](https://github.com/mojtaba-arvin/prefetchguard/pull/99)"
+    },
+    {
+      "ref": "test/issue-30-synthetic-erp-acceptance-final",
+      "expectedSha": "e72edf541e7c1c72e11226c7458e80750b1ca0c2",
+      "proof": "ancestry",
+      "source": "ahead_by=0; tip ancestor of main"
+    },
+    {
+      "ref": "test/issue-30-synthetic-erp-acceptance-rerun",
+      "expectedSha": "e72edf541e7c1c72e11226c7458e80750b1ca0c2",
+      "proof": "ancestry",
+      "source": "ahead_by=0; tip ancestor of main"
+    },
+    {
+      "ref": "test/issue-30-synthetic-erp-acceptance-v2",
+      "expectedSha": "34ef7a069d164cc47b40111689b59c69ac581832",
+      "proof": "ancestry",
+      "source": "ahead_by=0; tip ancestor of main"
+    },
+    {
+      "ref": "test/issue-32-evidence-integrity",
+      "expectedSha": "66165cca7bc7752623fce9cb077c9b9d97ae6e4a",
+      "proof": "merged-pr-head",
+      "source": "[#101](https://github.com/mojtaba-arvin/prefetchguard/pull/101)"
+    }
+  ],
+  "alreadyAbsent": [
+    {
+      "ref": "docs/issue-130-operator-agreement-template",
+      "recordedSha": "43def6ae31bc1841804b93f948da18817eecb311",
+      "proof": "ancestry"
+    },
+    {
+      "ref": "docs/issue-131-pilot-environment-inventory",
+      "recordedSha": "9d2be724cab6179e1be5b42f294f6b3316bdc8a0",
+      "proof": "ancestry"
+    },
+    {
+      "ref": "docs/issue-134-collector-deployment-runbook",
+      "recordedSha": "1953e1f00bacab3f52437384955f531be4fa5547",
+      "proof": "ancestry"
+    },
+    {
+      "ref": "docs/issue-135-pilot-safety-policy-template",
+      "recordedSha": "13512aa0a588b7dd9c47060fd6b564ce4fecb3c8",
+      "proof": "ancestry"
+    },
+    {
+      "ref": "docs/issue-142-branch-audit",
+      "recordedSha": "7f7d8292228396f156c0143c7918adfe87cb1aa8",
+      "proof": "ancestry"
+    },
+    {
+      "ref": "docs/issue-142-branch-audit-final",
+      "recordedSha": "1c4fbe8277603be986fdd3317fbc15442fc5e404",
+      "proof": "ancestry"
+    },
+    {
+      "ref": "docs/issue-142-branch-audit-refresh",
+      "recordedSha": "90c2f6de04e3c77a47f96bfbc09a9704f59d3f9a",
+      "proof": "ancestry"
+    }
+  ],
+  "preserve": [
+    "build/issue-11-monorepo-bootstrap",
+    "build/issue-11-monorepo-bootstrap-v2",
+    "build/issue-11-monorepo-bootstrap-v3",
+    "build/issue-33-release-readiness-final",
+    "build/issue-33-release-v1.0.0-rc.1",
+    "docs/issue-31-operator-troubleshooting",
+    "docs/issue-6-architecture-rfc",
+    "docs/issue-7-threat-model-privacy",
+    "feat/issue-12-python-sdk",
+    "feat/issue-12-python-sdk-clean",
+    "feat/issue-12-python-sdk-ready",
+    "feat/issue-12-python-sdk-rebased",
+    "feat/issue-13-typescript-sdk",
+    "feat/issue-14-deterministic-policy-evaluator",
+    "feat/issue-14-deterministic-policy-evaluator-rebased",
+    "feat/issue-14-policy-evaluator-v2",
+    "feat/issue-15-provenance-builder-validator",
+    "feat/issue-8-decision-schema",
+    "test/issue-30-synthetic-erp-adapter-flow"
+  ]
+}
