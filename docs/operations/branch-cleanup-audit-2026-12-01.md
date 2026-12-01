@@ -473,3 +473,16 @@ gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-15
 ```
 
 No branch deletion was executed by this assistant because the connected GitHub action set exposes branch creation and update but not a delete-ref operation. #142 remains open until the 60 refs are deleted by an authorized GitHub identity and a post-delete inventory confirms exactly 19 preserved branches plus protected main, with both release tags unchanged.
+
+
+## Live inventory refresh — 2026-12-01 12:16 local
+
+A fresh Git refs API inventory after PR #182 and while PR #183 is open returned **81 branch refs**:
+
+- The 60 cleanup-candidate refs listed in the authoritative post-PR-181 inventory are the candidate set to revalidate before deletion. Seven refs from the older inventory remain absent: `docs/issue-130-operator-agreement-template`, `docs/issue-131-pilot-environment-inventory`, `docs/issue-134-collector-deployment-runbook`, `docs/issue-135-pilot-safety-policy-template`, `docs/issue-142-branch-audit`, `docs/issue-142-branch-audit-refresh`, and `docs/issue-142-branch-audit-final`.
+- The 19 preserved legacy/unique-or-unproven refs and protected `main` remain in the inventory.
+- One additional active task ref is present: `test/issue-177-guarded-retriever-conformance` at `67d256a6fb64912da6dabdbabebb1986f96b4abd`, associated with open PR #183. It is not a cleanup candidate.
+- `main` remains at `921cb650a3cd55c4e3887ea90560a64371e65640`.
+- Stable tags remain `v1.0.0=5b4908b2ed336e00da29414ad7dabf60a3bec594` and `v1.0.0-rc.1=174d09ef4743829ae35726f61771b352d775363c`.
+
+Inventory arithmetic at this snapshot: 60 candidate refs (subject to immediate pre-delete SHA revalidation) + 19 preserved legacy refs + protected main + 1 active PR branch = 81. This refresh does **not** assert that the 60 candidate tips were revalidated against their recorded SHAs in this pass, and no refs were deleted. Keep #142 open until an authorized identity deletes only the revalidated candidates and a post-delete inventory confirms the preserved refs and tags.
