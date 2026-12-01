@@ -157,6 +157,18 @@ The registry also supports `backup_to(path)` and `SQLiteGrantRegistry.restore_fr
 
 The registry does not expose a network administration API, provide a role-management UI, or select an identity provider. A deployment must protect the grant database and control-plane process, provision the initial administrator through a separately trusted bootstrap procedure, and restrict access to audit records. The registry does not store raw credentials, token IDs, prompts, documents, embeddings, MCP arguments/results, or customer payloads. Back up the grant database separately from event data and test its recovery. No production readiness or compliance claim is implied.
 
+## Tenant deletion tombstones and archive recovery
+
+Retention deletion records a tenant-scoped tombstone for every deleted event in the same SQLite transaction. Tombstones contain only the opaque event ID and deletion instant; they do not contain the decision payload. Tombstoned event IDs cannot be reinserted while the marker is retained, and importing an older event archive skips those IDs.
+
+For recovery across an older backup or an archive created before deletion, export the tombstone sidecar from a current source and import it into the restored tenant database **before** importing older event archives:
+
+- `export_tenant_tombstones(actor, tenant_id, path)` requires a same-tenant `events:export` Principal and writes a canonical JSONL sidecar with a count and SHA-256 digest.
+- `verify_tenant_tombstones(path)` validates the manifest, canonical encoding, ordering, uniqueness, count, and digest.
+- `import_tenant_tombstones(actor, path, target_tenant_id)` requires a same-tenant `events:import` Principal, validates while a transaction is open, records the markers, and deletes any matching live rows in that tenant atomically.
+
+The sidecar is a separate trusted maintenance artifact, not an HTTP endpoint. Retain tombstones for at least as long as any backup or archive that could be restored; do not purge markers while an older copy remains eligible for restoration. An immutable backup/archive cannot be retroactively rewritten. Restore operators must replay the latest tombstone sidecar before restoring event archives. SHA-256 detects accidental corruption but is not an authenticity signature; protect the sidecar and use a trusted signed transport if it crosses trust boundaries. This does not claim physical erasure from immutable media.
+
 ## Storage and compatibility
 
 SQLite is the lightweight local backend, with WAL mode, a busy timeout, tenant-scoped event IDs, and indexed tenant/policy/result queries. The new `TenantEventStore` interface requires tenant scope on every write and query. The legacy `EventStore` interface remains supported through a local-only adapter; it rejects non-local tenant access. Existing pre-tenant SQLite databases are migrated by assigning existing rows to the fixed `local` tenant; this preserves local data without trusting request metadata. Back up the database before upgrades and verify the migration in a staging copy.
