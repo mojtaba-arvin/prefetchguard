@@ -74,7 +74,7 @@ The first repository-owned prototype is implemented in `services/collector/src/p
 
 The new `.github/workflows/collector-postgres-conformance.yml` runs the PostgreSQL 16 conformance suite using distinct migration and runtime roles. The tests cover RLS across pooled-connection reuse, no-context denial, cross-tenant API isolation, idempotency/conflicting event reuse, and bounded pool configuration. This is a single PostgreSQL service in CI, not a primary/standby or multi-node failover environment.
 
-**Unresolved before this ADR can be accepted as an HA deployment:** the OIDC grant/revocation registry is still SQLite-backed; primary failover, network partition, ambiguous commit retry, pool exhaustion under load, API replica restart, PITR/restore, migration rollback, and representative resource measurements remain unqualified. The prototype must not be used to claim HA, an SLA, RPO/RTO, or production readiness. See follow-up issues #262 and #263 for shared authorization state and managed failover qualification.
+**Unresolved before this ADR can be accepted as an HA deployment:** the OIDC grant/revocation registry is still SQLite-backed; primary failover, network partition, ambiguous commit retry, pool exhaustion under load, API replica restart, PITR/restore, migration rollback, and representative resource measurements remain unqualified. The prototype must not be used to claim HA, an SLA, RPO/RTO, or production readiness. See follow-up issues #261 and #262 for shared authorization state and managed failover qualification.
 
 ## Consequences
 
