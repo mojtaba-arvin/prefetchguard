@@ -8,7 +8,7 @@ import re
 import shutil
 import sqlite3
 import tempfile
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from threading import RLock
 from typing import Any, Protocol, overload
@@ -127,6 +127,32 @@ def _parse_archive_record(line: str) -> tuple[dict[str, Any], str, tuple[int, st
         raise ValueError("archive record is not canonical")
     sort_key = (_timestamp_to_epoch_us(record["decisionRecord"]["occurredAt"]), record["eventId"])
     return record, canonical, sort_key
+
+
+@dataclass(frozen=True)
+class TenantRetentionPolicy:
+    """Caller-supplied retention configuration for one tenant's maintenance run.
+
+    Policy persistence and scheduling belong to the deployment control plane.
+    This value object never creates a background task or remote API.
+    """
+
+    retention_seconds: int
+    enabled: bool = True
+
+    def __post_init__(self) -> None:
+        if type(self.retention_seconds) is not int or self.retention_seconds < 1:
+            raise ValueError("retention_seconds must be a positive integer")
+        if not isinstance(self.enabled, bool):
+            raise ValueError("enabled must be a boolean")
+
+    def cutoff(self, now: datetime | None = None) -> str:
+        """Return the strict-before cutoff as a canonical UTC RFC 3339 timestamp."""
+        current = now if now is not None else datetime.now(timezone.utc)
+        if not isinstance(current, datetime) or current.tzinfo is None or current.utcoffset() is None:
+            raise ValueError("now must be timezone-aware")
+        cutoff = current.astimezone(timezone.utc) - timedelta(seconds=self.retention_seconds)
+        return cutoff.isoformat(timespec="microseconds").replace("+00:00", "Z")
 
 
 class EventStore(Protocol):
@@ -571,6 +597,25 @@ class SQLiteEventStore:
                     self._connection.rollback()
                     raise
         return {"tenantId": target_tenant_id, "inserted": inserted, "duplicates": duplicates}
+
+    def apply_retention_policy(
+        self,
+        tenant_id: str,
+        policy: TenantRetentionPolicy,
+        *,
+        now: datetime | None = None,
+    ) -> int:
+        """Apply one caller-configured tenant retention policy.
+
+        This is a trusted maintenance primitive, not an HTTP endpoint. Policy
+        storage, scheduling, actor authorization, and audit belong to the
+        deployment control plane. Disabled policies are a no-op.
+        """
+        if not isinstance(policy, TenantRetentionPolicy):
+            raise TypeError("policy must be a TenantRetentionPolicy")
+        if not policy.enabled:
+            return 0
+        return self.delete_before(tenant_id, policy.cutoff(now))
 
     def delete_before(self, tenant_id: str, occurred_before: str) -> int:
         """Delete only this tenant's events older than an offset-aware cutoff.
