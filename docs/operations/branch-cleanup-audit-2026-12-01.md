@@ -202,3 +202,13 @@ gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-15
 - Stable `v1.0.0` is a non-prerelease at `5b4908b2ed336e00da29414ad7dabf60a3bec594`.
 - `v1.0.0-rc.1` remains unchanged at `174d09ef4743829ae35726f61771b352d775363c`.
 - The duplicate release dry-run correctly rejected a different commit and did not alter either release.
+
+
+## Live refresh after PR #168 work started — 2026-12-01
+
+- `main` remains `23e6ebc5d641de8ca54e53dc043c4ce2370f78de` and is protected.
+- GitHub's repository metadata currently reports `delete_branch_on_merge=false`. Merging a PR therefore does **not** guarantee its head branch will be deleted automatically; each ref must be rechecked explicitly.
+- The current REST branch inventory contains 89 refs: 68 existing refs named by the safe-deletion commands above, 19 legacy branches with unique/unproven work (preserve), protected `main`, and the active `fix/issue-167-bound-policy-evaluation` branch (preserve while PR #168 is open).
+- All 68 existing deletion commands still resolve to branch refs. The former `docs/issue-142-branch-audit-current` ref is no longer present, so do not issue its earlier extra deletion command.
+- The merged #164 implementation branch remains among the 68 safe candidates because its head was merged by PR #165; do not delete any of the 19 preserved legacy refs.
+- No branch refs were deleted by this refresh. This is a verified candidate inventory, not a deletion result.
