@@ -29,6 +29,41 @@ _INGEST_PERMISSION = "events:ingest"
 _READ_PERMISSION = "events:read"
 
 
+
+class _RequestAdmissionMiddleware:
+    """Pure ASGI admission middleware that retains slots through cancellation."""
+
+    def __init__(self, app, *, max_concurrent_requests: int) -> None:
+        self.app = app
+        self.max_concurrent_requests = max_concurrent_requests
+        self.active_requests = 0
+        self.lock = asyncio.Lock()
+
+    async def __call__(self, scope, receive, send) -> None:
+        if scope["type"] != "http" or scope.get("path") in {"/healthz", "/readyz"}:
+            await self.app(scope, receive, send)
+            return
+
+        async with self.lock:
+            overloaded = self.active_requests >= self.max_concurrent_requests
+            if not overloaded:
+                self.active_requests += 1
+        if overloaded:
+            response = JSONResponse(
+                status_code=503,
+                content={"detail": {"code": "overloaded"}},
+                headers={"Retry-After": "1"},
+            )
+            await response(scope, receive, send)
+            return
+
+        try:
+            await self.app(scope, receive, send)
+        finally:
+            async with self.lock:
+                self.active_requests -= 1
+
+
 async def _run_blocking(operation, *args, **kwargs):
     """Keep admission occupied until a cancelled request's worker actually exits.
 
@@ -106,29 +141,12 @@ def create_app(
     app.state.grant_registry = grant_registry
     app.state.admin_enabled = admin_enabled
 
-    # A per-process non-queueing admission bound. Health endpoints bypass it so
-    # overload does not make liveness/readiness indistinguishable from failure.
-    active_requests = 0
-    admission_lock = asyncio.Lock()
-
-    @app.middleware("http")
-    async def request_admission(request: Request, call_next):
-        nonlocal active_requests
-        if request.url.path in {"/healthz", "/readyz"}:
-            return await call_next(request)
-        async with admission_lock:
-            if active_requests >= max_concurrent_requests:
-                return JSONResponse(
-                    status_code=503,
-                    content={"detail": {"code": "overloaded"}},
-                    headers={"Retry-After": "1"},
-                )
-            active_requests += 1
-        try:
-            return await call_next(request)
-        finally:
-            async with admission_lock:
-                active_requests -= 1
+    # Pure ASGI middleware keeps the slot until the inner operation finishes,
+    # including when cancellation must wait for an offloaded worker thread.
+    app.add_middleware(
+        _RequestAdmissionMiddleware,
+        max_concurrent_requests=max_concurrent_requests,
+    )
 
     async def authorize(request: Request, permission: str) -> Principal:
         if auth_hook is None:
