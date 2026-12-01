@@ -12,17 +12,27 @@ from typing import Any
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 
+from .auth import Principal
 from .schemas import DECISION_RECORD_VALIDATOR
 from .storage import EventStore, SQLiteEventStore
 
 _EVENT_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
 _ALLOWED_RESULTS = {"allow", "deny", "defer"}
+_INGEST_PERMISSION = "events:ingest"
+_READ_PERMISSION = "events:read"
 
 
-def _environment_auth(request: Request) -> bool:
+def _environment_auth(request: Request) -> Principal | None:
+    """Local single-tenant bearer auth; production deployments inject a verifier."""
     configured = os.environ.get("PREFETCHGUARD_API_TOKEN")
     supplied = request.headers.get("authorization", "")
-    return bool(configured) and hmac.compare_digest(supplied, f"Bearer {configured}")
+    if not configured or not hmac.compare_digest(supplied, f"Bearer {configured}"):
+        return None
+    return Principal(
+        principal_id="local-token",
+        tenant_id="local",
+        permissions=frozenset({_INGEST_PERMISSION, _READ_PERMISSION}),
+    )
 
 
 def create_app(
@@ -33,7 +43,7 @@ def create_app(
     max_batch_events: int = 100,
     max_query_limit: int = 1000,
 ) -> FastAPI:
-    """Create an isolated app; callers inject storage and an auth hook for tests/deployments."""
+    """Create an isolated app; auth_hook returns a trusted, server-resolved Principal."""
     if max_body_bytes < 1 or max_batch_events < 1 or max_query_limit < 1:
         raise ValueError("collector limits must be positive")
     store = storage or SQLiteEventStore(
@@ -46,17 +56,22 @@ def create_app(
     )
     app.state.storage = store
 
-    async def authorize(request: Request) -> None:
+    async def authorize(request: Request, permission: str) -> Principal:
         if auth_hook is None:
             raise _api_error(503, "auth_not_configured")
         try:
-            authorized = auth_hook(request)
-            if inspect.isawaitable(authorized):
-                authorized = await authorized
+            principal = auth_hook(request)
+            if inspect.isawaitable(principal):
+                principal = await principal
         except Exception as exc:
             raise _api_error(503, "auth_unavailable") from exc
-        if not authorized:
+        if principal is None:
             raise _api_error(401, "unauthorized")
+        if not isinstance(principal, Principal):
+            raise _api_error(503, "auth_invalid_result")
+        if not principal.allows(permission):
+            raise _api_error(403, "forbidden")
+        return principal
 
     async def bounded_body(request: Request) -> bytes:
         content_length = request.headers.get("content-length")
@@ -91,7 +106,7 @@ def create_app(
 
     @app.post("/v1/events:batch")
     async def ingest_batch(request: Request):
-        await authorize(request)
+        principal = await authorize(request, _INGEST_PERMISSION)
         content_type = request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
         if content_type != "application/json":
             raise _api_error(415, "unsupported_media_type")
@@ -129,9 +144,11 @@ def create_app(
                 )
                 continue
             try:
-                inserted = store.put(event["eventId"], event["decisionRecord"])
+                inserted = store.put(
+                    principal.tenant_id, event["eventId"], event["decisionRecord"]
+                )
             except Exception as exc:
-                # Earlier inserts are committed and safe to retry by eventId.
+                # Earlier inserts are committed and safe to retry by tenant + eventId.
                 raise _api_error(503, "storage_unavailable") from exc
             (accepted if inserted else duplicates).append(event["eventId"])
 
@@ -151,7 +168,7 @@ def create_app(
         policy_id: str | None = None,
         decision_result: str | None = None,
     ):
-        await authorize(request)
+        principal = await authorize(request, _READ_PERMISSION)
         if limit > max_query_limit:
             raise _api_error(422, "query_limit_exceeded")
         if decision_result is not None and decision_result not in _ALLOWED_RESULTS:
@@ -160,6 +177,7 @@ def create_app(
             raise _api_error(422, "invalid_policy_id")
         try:
             items, total = store.query(
+                principal.tenant_id,
                 limit=limit,
                 offset=offset,
                 policy_id=policy_id,
@@ -173,6 +191,7 @@ def create_app(
             "limit": limit,
             "offset": offset,
         }
+
 
     return app
 
