@@ -43,3 +43,17 @@ This is a plausible hook for governing *speculative prefetch work* only if the p
 **Do not implement against the primary `performSimilaritySearch` call as a speculative hook.** Source inspection found a pre-retrieval boundary for primary RAG search, but did not establish a separate speculative-prefetch producer in the inspected snapshot. Proceed only after the exact pilot revision and actual prefetch producer are identified. If the deployed application has no such hook, record incompatibility and stop rather than instrumenting after execution or suppressing primary retrieval.
 
 No external instance was accessed, no operator authorization was inferred, and no integration or runtime behavior is claimed.
+
+
+## Expanded prefetch keyword audit
+
+A repository-wide GitHub code search for `prefetch` at the pinned source snapshot found the following categories:
+
+- `server/utils/helpers/index.js` — `resolveProviderConnector` calls `ModelRouterService.gatherRoutingContext` for the `anythingllm-router` provider. That context gathers recent chat history, a system prompt, pinned documents, parsed files, and token/message counts before routing. The resulting `prefetchedContext` is reused by the normal chat flow. This is model-routing/context preparation, not a separate speculative retrieval candidate stream.
+- `server/utils/router/index.js` — `gatherRoutingContext` performs the above context assembly; it does not call the vector database similarity search or produce speculative retrieval candidates.
+- `server/utils/chats/stream.js` and `server/utils/chats/embed.js` — reuse router-provided context when present, then call `VectorDb.performSimilaritySearch` for the current user message. This remains mandatory primary RAG retrieval.
+- Remaining keyword matches are frontend document-picker folder prefetch/hover loading and tests/comments; they are not speculative RAG retrieval.
+
+The router context call occurs before model routing and chat completion, but its contents are needed for routing and then become primary conversation context. Governing or denying it would alter mandatory request behavior, not safely suppress optional prefetch.
+
+**Decision for inspected commit:** No distinct speculative RAG prefetch producer or safe PrefetchGuard candidate callback was identified. Do not instrument these primary context/vector retrieval calls. The pinned source snapshot is therefore not currently integrable for the requested speculative-prefetch pilot without an application-side change that introduces an explicit optional-prefetch boundary. The exact operator-deployed revision remains unknown and must be checked only after #130/#131 are complete.
