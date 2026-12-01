@@ -28,19 +28,25 @@ jobs:
           python-version: "3.12"
       - name: Install collector
         run: python -m pip install -e "services/collector[test]"
-      - name: Run synthetic concurrent backup/restore drill
+      - name: Run 3-tenant 1,000-event recovery drill
         run: |
           mkdir -p artifacts
           python services/collector/scripts/recovery_drill.py \
             --events-per-tenant 1000 \
             --tenants 3 \
-            --output-dir artifacts/sqlite-recovery
+            --output-dir artifacts/sqlite-recovery-1k
+      - name: Run 3-tenant 10,000-event recovery drill
+        run: |
+          python services/collector/scripts/recovery_drill.py \
+            --events-per-tenant 10000 \
+            --tenants 3 \
+            --output-dir artifacts/sqlite-recovery-10k
       - name: Upload recovery report and database artifacts
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: collector-recovery-${{ github.sha }}
           path: |
-            artifacts/sqlite-recovery/recovery-report.json
+            artifacts/sqlite-recovery-*/recovery-report.json
           if-no-files-found: warn
           retention-days: 30
