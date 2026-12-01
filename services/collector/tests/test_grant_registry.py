@@ -110,7 +110,9 @@ class SQLiteGrantRegistryTests(unittest.TestCase):
         serialized = repr(audit)
         self.assertNotIn(SUBJECT, serialized)
         self.assertNotIn(TOKEN_ID, serialized)
-        self.assertTrue(all(entry["actor_principal_id"] == self.admin.principal_id for entry in audit))
+        self.assertTrue(
+            all(entry["actor_principal_id"] == self.admin.principal_id for entry in audit)
+        )
         self.assertIsNotNone(audit[0]["target_principal_key"])
         self.assertIsNotNone(audit[1]["token_key"])
 
