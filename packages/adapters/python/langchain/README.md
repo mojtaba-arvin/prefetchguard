@@ -84,3 +84,8 @@ python -m unittest discover -s packages/adapters/python/langchain/tests -v
 ```
 
 Tests use fake retrievers and no paid services, vector databases or live LangChain servers.
+
+
+## Policy evaluator isolation
+
+The injected policy evaluator is part of the pre-execution safety boundary and is bounded separately from retriever execution and telemetry. `policy_timeout_seconds` defaults to 1 second and must be positive and finite. Synchronous evaluators run on one daemon worker per adapter instance; if one times out, later calls fail closed while that worker remains active, preventing unbounded worker growth. Async evaluators are given the same deadline; after a timeout the outstanding task retains the single evaluator slot until it settles. A timeout, exception, invalid result, or saturated evaluator never invokes the retriever callback. Inspect `policy_timed_out_count`, `policy_failed_count`, and `policy_saturated_count`. Prefer a local deterministic evaluator; do not perform network calls in the policy callback.
