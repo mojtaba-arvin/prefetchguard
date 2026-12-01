@@ -397,13 +397,15 @@ class SQLiteEventStore:
         data_fd, data_path = tempfile.mkstemp(
             prefix=f".{destination.name}.", suffix=".records", dir=destination.parent
         )
-        archive_fd, archive_temp_path = tempfile.mkstemp(
-            prefix=f".{destination.name}.", suffix=".tmp", dir=destination.parent
-        )
+        archive_fd = None
+        archive_temp_path = None
         try:
-            digest = hashlib.sha256()
-            count = 0
-            with os.fdopen(data_fd, "w", encoding="utf-8", newline="") as data_file:
+            archive_fd, archive_temp_path = tempfile.mkstemp(
+                prefix=f".{destination.name}.", suffix=".tmp", dir=destination.parent
+            )
+            data_file_handle = os.fdopen(data_fd, "w", encoding="utf-8", newline="")
+            data_fd = None
+            with data_file_handle as data_file:
                 with self._lock:
                     rows = self._connection.execute(
                         "SELECT event_id, payload FROM events WHERE tenant_id = ? "
@@ -423,7 +425,9 @@ class SQLiteEventStore:
                 "recordCount": count,
                 "sha256": digest.hexdigest(),
             }
-            with os.fdopen(archive_fd, "w", encoding="utf-8", newline="") as archive_file:
+            archive_file_handle = os.fdopen(archive_fd, "w", encoding="utf-8", newline="")
+            archive_fd = None
+            with archive_file_handle as archive_file:
                 archive_file.write(_archive_line(manifest))
                 with open(data_path, "r", encoding="utf-8", newline="") as data_file:
                     shutil.copyfileobj(data_file, archive_file)
@@ -431,7 +435,13 @@ class SQLiteEventStore:
             os.link(archive_temp_path, destination)
             return manifest
         finally:
+            if data_fd is not None:
+                os.close(data_fd)
+            if archive_fd is not None:
+                os.close(archive_fd)
             for path in (data_path, archive_temp_path):
+                if path is None:
+                    continue
                 try:
                     os.unlink(path)
                 except FileNotFoundError:
@@ -511,14 +521,17 @@ class SQLiteEventStore:
                         ).fetchone()
                         if existing is not None:
                             if existing[0] != payload:
-                                raise ValueError("archive event conflicts with existing tenant data")
+                                raise ValueError(
+                                    "archive event conflicts with existing tenant data"
+                                )
                             duplicates += 1
                             continue
                         policy = decision_record["policyContext"]
                         decision = decision_record["decision"]
                         self._connection.execute(
                             "INSERT INTO events(tenant_id, event_id, policy_id, decision_result, "
-                            "occurred_at, occurred_at_epoch_us, payload) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                            "occurred_at, occurred_at_epoch_us, payload) "
+                            "VALUES (?, ?, ?, ?, ?, ?, ?)",
                             (
                                 target_tenant_id,
                                 event_id,
@@ -530,7 +543,10 @@ class SQLiteEventStore:
                             ),
                         )
                         inserted += 1
-                    if count != manifest["recordCount"] or digest.hexdigest() != manifest["sha256"]:
+                    if (
+                        count != manifest["recordCount"]
+                        or digest.hexdigest() != manifest["sha256"]
+                    ):
                         raise ValueError("archive count or checksum mismatch")
                     self._connection.commit()
                 except Exception:
