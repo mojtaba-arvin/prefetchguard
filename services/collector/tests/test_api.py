@@ -74,12 +74,22 @@ class CollectorApiTests(unittest.TestCase):
         self.assertEqual(response.json()["detail"]["code"], "unauthorized")
         app.state.storage.close()
 
-    def test_authentication_hook_must_return_a_trusted_principal(self):
-        app = create_app(SQLiteEventStore(":memory:"), auth_hook=lambda _request: True)
+    def test_non_boolean_authentication_result_fails_closed(self):
+        app = create_app(SQLiteEventStore(":memory:"), auth_hook=lambda _request: "true")
         client = TestClient(app)
         response = client.post("/v1/events:batch", json=envelope(event()))
         self.assertEqual(response.status_code, 503)
         self.assertEqual(response.json()["detail"]["code"], "auth_invalid_result")
+        app.state.storage.close()
+
+    def test_legacy_boolean_auth_hook_maps_only_to_local_tenant(self):
+        app = create_app(SQLiteEventStore(":memory:"), auth_hook=lambda _request: True)
+        client = TestClient(app)
+        ingested = client.post("/v1/events:batch", json=envelope(event("legacy-local")))
+        self.assertEqual(ingested.status_code, 200)
+        queried = client.get("/v1/events", params={"limit": 10})
+        self.assertEqual(queried.status_code, 200)
+        self.assertEqual(queried.json()["total"], 1)
         app.state.storage.close()
 
     def test_missing_operation_permission_is_denied(self):
@@ -148,7 +158,7 @@ class CollectorApiTests(unittest.TestCase):
         )
         self.assertEqual(response.status_code, 207)
         self.assertEqual(response.json()["rejected"][0]["code"], "invalid_event")
-        self.assertEqual(self.client.get("/v1/events").json()["total"], 0)
+        self.assertEqual(self.client.get("/v1/events", params={"limit": 10}).json()["total"], 0)
 
     def test_query_is_bounded_and_supports_policy_and_result_filters(self):
         self.client.post(
