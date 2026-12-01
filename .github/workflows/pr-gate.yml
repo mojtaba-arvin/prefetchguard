@@ -9,6 +9,14 @@ permissions:
   pull-requests: read
 
 jobs:
+  push-context:
+    if: github.event_name == 'push'
+    name: push-context
+    runs-on: ubuntu-latest
+    steps:
+      - name: Explain pull-request-only validation scope
+        run: echo "PR Gate validates pull requests only; push event requires no PR validation."
+
   commit-message-policy:
     if: github.event_name == 'pull_request'
     name: commit-message-policy
