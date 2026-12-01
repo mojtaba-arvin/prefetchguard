@@ -9,7 +9,7 @@
 
 - **Do not integrate the inspected AnythingLLM snapshot** at its mandatory primary retrieval or routing-context calls. The source audit in [anythingllm-integration-assessment.md](anythingllm-integration-assessment.md) found no distinct optional speculative-prefetch producer.
 - **Preferred technical candidate for operator review: Vincio**, pinned at [Ohswedd/vincio commit d1dfd79ec6eb421a9f613fa714b53f0ea4038bec](https://github.com/Ohswedd/vincio/tree/d1dfd79ec6eb421a9f613fa714b53f0ea4038bec). Its source exposes an explicit opt-in speculative embedding-cache warm before normal retrieval, and the project has a grounded-RAG application surface. This is a technical fit, not evidence of an independent operator or deployment.
-- **No pilot candidate is selected yet.** Vincio may advance only if an independent operator confirms control of a non-production instance and explicitly authorizes instrumentation under #130. If that does not happen, record a no-go; do not substitute a project-owned test.
+- **Current admission decision: NO-GO.** No independent operator has confirmed control of a non-production instance or authorized instrumentation under #130, so no candidate is admitted to the external pilot. Vincio remains the preferred technical candidate for a future operator review only; it is not a selected or deployed pilot. Do not substitute a project-owned test.
 
 ## Candidate matrix
 
@@ -56,3 +56,11 @@ Keep all changes in an operator-owned deployment overlay or upstream-approved ex
 ## Explicit non-claims
 
 This document is a public-source technical pre-screen. It is not operator consent, a deployment record, an integration test, a performance measurement, an external pilot, or proof of production readiness. No outreach or environment access has occurred.
+
+## Explicit pilot-admission decision — 2026-12-01
+
+**Decision: NO-GO / no candidate admitted to the external pilot at this time.**
+
+The source-level technical pre-screen is complete and identifies Vincio as the strongest technical fit among the inspected public candidates. However, the required independent-operator criterion is not met: no operator has confirmed control of a non-production instance, supplied its exact deployed revision, or provided the affirmative written authorization required by #130. Therefore this is not a pilot candidate selection or admission. No outreach, environment access, instrumentation, or deployment is authorized or claimed.
+
+This resolves #162 with an explicit no-go outcome under its acceptance criteria. Keep parent epic #109 open. Re-open candidate admission only after an independent operator initiates participation and completes #130; then verify the exact deployed revision and create a scoped integration task. A future operator-owned candidate may differ from Vincio.
