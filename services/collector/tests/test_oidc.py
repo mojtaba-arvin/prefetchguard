@@ -13,7 +13,9 @@ from jwt.exceptions import PyJWKClientConnectionError, PyJWKClientError
 
 from prefetchguard_collector import (
     OidcPrincipalProvider,
+    Principal,
     SQLiteEventStore,
+    SQLiteGrantRegistry,
     TenantGrant,
     create_app,
 )
@@ -297,6 +299,28 @@ class OidcPrincipalProviderTests(unittest.TestCase):
         provider = self.provider()
         with self.assertRaisesRegex(RuntimeError, "identity key service unavailable"):
             asyncio.run(provider(self.request(self.make_token())))
+
+    def test_grant_registry_outage_fails_closed_before_storage(self):
+        registry = SQLiteGrantRegistry(":memory:")
+        admin = Principal(
+            principal_id="control-plane-admin",
+            tenant_id="control-plane",
+            permissions=frozenset({"identity:admin"}),
+        )
+        registry.grant_role(
+            admin, ISSUER, "operator-123", "tenant-a", "reader"
+        )
+        provider = self.provider(registry.resolve_grants)
+        registry.close()
+
+        store = CountingTenantStore()
+        client = TestClient(create_app(store, auth_hook=provider))
+        response = client.get(
+            "/v1/events",
+            headers={"Authorization": f"Bearer {self.make_token()}"},
+        )
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(store.query_calls, 0)
 
     def test_fastapi_auth_hook_enforces_mapped_permissions(self):
         store = SQLiteEventStore(":memory:")
