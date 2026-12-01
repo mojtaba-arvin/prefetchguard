@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import math
-import sqlite3
 from typing import Any
 
 from .schemas import DECISION_RECORD_VALIDATOR
@@ -168,13 +167,34 @@ class PostgresEventStore:
             with connection.transaction():
                 schema = connection.execute(
                     """
-                    SELECT relrowsecurity, relforcerowsecurity
+                    SELECT
+                        relrowsecurity,
+                        relforcerowsecurity,
+                        pg_get_userbyid(relowner),
+                        current_user
                     FROM pg_class
                     WHERE oid = to_regclass('events')
                     """
                 ).fetchone()
-                if schema != (True, True):
-                    raise RuntimeError("PostgreSQL events table must enforce row-level security")
+                if schema is None or schema[0] is not True or schema[1] is not True:
+                    raise RuntimeError(
+                        "PostgreSQL events table must enforce row-level security"
+                    )
+                if schema[2] == schema[3]:
+                    raise RuntimeError(
+                        "PostgreSQL runtime role must not own the events table"
+                    )
+                role = connection.execute(
+                    """
+                    SELECT rolsuper, rolbypassrls
+                    FROM pg_roles
+                    WHERE rolname = current_user
+                    """
+                ).fetchone()
+                if role is None or role[0] or role[1]:
+                    raise RuntimeError(
+                        "PostgreSQL runtime role must not be superuser or BYPASSRLS"
+                    )
                 policy = connection.execute(
                     """
                     SELECT qual, with_check
@@ -186,8 +206,14 @@ class PostgresEventStore:
                 ).fetchone()
                 if (
                     policy is None
+                    or "tenant_id" not in (policy[0] or "")
+                    or "current_setting" not in (policy[0] or "")
                     or "prefetchguard.tenant_id" not in (policy[0] or "")
+                    or "tenant_id" not in (policy[1] or "")
+                    or "current_setting" not in (policy[1] or "")
                     or "prefetchguard.tenant_id" not in (policy[1] or "")
+                    or " OR " in (policy[0] or "").upper()
+                    or " OR " in (policy[1] or "").upper()
                 ):
                     raise RuntimeError("PostgreSQL tenant RLS policy is missing or invalid")
                 version = connection.execute(
