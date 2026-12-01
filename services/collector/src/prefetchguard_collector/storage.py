@@ -130,44 +130,6 @@ class LocalOnlyEventStoreAdapter:
             decision_result=decision_result,
         )
 
-
-    def delete_before(self, tenant_id: str, occurred_before: str) -> int:
-        """Delete only this tenant's events older than an offset-aware cutoff.
-
-        This is a trusted maintenance primitive, not an HTTP endpoint. A caller
-        exposing it remotely must add a dedicated authorization and audit path.
-        """
-        cutoff_epoch_us = _timestamp_to_epoch_us(occurred_before)
-        with self._lock:
-            cursor = self._connection.execute(
-                "DELETE FROM events WHERE tenant_id = ? AND occurred_at_epoch_us < ?",
-                (tenant_id, cutoff_epoch_us),
-            )
-            self._connection.commit()
-            return cursor.rowcount
-
-    def backup_to(self, destination_path: str | Path) -> None:
-        """Write a consistent, integrity-checked snapshot without overwriting."""
-        with self._lock:
-            _atomic_backup(self._connection, destination_path)
-
-    @classmethod
-    def restore_from(
-        cls, backup_path: str | Path, destination_path: str | Path
-    ) -> "SQLiteEventStore":
-        """Restore a verified tenant-scoped backup to a new database path."""
-        source_path = Path(backup_path).expanduser()
-        if not source_path.is_file():
-            raise FileNotFoundError(source_path)
-        if source_path.resolve() == Path(destination_path).expanduser().resolve():
-            raise ValueError("restore destination must differ from backup source")
-        source = sqlite3.connect(f"file:{source_path.resolve()}?mode=ro", uri=True)
-        try:
-            _atomic_backup(source, destination_path)
-        finally:
-            source.close()
-        return cls(str(destination_path))
-
     def health(self) -> bool:
         return self._legacy_store.health()
 
@@ -357,6 +319,43 @@ class SQLiteEventStore:
             {"eventId": event_id, "decisionRecord": json.loads(payload)}
             for event_id, payload in rows
         ], total
+
+    def delete_before(self, tenant_id: str, occurred_before: str) -> int:
+        """Delete only this tenant's events older than an offset-aware cutoff.
+
+        This is a trusted maintenance primitive, not an HTTP endpoint. A caller
+        exposing it remotely must add a dedicated authorization and audit path.
+        """
+        cutoff_epoch_us = _timestamp_to_epoch_us(occurred_before)
+        with self._lock:
+            cursor = self._connection.execute(
+                "DELETE FROM events WHERE tenant_id = ? AND occurred_at_epoch_us < ?",
+                (tenant_id, cutoff_epoch_us),
+            )
+            self._connection.commit()
+            return cursor.rowcount
+
+    def backup_to(self, destination_path: str | Path) -> None:
+        """Write a consistent, integrity-checked snapshot without overwriting."""
+        with self._lock:
+            _atomic_backup(self._connection, destination_path)
+
+    @classmethod
+    def restore_from(
+        cls, backup_path: str | Path, destination_path: str | Path
+    ) -> "SQLiteEventStore":
+        """Restore a verified tenant-scoped backup to a new database path."""
+        source_path = Path(backup_path).expanduser()
+        if not source_path.is_file():
+            raise FileNotFoundError(source_path)
+        if source_path.resolve() == Path(destination_path).expanduser().resolve():
+            raise ValueError("restore destination must differ from backup source")
+        source = sqlite3.connect(f"file:{source_path.resolve()}?mode=ro", uri=True)
+        try:
+            _atomic_backup(source, destination_path)
+        finally:
+            source.close()
+        return cls(str(destination_path))
 
     def health(self) -> bool:
         try:
