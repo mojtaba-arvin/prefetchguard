@@ -489,10 +489,5 @@ export function createMcpPrefetchMiddleware<
       saturated: policySaturated,
       timedOut: policyTimedOut,
     }),
-    getIdempotencyStats: () => ({
-      entries: cache.size,
-      inFlight: [...cache.values()].filter((entry) => !entry.settled && Boolean(entry.promise)).length,
-      settled: [...cache.values()].filter((entry) => entry.settled).length,
-    }),
   });
 }
