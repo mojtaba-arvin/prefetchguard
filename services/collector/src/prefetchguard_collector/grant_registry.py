@@ -37,6 +37,62 @@ def _token_key(issuer: str, token_id: str) -> str:
     return _digest(f"{issuer}\0{token_id}")
 
 
+def _atomic_registry_backup(
+    source: sqlite3.Connection, destination_path: str | Path
+) -> None:
+    destination = Path(destination_path).expanduser()
+    if str(destination) == ":memory:":
+        raise ValueError("backup destination must be a filesystem path")
+    if destination.exists():
+        raise FileExistsError(destination)
+    if not destination.parent.is_dir():
+        raise FileNotFoundError(destination.parent)
+    integrity = source.execute("PRAGMA integrity_check").fetchone()
+    version = source.execute("PRAGMA user_version").fetchone()[0]
+    if not integrity or integrity[0] != "ok" or version != 1:
+        raise sqlite3.DatabaseError("grant registry is not a valid version-1 database")
+    required_tables = {
+        "principal_status",
+        "tenant_role_grants",
+        "revoked_tokens",
+        "grant_audit",
+        "bootstrap_state",
+    }
+    tables = {
+        row[0]
+        for row in source.execute(
+            "SELECT name FROM sqlite_master WHERE type = 'table'"
+        ).fetchall()
+    }
+    if not required_tables.issubset(tables):
+        raise sqlite3.DatabaseError("grant registry schema is incomplete")
+
+    descriptor, temporary_path = tempfile.mkstemp(
+        prefix=f".{destination.name}.", suffix=".tmp", dir=destination.parent
+    )
+    os.close(descriptor)
+    try:
+        target = sqlite3.connect(temporary_path)
+        try:
+            source.backup(target)
+            copied_integrity = target.execute("PRAGMA integrity_check").fetchone()
+            copied_version = target.execute("PRAGMA user_version").fetchone()[0]
+            if (
+                not copied_integrity
+                or copied_integrity[0] != "ok"
+                or copied_version != 1
+            ):
+                raise sqlite3.DatabaseError("grant registry backup failed validation")
+        finally:
+            target.close()
+        os.link(temporary_path, destination)
+    finally:
+        try:
+            os.unlink(temporary_path)
+        except FileNotFoundError:
+            pass
+
+
 class SQLiteGrantRegistry:
     """Trusted grant resolver and admin service backed by a separate SQLite DB.
 
