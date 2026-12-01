@@ -164,7 +164,7 @@ Audit base: `main` at `66c8495d5daeaadc6cea4e6daa921058f129b8b5`. Current branch
 - **19 legacy branches:** preserve; unique/unproven work remains.
 - **main:** preserve.
 
-Inventory arithmetic: 38 + 27 + 2 + 19 + 1 = 87. No branch refs have been deleted. Repository metadata reports `delete_branch_on_merge=false`, so merge does not auto-delete refs.
+Inventory arithmetic: 38 + 27 + 2 + 19 + 1 = 87. No audited legacy refs have been deleted. Fresh post-merge searches found the PR #173, #174, and #175 head branches absent immediately after merge, so automatic deletion was observed for those merged PR heads. The older `delete_branch_on_merge=false` statement is unconfirmed by current repository metadata and is withdrawn; do not assume merge behavior for unrelated refs without checking.
 
 ### Ancestry-safe candidates — exact branch tip SHA
 
@@ -341,3 +341,8 @@ gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-15
 ### Decision
 
 Keep #142 open until the 67 safe refs are actually deleted and deletion outcomes plus unchanged main/release tags are verified. Preserve the 19 legacy refs. The interim #173 count of 29 "unique" refs was a false positive caused by treating squash-merged commits as ancestry; this final audit uses exact merged-PR head SHA evidence instead.
+
+
+### Post-merge branch deletion behavior correction — 2026-12-01
+
+After PRs #173, #174, and #175 merged, fresh exact-name branch searches returned no matching head refs for those PR branches. Automatic deletion was therefore observed for those PR heads in this execution. The prior assertion that `delete_branch_on_merge=false` was in effect is withdrawn because current repository metadata does not expose that setting and observed behavior contradicts it. This does not imply the 67 historical candidate refs have been deleted; the fresh inventory still returns 87 refs. Recheck each target after any merge or deletion action.
