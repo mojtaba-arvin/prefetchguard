@@ -1,17 +1,19 @@
-# Branch cleanup audit — ancestry-verified refresh 2026-12-01
+# Branch cleanup audit — current verified refresh 2026-12-01
 
 **Work item:** [#142](https://github.com/mojtaba-arvin/prefetchguard/issues/142)  
-**Audit base:** `main` at `de2e2d3fbf2209d6199a3ec5225b9dff4c1ced64`
+**Audit base:** `main` at `d730494fc9369c58988fcbc49a053101bb398f03`
 
 ## Inventory result
 
-- 86 remote branches were present at this snapshot (including protected `main`).
-- 53 non-main branches have a current tip SHA exactly matching a merged PR head.
+Fresh verification against `main` confirmed all 55 merged-PR-head matches, all 11 ancestry-proven branches (`ahead_by=0`), and both redundant one-commit branches. The #162 branch adds one more exact merged-PR-head match, producing 68 safe candidates. The active #164 branch is retained.
+
+- 89 remote branches were present at this snapshot (including protected `main`).
+- 55 non-main branches have a current tip SHA exactly matching a merged PR head (including the completed candidate-selection PR #163).
 - 11 additional branches have `ahead_by=0` against `main`; their tips are already ancestors of main despite their original PRs being closed unmerged. They contain no commits absent from main.
 - Two additional one-commit branches are explicitly redundant:
   - `build/issue-33-release-v1.0.0`: only adds `release/v1.0.0-ga-promotion.md`; the authoritative final release record is merged in PR #155.
   - `build/issue-158-release-v1-0-0`: only adds the temporary dry-run note; run #46569743010 completed the fail-closed mismatch check and made no release/tag mutation.
-- 19 other non-main branches are retained because they contain unique commits/files not proven to be superseded. Their PRs may be closed, but their work is not assumed merged.
+- 20 other non-main branches are retained: 19 legacy branches with unique commits/files not proven to be superseded, plus the active audit branch for PR #166. Their PRs may be closed, but their work is not assumed merged.
 - `main` is the only protected branch. No branch was deleted by this audit.
 
 ## Confirmed safe by merged PR head SHA
@@ -45,6 +47,8 @@
 | `docs/issue-142-branch-audit-refresh` | merged PR #156 |
 | `docs/issue-142-branch-audit-final` | merged PR #160 |
 | `docs/issue-149-ga-release-record` | merged PR #155 |
+| `docs/issue-162-pilot-candidate-selection` | merged PR #163 |
+| `fix/issue-164-bound-telemetry-callbacks` | merged PR #165 |
 | `feat/issue-12-python-sdk-v2` | merged PR #71 |
 | `feat/issue-13-typescript-sdk-rebased` | merged PR #65 |
 | `feat/issue-14-policy-evaluator-clean` | merged PR #75 |
@@ -92,6 +96,8 @@
 
 - `build/issue-33-release-v1.0.0` — only added `release/v1.0.0-ga-promotion.md`; superseded by merged PR #155.
 - `build/issue-158-release-v1-0-0` — only added `release/issue-158-idempotency-dry-run.md`; dry-run #46569743010 completed with the expected mismatch guard and did not mutate the stable release.
+- `docs/issue-162-pilot-candidate-selection` — current tip exactly matches the merged PR #163 head SHA `7c0d1ebcca5f5acd65867d3e3b9c95b89bf5c25d`.
+- `fix/issue-164-bound-telemetry-callbacks` — current tip exactly matches the merged PR #165 head SHA `ecc0dd30eab92c597cd9933c80fd094de2f72673`.
 
 ## Retained branches — unique work not proven merged
 
@@ -114,10 +120,11 @@
 - `feat/issue-14-policy-evaluator-v2`
 - `feat/issue-15-provenance-builder-validator`
 - `test/issue-30-synthetic-erp-adapter-flow`
+- `docs/issue-142-branch-audit-current` (active PR #166; preserve)
 
 ## Safe deletion commands
 
-The commands below target only the 66 confirmed-safe branches. Re-run a fresh branch inventory before execution; do not delete any branch that has since received new commits or an open PR.
+The commands below target only the 68 confirmed-safe branches. Re-run a fresh branch inventory before execution; do not delete any branch that has since received new commits or an open PR.
 
 ```sh
 gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/build/issue-11-monorepo-bootstrap-clean
@@ -147,6 +154,8 @@ gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/docs/issue-142
 gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/docs/issue-142-branch-audit-refresh
 gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/docs/issue-142-branch-audit-final
 gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/docs/issue-149-ga-release-record
+gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/docs/issue-162-pilot-candidate-selection
+gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/fix/issue-164-bound-telemetry-callbacks
 gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/feat/issue-12-python-sdk-v2
 gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/feat/issue-13-typescript-sdk-rebased
 gh api -X DELETE repos/mojtaba-arvin/prefetchguard/git/refs/heads/feat/issue-14-policy-evaluator-clean
