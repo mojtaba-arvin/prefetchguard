@@ -32,7 +32,7 @@ jobs:
         run: |
           mkdir -p artifacts
           python services/collector/scripts/recovery_drill.py \
-            --events-per-tenant 100 \
+            --events-per-tenant 1000 \
             --tenants 3 \
             --output-dir artifacts/sqlite-recovery
       - name: Upload recovery report and database artifacts
