@@ -202,3 +202,15 @@ printf 'Verified: exactly 19 preserved branches + main; main and release tags un
 - The active pilot issues #109, #130, #131, #134–#141, and #177 have no active implementation branches in the current inventory.
 - #130 remains blocked on written opt-in from an independent operator. Repository-owner permission to modify this repository is not operator consent.
 - No live host was accessed, provisioned, contacted, or instrumented.
+
+
+## Final live preflight refresh — 2026-12-01 21:41 UTC+04:00
+
+- Main at preflight: `237659202b9fd0a3da0efbc7990d67118dd002b0`.
+- Live branch refs: 83. The complete manifest branch-name set matched exactly: 60 present cleanup candidates + 3 superseded temporary refs + 19 preserved legacy refs + protected `main`.
+- All 63 present deletion targets matched their manifest `expectedSha` values exactly. Zero missing refs, zero mismatches, zero unexpected refs; all 19 preserve refs were present. The seven `alreadyAbsent` entries remained absent.
+- Release tags remained unchanged: `v1.0.0=5b4908b2ed336e00da29414ad7dabf60a3bec594`; `v1.0.0-rc.1=174d09ef4743829ae35726f61771b352d775363c`.
+- No branch refs have been deleted. The guarded cleanup procedure remains owner-executed because this connected GitHub interface has no ref-delete action.
+- This audit refresh is being prepared on temporary branch `docs/issue-142-final-branch-preflight`; that branch is intentionally not in the cleanup manifest and must disappear after its PR merges. Re-run the complete preflight after merge before executing cleanup.
+
+Expected post-cleanup inventory remains exactly 20 refs: 19 preserved branches plus `main`. Do not close #142 until the owner-run deletion and all postconditions are confirmed.
