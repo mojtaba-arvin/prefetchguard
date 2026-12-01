@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "repository": "mojtaba-arvin/prefetchguard",
-  "snapshotAt": "2026-12-01T19:33:00+04:00",
-  "snapshotMainSha": "3b2f8de0e5927500faffb3416b120f17e2c33f71",
+  "snapshotAt": "2026-12-01T21:41:00+04:00",
+  "snapshotMainSha": "237659202b9fd0a3da0efbc7990d67118dd002b0",
   "inventory": {
     "branchRefs": 83,
     "cleanupCandidatesPresent": 60,
