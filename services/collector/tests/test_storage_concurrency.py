@@ -1,6 +1,10 @@
 """Synthetic concurrency checks for the local SQLite collector profile."""
 
 from concurrent.futures import ThreadPoolExecutor
+import sqlite3
+from pathlib import Path
+
+import pytest
 
 from prefetchguard_collector.storage import SQLiteEventStore
 
@@ -155,4 +159,23 @@ def test_independent_process_duplicate_writes_commit_exactly_once(tmp_path):
         assert store.query("tenant-process", limit=10, offset=0)[1] == 1
     finally:
         store.close()
+
+def test_read_only_sqlite_connection_does_not_acknowledge_write():
+    store = SQLiteEventStore(":memory:")
+    try:
+        store._connection.execute("PRAGMA query_only = ON")
+        with pytest.raises(sqlite3.OperationalError):
+            store.put("tenant-read-only", "write-must-fail", decision_record(1))
+        assert store.query("tenant-read-only", limit=10, offset=0)[1] == 0
+    finally:
+        store.close()
+
+
+def test_full_device_fails_closed_during_sqlite_initialization():
+    full_device = Path("/dev/full")
+    if not full_device.exists():
+        pytest.skip("/dev/full is available only on Linux-like systems")
+
+    with pytest.raises(sqlite3.OperationalError):
+        SQLiteEventStore(str(full_device))
 
