@@ -51,3 +51,28 @@ These sources establish an extension mechanism, not that any existing deployment
 ## Decision
 
 Langflow is the strongest candidate identified in this static review because it documents operator-installed custom components and explicit component-to-component execution. It is **not yet qualified**: the exact operator deployment, version, topology, and deny-before-retrieval proof are unknown. Keep #177 and #130 open. Do not start live integration until the admission and technical proof gates pass.
+
+
+## Expanded public-doc candidate comparison — 2026-12-01
+
+This is a static architecture screen, not an operator deployment test. The candidate must expose a way to make every retrieval/tool invocation pass through one policy-enforcing boundary before the underlying call.
+
+| Candidate | Public extension evidence | What it proves | What it does not prove | Decision for pilot |
+|---|---|---|---|---|
+| **Langflow** | Custom Python components; component output methods execute when connected; `_pre_run_setup` and run/output lifecycle hooks. Server-installed templates and administrator-only custom component authoring are documented. [Component lifecycle](https://docs.langflow.org/components-custom-components), [custom-code security](https://docs.langflow.org/deployment-block-custom-components). | A trusted server-installed component can own a retrieval operation inside a designed flow; component code can be restricted to administrators. Current docs state that custom-component creation/code editing require superuser by default starting in 1.13.2. | Does not establish a universal global retrieval middleware, actual flow topology, exact image tag, every retrieval path, or deny-before-retrieval in an operator deployment. `LANGFLOW_ALLOW_CUSTOM_COMPONENTS=false` is not a complete security boundary by itself. | **Preferred conditional candidate** for an operator-controlled flow where every retriever is encapsulated by a guarded component. Minimum security configuration to verify is 1.13.2+ with trusted server templates and public custom code disabled; exact patch/image digest must be pinned by the operator. |
+| **Flowise** | Custom Tool functions can be attached to Agent or deterministic Tool nodes; Agentflow V2 exposes a Tool node that invokes the selected tool at a defined workflow step. [Tools and MCP](https://docs.flowiseai.com/tutorials/tools-and-mcp), [Agentflow V2](https://docs.flowiseai.com/using-flowise/agentflowv2). | A custom guarded tool can be used as a deliberately selected tool in a workflow. | Does not establish an engine-wide pre-execution hook or force every retriever/document-store route through the custom tool. The docs reviewed are not version-pinned and do not provide evidence that bypass paths are disabled. | **Not qualified**. Could be reconsidered only for a deployment whose graph and all retriever nodes are structurally constrained and independently tested. |
+| **Dify** | Agent strategy plugins can explicitly invoke a tool through `session.tool.invoke(provider_type, provider, tool_name, parameters)`. [Official plugin strategy example](https://github.com/langgenius/dify-docs/blob/main/en/develop-plugin/dev-guides-and-walkthroughs/agent-strategy-plugin.mdx). | Plugin code can explicitly mediate calls that are routed through that plugin invocation path. | Does not establish a platform-wide hook intercepting every retrieval/tool path, nor prove all built-in/custom tools must pass through the plugin. No exact server/plugin version or deployment topology is pinned by the reviewed page. | **Not qualified** as a universal interception host. Could be reconsidered only if the operator can disable/bypass-proof all alternative retrieval/tool paths. |
+| **AnythingLLM** | Prior assessment in #133. | Nothing new in this review changes the prior finding. | The inspected hook did not prove the required pre-execution boundary. | **No-go** for the inspected path. |
+| **Vincio** | Prior prescreen in #162. | Nothing new in this review changes the prior finding. | The prior candidate was not admitted. | **No-go** for the previously inspected candidate. |
+
+### Qualification decision
+
+No candidate is qualified for a live independent pilot on public documentation alone. Langflow is the best static candidate for a controlled, operator-owned flow because its documented component lifecycle supports a trusted guarded-retriever component and its deployment documentation provides administrator-only custom-code controls. Flowise and Dify expose custom tool/plugin invocation paths, but the reviewed material does not prove a global interception boundary or prevention of bypass paths.
+
+For Langflow, treat **1.13.2+ only as a minimum security-configuration baseline to verify**, not as a tested compatible release or a pinned deployment. The operator must supply the exact patch version, immutable image digest, auth mode, custom-component settings, flow export, and full retrieval-entrypoint inventory. The release-specific component template must be reviewed and installed server-side; arbitrary flow-stored custom code must remain disabled. The guarded component must own the retriever invocation and fail closed before any retrieval call.
+
+### What can proceed without operator access
+
+- Maintain this candidate decision record and a generic test protocol.
+- Prepare a reusable synthetic conformance fixture that records retriever invocation count.
+- Do not claim host compatibility, change #133's no-go, or schedule live #134/#135 integration until #130 admission and #131 environment identification are complete.
