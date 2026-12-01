@@ -13,6 +13,7 @@ from pathlib import Path
 from threading import RLock
 from typing import Any, Protocol, overload
 
+from .auth import Principal
 from .schemas import DECISION_RECORD_VALIDATOR
 
 
@@ -378,12 +379,26 @@ class SQLiteEventStore:
             for event_id, payload in rows
         ], total
 
-    def export_tenant_archive(self, tenant_id: str, archive_path: str | Path) -> dict[str, Any]:
+    @staticmethod
+    def _require_archive_permission(
+        actor: Principal, tenant_id: str, permission: str
+    ) -> None:
+        if (
+            not isinstance(actor, Principal)
+            or actor.tenant_id != tenant_id
+            or not actor.allows(permission)
+        ):
+            raise PermissionError(f"{permission} permission for this tenant is required")
+
+    def export_tenant_archive(
+        self, actor: Principal, tenant_id: str, archive_path: str | Path
+    ) -> dict[str, Any]:
         """Export one tenant's validated metadata to a deterministic JSONL archive.
 
         This trusted maintenance method is not an HTTP endpoint. Callers that
         expose export remotely must enforce a dedicated events:export permission.
         """
+        self._require_archive_permission(actor, tenant_id, "events:export")
         if not isinstance(tenant_id, str) or not _EVENT_ID.fullmatch(tenant_id):
             raise ValueError("invalid tenant_id")
         destination = Path(archive_path).expanduser()
@@ -479,9 +494,10 @@ class SQLiteEventStore:
         return manifest
 
     def import_tenant_archive(
-        self, archive_path: str | Path, target_tenant_id: str
+        self, actor: Principal, archive_path: str | Path, target_tenant_id: str
     ) -> dict[str, int | str]:
         """Import an archive only into its original tenant, atomically and idempotently."""
+        self._require_archive_permission(actor, target_tenant_id, "events:import")
         if not isinstance(target_tenant_id, str) or not _EVENT_ID.fullmatch(target_tenant_id):
             raise ValueError("invalid target_tenant_id")
         inserted = 0
