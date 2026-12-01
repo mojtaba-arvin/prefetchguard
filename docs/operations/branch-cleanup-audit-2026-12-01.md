@@ -207,11 +207,11 @@ printf 'Verified: exactly 19 preserved branches + main; main and release tags un
 ## Final live preflight refresh — 2026-12-01 21:48 UTC+04:00
 
 - Main at preflight: `e1f010cc2f3ee66f18d9bc237f7afe7b3cdde03f`.
-- Live branch refs: 84 including this open audit PR branch. Excluding the temporary `docs/issue-142-final-branch-preflight` branch, the complete manifest branch-name set matched exactly: 60 present cleanup candidates + 3 superseded temporary refs + 19 preserved legacy refs + protected `main`.
+- Live branch refs: 84 including the closed PR #231 branch. Excluding the temporary `docs/issue-142-final-branch-preflight` branch, the complete manifest branch-name set matched exactly: 60 present cleanup candidates + 3 superseded temporary refs + 19 preserved legacy refs + protected `main`.
 - All 63 present deletion targets matched their manifest `expectedSha` values exactly. Zero missing refs, zero mismatches, zero unexpected refs; all 19 preserve refs were present. The seven `alreadyAbsent` entries remained absent.
 - Release tags remained unchanged: `v1.0.0=5b4908b2ed336e00da29414ad7dabf60a3bec594`; `v1.0.0-rc.1=174d09ef4743829ae35726f61771b352d775363c`.
 - No branch refs have been deleted. The guarded cleanup procedure remains owner-executed because this connected GitHub interface has no ref-delete action.
-- This audit refresh is being prepared on temporary branch `docs/issue-142-final-branch-preflight`; that is the only extra ref and must disappear after its PR merges. Re-run the complete preflight after merge before executing cleanup.
+- Historical note: the closed PR #231 branch `docs/issue-142-final-branch-preflight` was outside the 21:48 manifest snapshot. It is now explicitly included as the fourth superseded temporary ref in the 21:50 replacement manifest. The current temporary branch `docs/issue-142-final-preflight-v2` remains outside the manifest until its PR merges.
 
 Expected post-cleanup inventory remains exactly 20 refs: 19 preserved branches plus `main`. Do not close #142 until the owner-run deletion and all postconditions are confirmed.
 
