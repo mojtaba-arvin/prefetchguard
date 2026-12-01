@@ -22,7 +22,7 @@ This document defines the missing service/API boundary. It does not imply that t
 
 ## Proposed route contract
 
-All routes are under /v1/admin and are registered only when the explicit administrative feature flag is enabled.
+All routes are under /v1/admin. When administration is disabled (the default), each route returns a stable 404 not-enabled response before authentication or registry access. A deployment must explicitly enable the feature and inject a trusted verifier and registry.
 
 | Method and route | Required permission | Request fields | Behavior |
 |---|---|---|---|
@@ -37,8 +37,8 @@ The implementation must define stable error codes for unauthenticated, forbidden
 
 ## Bootstrap and recovery
 
-1. The deployment operator runs a trusted local administration command against the grant-registry database. It creates a one-time bootstrap secret through issue_bootstrap_token; the secret is shown once and is never written to logs or the database in plaintext.
-2. The operator supplies the secret to the one-time bootstrap operation through a protected input channel (not a command-line argument, shell history, URL, or environment dump). The operation binds the first administrator's verified issuer/subject to the control-plane administrator role.
+1. The deployment operator runs a trusted local administration command against the grant-registry database. It creates a one-time bootstrap secret through issue_bootstrap_token; the secret is written once to a protected owner-only file and is never printed, logged, or stored in the database in plaintext.
+2. The operator invokes the local bootstrap CLI, which reads the secret from the protected token file (not a command-line argument, shell history, URL, or environment dump). The operation binds the first administrator's verified issuer/subject to the control-plane administrator role.
 3. The bootstrap secret is consumed transactionally and cannot be replayed. Bootstrap is unavailable after the first grant has been created.
 4. The first administrator authenticates through the configured identity provider. The provider maps only the explicitly configured administrator role to identity:admin.
 5. Recovery from a lost administrator is an offline, operator-controlled process with an auditable break-glass procedure. It must not be implemented as a public unauthenticated reset endpoint.
@@ -74,3 +74,33 @@ The initial implementation may use the existing SQLite grant registry for a sing
 - Deployments must configure an identity provider, administrator-role mapping, grant database, backup/restore, and break-glass owner before enabling the router.
 - The local SQLite grant registry is single-process/single-node only. Multi-replica administration waits for #241's backend and failure qualification.
 - Do not claim production readiness, compliance, or an SLA from route-level tests alone.
+
+
+## Out-of-band bootstrap CLI
+
+The collector package provides a local-only bootstrap module. It does not expose a public bootstrap HTTP endpoint.
+
+Create a one-time token file on the host that owns the grant-registry database:
+
+~~~sh
+umask 077
+python -m prefetchguard_collector.admin \
+  --database /var/lib/prefetchguard/grants.sqlite3 \
+  issue-bootstrap-token \
+  --token-file /run/prefetchguard/bootstrap.token
+~~~
+
+The CLI creates the token file exclusively with owner-only permissions (0600 on POSIX), never prints the secret, and refuses to overwrite an existing path. Protect the file and its parent directory as credentials. Do not copy it into logs, CI artifacts, shell arguments, or shared storage.
+
+Consume the token through a local interactive command:
+
+~~~sh
+python -m prefetchguard_collector.admin \
+  --database /var/lib/prefetchguard/grants.sqlite3 \
+  bootstrap-admin \
+  --token-file /run/prefetchguard/bootstrap.token
+~~~
+
+The CLI prompts for the verified OIDC issuer, administrator subject, control-plane tenant ID, and administrator role. The token is read from the protected file rather than a command-line argument. The registry commits the first administrator and consumes the one-time token transactionally; only after success does the CLI remove the token file. A failed bootstrap leaves the token file available for a controlled retry. The CLI prints only a generic success/failure message, not the token or raw subject.
+
+The database path defaults to PREFETCHGUARD_GRANTS_DB or prefetchguard-grants.sqlite3 and can be overridden with --database. The CLI operates on the single-node SQLite grant registry; it is not a multi-replica administration mechanism. Back up the grant registry using the documented protected backup procedure before changes, and define an operator-owned break-glass recovery process before enabling the HTTP admin router.
