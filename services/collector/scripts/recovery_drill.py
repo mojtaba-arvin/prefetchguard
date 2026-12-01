@@ -197,7 +197,7 @@ def run_drill(events_per_tenant: int, tenants: int, output_dir: Path) -> dict:
                 "python": sys.version,
                 "sqlite": sqlite3.sqlite_version,
                 "platform": platform.platform(),
-                "filesystemPath": str(output_dir.resolve()),
+                "outputDirectory": output_dir.name,
                 "filesystemType": _filesystem_type(output_dir),
                 "diskTotalBytes": shutil.disk_usage(output_dir).total,
                 "diskFreeBytes": shutil.disk_usage(output_dir).free,
