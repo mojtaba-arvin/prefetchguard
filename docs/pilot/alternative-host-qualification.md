@@ -76,3 +76,23 @@ For Langflow, treat **1.13.2+ only as a minimum security-configuration baseline 
 - Maintain this candidate decision record and a generic test protocol.
 - Prepare a reusable synthetic conformance fixture that records retriever invocation count.
 - Do not claim host compatibility, change #133's no-go, or schedule live #134/#135 integration until #130 admission and #131 environment identification are complete.
+
+
+## Synthetic guarded-retriever conformance fixture
+
+PR #183 adds adapter-level contract tests for the reusable boundary expected of a host component:
+
+- allow invokes the wrapped retriever exactly once;
+- deny and defer invoke it zero times;
+- evaluator exceptions and malformed evaluator results fail closed before retrieval.
+
+The fixture uses a fake retriever with an independent invocation counter and synthetic inputs. It does **not** import or run Langflow, does not prove that a deployed flow routes every retrieval path through the component, and does not qualify a Langflow release or deployment. Those remain operator-environment acceptance checks under #130/#131. Existing timeout tests additionally cover evaluator timeout and saturation for sync/async calls.
+
+Run the fixture with:
+
+```sh
+python -m pip install -e packages/python/prefetchguard_core
+python -m pip install -e packages/adapters/python/langchain
+python -m unittest discover -s packages/adapters/python/langchain/tests -v
+```
+
