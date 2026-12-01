@@ -56,15 +56,19 @@ def run_drill(events_per_tenant: int, tenants: int, output_dir: Path) -> dict:
 
     store = SQLiteEventStore(str(database_path))
     barrier = threading.Barrier(tenants + 1)
+    snapshot_checkpoint = max(1, events_per_tenant // 2)
     writer_started = time.perf_counter()
 
     def write_tenant(tenant_index: int) -> int:
         tenant_id = f"drill-tenant-{tenant_index:03d}"
-        first_id = f"drill-{tenant_index:03d}-event-{0:08d}"
-        store.put(tenant_id, first_id, _record(tenant_index * events_per_tenant))
+        inserted = 0
+        for event_index in range(snapshot_checkpoint):
+            event_id = f"drill-{tenant_index:03d}-event-{event_index:08d}"
+            record_index = tenant_index * events_per_tenant + event_index
+            if store.put(tenant_id, event_id, _record(record_index)):
+                inserted += 1
         barrier.wait()
-        inserted = 1
-        for event_index in range(1, events_per_tenant):
+        for event_index in range(snapshot_checkpoint, events_per_tenant):
             event_id = f"drill-{tenant_index:03d}-event-{event_index:08d}"
             record_index = tenant_index * events_per_tenant + event_index
             if store.put(tenant_id, event_id, _record(record_index)):
@@ -132,6 +136,7 @@ def run_drill(events_per_tenant: int, tenants: int, output_dir: Path) -> dict:
             "workload": {
                 "tenants": tenants,
                 "eventsPerTenant": events_per_tenant,
+                "snapshotCheckpointEventsPerTenant": snapshot_checkpoint,
                 "requestedEvents": tenants * events_per_tenant,
                 "writerWorkers": tenants,
                 "syntheticFixture": str(FIXTURE_PATH.relative_to(ROOT)),
