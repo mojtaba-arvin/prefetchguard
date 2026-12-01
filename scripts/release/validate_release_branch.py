@@ -27,9 +27,7 @@ def validate_release_branch(branch: str, package_version: str) -> bool:
         r"build/issue-[0-9]+-release-v(?P<version>[a-z0-9]+(?:-[a-z0-9]+)*)",
         branch,
     )
-    return match is not None and match.group("version") == release_version_slug(
-        package_version
-    )
+    return match is not None and match.group("version") == release_version_slug(package_version)
 
 
 def main() -> int:
@@ -39,9 +37,7 @@ def main() -> int:
     args = parser.parse_args()
 
     try:
-        metadata = json.loads(
-            (args.root / "release" / "versions.json").read_text(encoding="utf-8")
-        )
+        metadata = json.loads((args.root / "release" / "versions.json").read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, json.JSONDecodeError):
         print("release/versions.json must be valid UTF-8 JSON", file=sys.stderr)
         return 1
