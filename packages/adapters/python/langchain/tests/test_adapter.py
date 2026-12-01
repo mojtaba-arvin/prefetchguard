@@ -386,6 +386,48 @@ class LangChainAdapterTests(unittest.TestCase):
                 )
 
 
+    def test_host_conformance_allowed_retriever_invokes_exactly_once(self):
+        adapter, retriever, records, _refs = self.make_adapter(result=["synthetic"])
+        result = adapter.invoke(
+            candidate(),
+            policy_context(),
+            lambda: retriever.invoke("synthetic-query"),
+        )
+        self.assertEqual(result, ["synthetic"])
+        self.assertEqual(retriever.calls, 1)
+        self.assertEqual(records[0].decision.result, DecisionResult.ALLOW)
+
+    def test_host_conformance_deny_and_defer_never_invoke_retriever(self):
+        for decision in ("deny", "defer"):
+            with self.subTest(decision=decision):
+                adapter, retriever, records, _refs = self.make_adapter(decision=decision)
+                with self.assertRaises(PolicyBlockedError):
+                    adapter.invoke(
+                        candidate(),
+                        policy_context(),
+                        lambda: retriever.invoke("must-not-run"),
+                    )
+                self.assertEqual(retriever.calls, 0)
+                self.assertNotEqual(records[0].decision.result, DecisionResult.ALLOW)
+
+    def test_host_conformance_evaluator_error_and_invalid_result_fail_closed(self):
+        adapter, retriever, _records, _refs = self.make_adapter()
+
+        def broken_evaluator(_candidate, _policy):
+            raise RuntimeError("synthetic evaluator failure")
+
+        adapter.policy_evaluator = broken_evaluator
+        with self.assertRaisesRegex(RuntimeError, "synthetic evaluator failure"):
+            adapter.invoke(candidate(), policy_context(), lambda: retriever.invoke("must-not-run"))
+        self.assertEqual(retriever.calls, 0)
+
+        adapter, retriever, _records, _refs = self.make_adapter()
+        adapter.policy_evaluator = lambda _candidate, _policy: "allow"
+        with self.assertRaises(AdapterError):
+            adapter.invoke(candidate(), policy_context(), lambda: retriever.invoke("must-not-run"))
+        self.assertEqual(retriever.calls, 0)
+
+
 async def _async_value(value):
     return value
 
