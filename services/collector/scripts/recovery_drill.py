@@ -1,0 +1,175 @@
+"""Reproducible synthetic SQLite collector backup/restore drill.
+
+Run from the repository root after installing the collector test extra:
+    python services/collector/scripts/recovery_drill.py --output-dir /tmp/pg-recovery
+"""
+
+from __future__ import annotations
+
+import argparse
+import copy
+import json
+import os
+import platform
+import sqlite3
+import sys
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+from prefetchguard_collector import SQLiteEventStore
+
+ROOT = Path(__file__).resolve().parents[3]
+FIXTURE_PATH = ROOT / "schemas/decision/fixtures/valid/allow.json"
+BASE_TIME = datetime(2026, 1, 1, tzinfo=timezone.utc)
+
+
+def _record(index: int) -> dict:
+    value = copy.deepcopy(json.loads(FIXTURE_PATH.read_text(encoding="utf-8")))
+    occurred_at = BASE_TIME + timedelta(microseconds=index)
+    value["occurredAt"] = occurred_at.isoformat(timespec="microseconds").replace(
+        "+00:00", "Z"
+    )
+    return value
+
+
+def _count(store: SQLiteEventStore, tenant_id: str) -> int:
+    return store.query(tenant_id, limit=1, offset=0)[1]
+
+
+def run_drill(events_per_tenant: int, tenants: int, output_dir: Path) -> dict:
+    if events_per_tenant < 1:
+        raise ValueError("events_per_tenant must be positive")
+    if not 1 <= tenants <= 16:
+        raise ValueError("tenants must be between 1 and 16")
+    output_dir.mkdir(parents=True, exist_ok=True)
+    database_path = output_dir / "events.sqlite3"
+    backup_path = output_dir / "events.backup.sqlite3"
+    restored_path = output_dir / "events.restored.sqlite3"
+    report_path = output_dir / "recovery-report.json"
+    for path in (database_path, backup_path, restored_path, report_path):
+        if path.exists():
+            raise FileExistsError(path)
+
+    fixture = json.loads(FIXTURE_PATH.read_text(encoding="utf-8"))
+    store = SQLiteEventStore(str(database_path))
+    barrier = threading.Barrier(tenants + 1)
+    writer_started = time.perf_counter()
+
+    def write_tenant(tenant_index: int) -> int:
+        tenant_id = f"drill-tenant-{tenant_index:03d}"
+        first_id = f"drill-{tenant_index:03d}-event-{0:08d}"
+        store.put(tenant_id, first_id, _record(tenant_index * events_per_tenant))
+        barrier.wait()
+        inserted = 1
+        for event_index in range(1, events_per_tenant):
+            event_id = f"drill-{tenant_index:03d}-event-{event_index:08d}"
+            record_index = tenant_index * events_per_tenant + event_index
+            if store.put(tenant_id, event_id, _record(record_index)):
+                inserted += 1
+        return inserted
+
+    restored = None
+    try:
+        with ThreadPoolExecutor(max_workers=tenants) as executor:
+            futures = [
+                executor.submit(write_tenant, tenant_index)
+                for tenant_index in range(tenants)
+            ]
+            barrier.wait()
+            backup_started = time.perf_counter()
+            store.backup_to(backup_path)
+            backup_seconds = time.perf_counter() - backup_started
+            writer_results = [future.result() for future in futures]
+        ingestion_seconds = time.perf_counter() - writer_started
+        final_counts = {
+            f"drill-tenant-{index:03d}": _count(store, f"drill-tenant-{index:03d}")
+            for index in range(tenants)
+        }
+        store.close()
+
+        restore_started = time.perf_counter()
+        restored = SQLiteEventStore.restore_from(backup_path, restored_path)
+        restore_seconds = time.perf_counter() - restore_started
+        backup_counts = {
+            f"drill-tenant-{index:03d}": _count(
+                restored, f"drill-tenant-{index:03d}"
+            )
+            for index in range(tenants)
+        }
+        for tenant_id, count in backup_counts.items():
+            if count > final_counts[tenant_id]:
+                raise AssertionError("backup contains more events than the completed source")
+            if count < 1:
+                raise AssertionError("backup missed the acknowledged first event")
+            items, _ = restored.query(tenant_id, limit=10, offset=0)
+            if not items or any(
+                not item["eventId"].startswith("drill-") for item in items
+            ):
+                raise AssertionError("restored sample validation failed")
+
+        integrity = sqlite3.connect(backup_path).execute(
+            "PRAGMA integrity_check"
+        ).fetchone()[0]
+        if integrity != "ok":
+            raise AssertionError(f"backup integrity_check returned {integrity!r}")
+
+        report = {
+            "schemaVersion": "1.0.0",
+            "commit": os.environ.get("GITHUB_SHA", "not-provided"),
+            "environment": {
+                "python": sys.version,
+                "sqlite": sqlite3.sqlite_version,
+                "platform": platform.platform(),
+                "filesystemPath": str(output_dir.resolve()),
+            },
+            "workload": {
+                "tenants": tenants,
+                "eventsPerTenant": events_per_tenant,
+                "requestedEvents": tenants * events_per_tenant,
+                "writerWorkers": tenants,
+                "syntheticFixture": str(FIXTURE_PATH.relative_to(ROOT)),
+            },
+            "metrics": {
+                "ingestionAndBackupSeconds": round(ingestion_seconds, 6),
+                "backupSeconds": round(backup_seconds, 6),
+                "restoreSeconds": round(restore_seconds, 6),
+                "backupBytes": backup_path.stat().st_size,
+                "completedWriterInsertCounts": writer_results,
+                "backupTenantEventCounts": backup_counts,
+                "finalTenantEventCounts": final_counts,
+                "backupEventCount": sum(backup_counts.values()),
+                "finalEventCount": sum(final_counts.values()),
+                "backupIntegrity": integrity,
+            },
+            "interpretation": (
+                "The backup is serialized with writes by the store lock. Its per-tenant "
+                "counts are the committed snapshot boundary. This synthetic run is not "
+                "an RPO/RTO target, SLA, or production-readiness evidence."
+            ),
+        }
+        report_path.write_text(
+            json.dumps(report, indent=2, sort_keys=True) + "\n",
+            encoding="utf-8",
+        )
+        return report
+    finally:
+        if restored is not None:
+            restored.close()
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--events-per-tenant", type=int, default=1000)
+    parser.add_argument("--tenants", type=int, default=3)
+    parser.add_argument("--output-dir", type=Path, required=True)
+    args = parser.parse_args()
+    report = run_drill(args.events_per_tenant, args.tenants, args.output_dir)
+    print(json.dumps(report, indent=2, sort_keys=True))
+    print(f"Report: {args.output_dir / 'recovery-report.json'}")
+
+
+if __name__ == "__main__":
+    main()
