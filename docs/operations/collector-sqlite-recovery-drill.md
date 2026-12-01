@@ -33,7 +33,7 @@ python services/collector/scripts/recovery_drill.py \
 
 The drill starts one writer per tenant, synchronizes after each tenant has committed half of its configured event set, and creates a SQLite online backup while the remaining writers are active. The store's process-local lock serializes backup with writes. It then waits for all writers, restores the backup to a new path, verifies SQLite integrity, and compares per-tenant backup counts against final source counts. At least the checkpoint half of each tenant's events must be present in the backup; later writes may or may not be included depending on lock acquisition order.
 
-The script preserves the source database, backup, restored database, and a JSON report in the output directory. It reports environment metadata, workload, backup/restore duration, backup size, completed writer counts, per-tenant snapshot/final counts, and integrity result.
+The script preserves the source database, backup, restored database, and a JSON report in the output directory. After closing the original store, it reopens the source database as a fresh store instance and verifies that every acknowledged event remains queryable and the source passes SQLite integrity_check; this is a process-restart persistence check, not a power-loss or filesystem crash simulation. It then restores the backup to a separate path. The report includes environment metadata, workload, backup/restore duration, backup size, completed writer counts, per-tenant snapshot/final counts, source-restart counts, and source/backup integrity results.
 
 ## Interpret the result
 
@@ -43,7 +43,7 @@ The script preserves the source database, backup, restored database, and a JSON 
 - A count below one for any tenant, cross-tenant mismatch, failed integrity check, or failed restore is a drill failure.
 - Preserve the exact report and do not edit measured values by hand. Record any reruns as separate artifacts.
 
-The script is a baseline correctness drill, not a complete fault-injection suite. Additional controlled runs should cover larger datasets, slow storage, disk-full/read-only filesystems, interrupted backup, missing/corrupt backup, destination-exists behavior, and restore validation after a simulated restart. Document failures and inconclusive runs.
+The script is a baseline correctness drill, not a complete fault-injection suite. Additional controlled runs should cover larger datasets, slow storage, disk-full/read-only filesystems, interrupted backup, missing/corrupt backup, and destination-exists behavior. The built-in close/reopen check validates ordinary process-restart persistence, but does not simulate abrupt process kill, kernel crash, power loss, or filesystem corruption. Document failures and inconclusive runs.
 
 ## Required report metadata
 
