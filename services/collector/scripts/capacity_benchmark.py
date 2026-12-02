@@ -292,8 +292,10 @@ def run_benchmark(
             },
             "limitations": [
                 "Synthetic workload and ephemeral CI runner only.",
-                "One host and one local SQLite file; worker count is reported, but this is not multi-node or HA evidence.",
-                "Process-tree RSS sums per-process resident pages and may double-count shared pages; it is not cgroup memory.",
+                "One host and one local SQLite file; worker count is reported, but "
+                "this is not multi-node or HA evidence.",
+                "Process-tree RSS sums per-process resident pages and may double-count "
+                "shared pages; it is not cgroup memory.",
                 "Latency includes loopback HTTP and client overhead.",
                 "No disk-full, network partition, cross-process contention, or long-duration soak test.",
                 "No SLA, RPO/RTO, or production-readiness claim.",
@@ -307,9 +309,13 @@ def main() -> None:
     parser.add_argument("--batch-size", type=int, default=10)
     parser.add_argument("--concurrency", type=int, default=8)
     parser.add_argument("--workers", type=int, default=1)
-    parser.add_argument("--output", type=Path, default=Path("collector-capacity-report.json"))
+    parser.add_argument(
+        "--output", type=Path, default=Path("collector-capacity-report.json")
+    )
     args = parser.parse_args()
-    report = run_benchmark(args.requests, args.batch_size, args.concurrency, args.workers)
+    report = run_benchmark(
+        args.requests, args.batch_size, args.concurrency, args.workers
+    )
     args.output.write_text(
         json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8"
     )
