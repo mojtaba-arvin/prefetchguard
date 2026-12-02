@@ -106,7 +106,9 @@ def _sample_process_tree_rss(
         stop_event.wait(0.02)
 
 
-def run_benchmark(request_count: int, batch_size: int, concurrency: int, workers: int = 1) -> dict:
+def run_benchmark(
+    request_count: int, batch_size: int, concurrency: int, workers: int = 1
+) -> dict:
     if not 1 <= request_count <= 10_000:
         raise ValueError("request_count must be between 1 and 10000")
     if not 1 <= batch_size <= 100:
@@ -291,7 +293,7 @@ def run_benchmark(request_count: int, batch_size: int, concurrency: int, workers
             "limitations": [
                 "Synthetic workload and ephemeral CI runner only.",
                 "One host and one local SQLite file; worker count is reported, but this is not multi-node or HA evidence.",
-            "Process-tree RSS sums per-process resident pages and may double-count shared pages; it is not cgroup memory.",
+                "Process-tree RSS sums per-process resident pages and may double-count shared pages; it is not cgroup memory.",
                 "Latency includes loopback HTTP and client overhead.",
                 "No disk-full, network partition, cross-process contention, or long-duration soak test.",
                 "No SLA, RPO/RTO, or production-readiness claim.",
