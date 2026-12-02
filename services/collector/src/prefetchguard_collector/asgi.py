@@ -11,6 +11,7 @@ from fastapi import FastAPI
 
 from .app import _environment_auth, create_app
 from .grant_registry import SQLiteGrantRegistry
+from .postgres_grant_registry import PostgresGrantRegistry
 from .oidc import OidcPrincipalProvider
 from .storage import SQLiteEventStore
 
@@ -83,7 +84,7 @@ def build_app(environ: Mapping[str, str] | None = None) -> FastAPI:
         application.router.on_shutdown.append(storage.close)
         return application
 
-    registry: SQLiteGrantRegistry | None = None
+    registry: SQLiteGrantRegistry | PostgresGrantRegistry | None = None
     try:
         role_permissions = _role_permissions(
             settings["PREFETCHGUARD_OIDC_ROLE_PERMISSIONS"]
@@ -100,11 +101,45 @@ def build_app(environ: Mapping[str, str] | None = None) -> FastAPI:
             for item in settings.get("PREFETCHGUARD_OIDC_ALGORITHMS", "RS256").split(",")
             if item.strip()
         )
-        registry = SQLiteGrantRegistry(
-            settings.get(
-                "PREFETCHGUARD_GRANTS_DB", "prefetchguard-grants.sqlite3"
+        grants_backend = settings.get("PREFETCHGUARD_GRANTS_BACKEND", "sqlite").strip().lower()
+        if grants_backend == "sqlite":
+            if settings.get("PREFETCHGUARD_GRANTS_POSTGRES_DSN"):
+                raise RuntimeError(
+                    "PREFETCHGUARD_GRANTS_POSTGRES_DSN requires "
+                    "PREFETCHGUARD_GRANTS_BACKEND=postgres"
+                )
+            registry = SQLiteGrantRegistry(
+                settings.get(
+                    "PREFETCHGUARD_GRANTS_DB", "prefetchguard-grants.sqlite3"
+                )
             )
-        )
+        elif grants_backend == "postgres":
+            postgres_dsn = settings.get("PREFETCHGUARD_GRANTS_POSTGRES_DSN", "").strip()
+            if not postgres_dsn:
+                raise RuntimeError(
+                    "PostgreSQL grants backend requires PREFETCHGUARD_GRANTS_POSTGRES_DSN"
+                )
+            try:
+                pool_size = int(settings.get("PREFETCHGUARD_GRANTS_POSTGRES_POOL_SIZE", "4"))
+                pool_timeout = float(
+                    settings.get("PREFETCHGUARD_GRANTS_POSTGRES_POOL_TIMEOUT_SECONDS", "1")
+                )
+                statement_timeout_ms = int(
+                    settings.get("PREFETCHGUARD_GRANTS_POSTGRES_STATEMENT_TIMEOUT_MS", "3000")
+                )
+            except ValueError as exc:
+                raise RuntimeError("invalid PostgreSQL grant-registry pool settings") from exc
+            registry = PostgresGrantRegistry(
+                postgres_dsn,
+                pool_size=pool_size,
+                pool_timeout=pool_timeout,
+                statement_timeout_ms=statement_timeout_ms,
+                initialize_schema=False,
+            )
+        else:
+            raise RuntimeError(
+                "PREFETCHGUARD_GRANTS_BACKEND must be sqlite or postgres"
+            )
         provider = OidcPrincipalProvider(
             issuer=settings["PREFETCHGUARD_OIDC_ISSUER"],
             audience=settings["PREFETCHGUARD_OIDC_AUDIENCE"],
