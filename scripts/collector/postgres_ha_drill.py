@@ -190,7 +190,7 @@ def run_two_asgi_replicas(
     )
     admin_principal = Principal(
         principal_id="oidc-"
-        + hashlib.sha256(f"{issuer}\\0{admin_subject}".encode("utf-8")).hexdigest(),
+        + hashlib.sha256(f"{issuer}\0{admin_subject}".encode("utf-8")).hexdigest(),
         tenant_id="control-plane",
         permissions=frozenset({"identity:admin"}),
     )
@@ -228,6 +228,9 @@ def run_two_asgi_replicas(
         )
         .public_key(private_key.public_key())
         .serial_number(x509.random_serial_number())
+        .add_extension(
+            x509.BasicConstraints(ca=True, path_length=None), critical=True
+        )
         .not_valid_before(now - timedelta(minutes=1))
         .not_valid_after(now + timedelta(hours=1))
         .add_extension(
