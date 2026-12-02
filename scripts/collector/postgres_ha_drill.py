@@ -726,7 +726,9 @@ def main() -> int:
             ambiguous_total != 2
             or sum(row["eventId"] == ambiguous_event for row in ambiguous_rows) != 1
         ):
-            raise AssertionError("ambiguous commit retry did not preserve exactly one logical event")
+            raise AssertionError(
+                "ambiguous commit retry did not preserve exactly one logical event"
+            )
         report["cases"].append(
             {
                 "case": "postgres_commit_ack_response_loss_and_idempotent_retry",
@@ -963,8 +965,12 @@ def main() -> int:
                 "controller."
             ),
             (
-                "Ambiguous commit is simulated by discarding a successful store "
-                "return value; it does not cut a TCP response after server commit."
+                "The local TCP proxy drops the post-commit ReadyForQuery acknowledgement; "
+                "it does not simulate a broader WAN or client-to-primary partition."
+            ),
+            (
+                "The old primary is manually isolated and fenced; pg_rewind, old-primary "
+                "rejoin, and an automated fencing controller are not qualified."
             ),
             (
                 "The ASGI replicas use synthetic OIDC/JWKS credentials and the shared "
