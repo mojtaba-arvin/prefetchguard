@@ -620,6 +620,46 @@ def main() -> int:
             raise AssertionError("tenant B query returned an unexpected event set")
         if timed_call(storage_latencies, second.query, tenant_b, limit=10, offset=0)[1] != 1:
             raise AssertionError("second storage client could not read tenant B event")
+
+        reset_store = PostgresEventStore(
+            runtime_primary_dsn, pool_size=1, pool_timeout=1, initialize_schema=False
+        )
+        try:
+            reset_observed = False
+            try:
+                with reset_store._pool.connection() as connection:
+                    backend_pid = connection.execute(
+                        "SELECT pg_backend_pid()"
+                    ).fetchone()[0]
+                    with psycopg.connect(ADMIN_DSN) as administrator:
+                        administrator.execute(
+                            "SELECT pg_terminate_backend(%s)", (backend_pid,)
+                        )
+                    try:
+                        connection.execute("SELECT 1")
+                    except psycopg.OperationalError:
+                        reset_observed = True
+            except psycopg.OperationalError:
+                reset_observed = True
+            if not reset_observed:
+                raise AssertionError("terminated PostgreSQL backend did not reset its client")
+            recovered_rows, recovered_total = timed_call(
+                storage_latencies, reset_store.query, tenant_a, limit=10, offset=0
+            )
+            if recovered_total != 1 or recovered_rows[0]["eventId"] != event_a:
+                raise AssertionError("storage pool did not recover after backend reset")
+        finally:
+            reset_store.close()
+        report["cases"].append(
+            {
+                "case": "postgres_connection_termination_and_pool_recovery",
+                "result": "passed",
+                "terminated_backend": backend_pid,
+                "pool_size": 1,
+                "recovery_query": "passed",
+            }
+        )
+
         replication_started = time.monotonic()
         wait_for_replica()
         report["metrics"]["replication_catchup_seconds"].append(
