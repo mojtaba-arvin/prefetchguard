@@ -243,3 +243,24 @@ Expected post-cleanup inventory: exactly 20 refs (19 preserved branches + main).
 - Release tags are unchanged: `v1.0.0=5b4908b2ed336e00da29414ad7dabf60a3bec594`; `v1.0.0-rc.1=174d09ef4743829ae35726f61771b352d775363c`.
 - Added six exact-SHA superseded refs after content/ancestry review: the behind-only #211 report branch; closed #240/#256 implementation branches whose behavior is present in main; and closed replacement branches for PRs #269/#270/#274 whose final content is merged by PRs #271/#273/#275.
 - No branch refs have been deleted. The guarded owner-run command below this audit remains the only deletion path. It checks the full branch set, preflights all target SHAs and release tags, rechecks each SHA immediately before deletion, and verifies exactly 19 preserved refs + `main` afterward. Keep #142 open until the owner runs it and confirms the postconditions.
+
+
+## Final live revalidation after collector HA integration — 2026-12-02 21:05 UTC
+
+- All active PRs are resolved: PRs #282, #284, #285, and #286 are merged; the live open-PR count is zero.
+- Current `main`: `c9dc9de03c95dba4104002b6b3bea4db03231859`.
+- Live branch refs: 91. The complete live branch-name set exactly matches the committed manifest: 60 original cleanup candidates + 11 superseded temporary refs + 19 preserved legacy refs + protected `main`.
+- Revalidated every present deletion target by exact ref SHA: 71/71 match `expectedSha`. All 19 preserve refs exist. Seven previously absent refs remain absent. Zero missing refs, zero unexpected refs, zero SHA mismatches.
+- Release tags remain unchanged: `v1.0.0=5b4908b2ed336e00da29414ad7dabf60a3bec594`; `v1.0.0-rc.1=174d09ef4743829ae35726f61771b352d775363c`.
+- The new collector branches from PRs #279/#282/#284/#285/#286 have all been merged and auto-deleted. Their changes are on main; none is part of the 71 cleanup targets.
+- No branch refs have been deleted. This connected GitHub integration has no branch-ref deletion action.
+
+**Owner-run final action:** the existing guarded script is now eligible for execution from the repository root with authenticated `gh` and `jq`:
+
+~~~bash
+bash scripts/ops/cleanup-stale-branches.sh
+~~~
+
+It rechecks zero open PRs, the complete 91-ref inventory, all 71 exact target SHAs, and both release tags before asking for the literal confirmation `DELETE`. It rechecks each target SHA immediately before deletion, then verifies exactly 19 preserved refs + `main` remain and that main and release tags are unchanged. GitHub does not provide atomic compare-and-delete; the script minimizes but cannot eliminate the race between its final read and ref deletion.
+
+Expected post-cleanup inventory: exactly 20 refs. Do not close #142 until the owner runs the command and confirms the postconditions. This is repository maintenance only and does not authorize or establish external pilot readiness.
