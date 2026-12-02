@@ -1,5 +1,7 @@
 """Deployment configuration tests for the ASGI collector entrypoint."""
 
+import json
+import os
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -84,6 +86,56 @@ class AsgiDeploymentTests(unittest.TestCase):
                 client.close()
                 for handler in app.router.on_shutdown:
                     handler()
+
+    def test_asgi_shutdown_and_restart_preserve_acknowledged_events(self):
+        with tempfile.TemporaryDirectory() as directory:
+            settings = {
+                "PREFETCHGUARD_DB": str(Path(directory) / "events.sqlite3")
+            }
+            fixture_path = (
+                Path(__file__).resolve().parents[3]
+                / "schemas/decision/fixtures/valid/allow.json"
+            )
+            record = json.loads(fixture_path.read_text(encoding="utf-8"))
+            payload = {
+                "schemaVersion": "1.0.0",
+                "events": [
+                    {
+                        "eventId": "shutdown-durability-event",
+                        "decisionRecord": record,
+                    }
+                ],
+            }
+            token = "shutdown-durability-test-token"
+            headers = {"Authorization": f"Bearer {token}"}
+            with patch.dict(os.environ, {"PREFETCHGUARD_API_TOKEN": token}):
+                first_app = build_app(settings)
+                with TestClient(first_app) as client:
+                    ingested = client.post(
+                        "/v1/events:batch", headers=headers, json=payload
+                    )
+                    self.assertIn(ingested.status_code, (200, 207))
+                    self.assertEqual(
+                        [
+                            item["eventId"]
+                            for item in ingested.json()["accepted"]
+                        ],
+                        ["shutdown-durability-event"],
+                    )
+
+                # Exiting TestClient runs the ASGI shutdown handlers and closes
+                # the store. A fresh app instance models a clean restart.
+                restarted_app = build_app(settings)
+                with TestClient(restarted_app) as restarted_client:
+                    queried = restarted_client.get(
+                        "/v1/events?limit=10&offset=0", headers=headers
+                    )
+                    self.assertEqual(queried.status_code, 200)
+                    self.assertEqual(queried.json()["total"], 1)
+                    self.assertEqual(
+                        queried.json()["items"][0]["eventId"],
+                        "shutdown-durability-event",
+                    )
 
     def test_postgres_backend_is_explicit_and_uses_runtime_role(self):
         class FakePostgresRegistry:
