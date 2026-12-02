@@ -5,9 +5,12 @@ on:
     paths:
       - "services/collector/**"
       - "schemas/decision/**"
+      - "deploy/collector/postgres-ha/**"
+      - "scripts/collector/postgres_ha_drill.py"
+      - ".github/workflows/collector-postgres-conformance.yml"
       - ".github/workflows/collector-api-tests.yml"
   push:
-    branches: [main]
+    branches: ["**"]
     paths:
       - "services/collector/**"
       - "schemas/decision/**"
