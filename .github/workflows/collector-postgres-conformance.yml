@@ -63,6 +63,8 @@ jobs:
         qualification_attempt: [1, 2, 3]
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - name: Start disposable PostgreSQL primary and streaming standby
         run: docker compose -f deploy/collector/postgres-ha/compose.yaml up -d --wait
       - name: Capture resolved PostgreSQL image digest
@@ -78,7 +80,7 @@ jobs:
         env:
           PYTHONPATH: services/collector/src
           PREFETCHGUARD_HA_ARTIFACT_DIR: artifacts/postgres-ha
-          GITHUB_SHA: ${{ github.sha }}
+          GITHUB_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           QUALIFICATION_ATTEMPT: ${{ matrix.qualification_attempt }}
         run: python scripts/collector/postgres_ha_drill.py
       - name: Attach resolved image digest to evidence
