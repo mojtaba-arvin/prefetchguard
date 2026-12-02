@@ -444,6 +444,59 @@ def run_two_asgi_replicas(
                     f"replica B did not observe replica A write: {read_status} {read_body}"
                 )
 
+            concurrent_api_event = "event-" + uuid4().hex[:12]
+            concurrent_envelope = {
+                "schemaVersion": "1.0.0",
+                "events": [
+                    {
+                        "eventId": concurrent_api_event,
+                        "decisionRecord": record,
+                    }
+                ],
+            }
+
+            def concurrent_api_write(port: int):
+                return request_json(
+                    port,
+                    "/v1/events:batch",
+                    method="POST",
+                    payload=concurrent_envelope,
+                    token=token,
+                    tenant_id=tenant_id,
+                    latency_samples=api_latencies,
+                )
+
+            concurrent_api_ports = (ports[0], ports[1], ports[0], ports[1])
+            with ThreadPoolExecutor(max_workers=4) as executor:
+                concurrent_api_results = list(
+                    executor.map(concurrent_api_write, concurrent_api_ports)
+                )
+            if any(status != 200 for status, _ in concurrent_api_results):
+                raise AssertionError(
+                    f"concurrent ASGI writes failed: {concurrent_api_results}"
+                )
+            read_status, read_body = request_json(
+                ports[1],
+                "/v1/events",
+                token=token,
+                tenant_id=tenant_id,
+                latency_samples=api_latencies,
+            )
+            if read_status != 200 or read_body.get("total") != 2:
+                raise AssertionError(
+                    "concurrent writes across ASGI replicas did not converge to two logical events"
+                )
+            report["cases"].append(
+                {
+                    "case": "two_asgi_replicas_concurrent_duplicate_writes",
+                    "result": "passed",
+                    "replicas": 2,
+                    "concurrent_requests": len(concurrent_api_results),
+                    "unique_new_event_ids": 1,
+                    "logical_total_after": 2,
+                }
+            )
+
             if not registry.revoke_token(admin_principal, issuer, token_id):
                 raise AssertionError("grant registry did not revoke the active OIDC token")
             revoked_status, _ = request_json(
@@ -465,7 +518,7 @@ def run_two_asgi_replicas(
                 tenant_id=tenant_id,
                 latency_samples=api_latencies,
             )
-            if refreshed_status != 200 or refreshed_body.get("total") != 1:
+            if refreshed_status != 200 or refreshed_body.get("total") != 2:
                 raise AssertionError(
                     "fresh token with the shared tenant grant did not recover access"
                 )
@@ -477,7 +530,7 @@ def run_two_asgi_replicas(
                     tenant_id=tenant_id,
                     latency_samples=api_latencies,
                 )
-                if sample_status != 200 or sample_body.get("total") != 1:
+                if sample_status != 200 or sample_body.get("total") != 2:
                     raise AssertionError("replica B failed during repeated read sampling")
 
             sample_process_rss("repeated_reads")
@@ -491,7 +544,7 @@ def run_two_asgi_replicas(
                 tenant_id=tenant_id,
                 latency_samples=api_latencies,
             )
-            if surviving_status != 200 or surviving_body.get("total") != 1:
+            if surviving_status != 200 or surviving_body.get("total") != 2:
                 raise AssertionError("surviving replica did not remain available after peer drain")
 
             sample_process_rss("peer_drained")
@@ -511,7 +564,7 @@ def run_two_asgi_replicas(
                 tenant_id=tenant_id,
                 latency_samples=api_latencies,
             )
-            if restarted_status != 200 or restarted_body.get("total") != 1:
+            if restarted_status != 200 or restarted_body.get("total") != 2:
                 raise AssertionError(
                     "restarted replica did not recover shared grants and persisted state"
                 )
