@@ -83,7 +83,7 @@ class AsgiDeploymentTests(unittest.TestCase):
                 for handler in app.router.on_shutdown:
                     handler()
 
-    def test_postgres_grant_backend_is_explicit_and_uses_runtime_role_without_migration(self):
+    def test_postgres_backend_is_explicit_and_uses_runtime_role(self):
         class FakePostgresRegistry:
             def __init__(self, conninfo, **kwargs):
                 self.conninfo = conninfo
@@ -112,7 +112,9 @@ class AsgiDeploymentTests(unittest.TestCase):
             self.assertIsInstance(registry, FakePostgresRegistry)
             self.assertEqual(registry.kwargs["pool_size"], 3)
             self.assertFalse(registry.kwargs["initialize_schema"])
-            self.assertEqual(registry.conninfo, settings["PREFETCHGUARD_GRANTS_POSTGRES_DSN"])
+            self.assertEqual(
+                registry.conninfo, settings["PREFETCHGUARD_GRANTS_POSTGRES_DSN"]
+            )
             for handler in app.router.on_shutdown:
                 handler()
             self.assertTrue(registry.closed)
@@ -121,7 +123,9 @@ class AsgiDeploymentTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             settings = self._settings(directory)
             settings["PREFETCHGUARD_GRANTS_BACKEND"] = "postgres"
-            with self.assertRaisesRegex(RuntimeError, "requires PREFETCHGUARD_GRANTS_POSTGRES_DSN"):
+            with self.assertRaisesRegex(
+                RuntimeError, "requires PREFETCHGUARD_GRANTS_POSTGRES_DSN"
+            ):
                 build_app(settings)
 
     def test_unknown_grant_backend_fails_closed(self):
