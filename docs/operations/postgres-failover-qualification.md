@@ -64,7 +64,7 @@ Run each case at least three times from a fresh database snapshot. Preserve fail
 | Recovery / reconciliation | Passed for the synthetic acknowledged event set, idempotent retry, conflicting event ID, and persisted-state recovery |
 | Repeat run | Passed: three fresh attempts, each with disposable database volumes and separate raw reports |
 
-The reports include storage/API p50/p95/p99 latency, replication catch-up and failover-recovery durations, PostgreSQL connection counts, event-store pool statistics, PostgreSQL container CPU/memory/PID samples, ASGI RSS/CPU ticks, and harness CPU/RSS. These are small CI samples and are not representative capacity or soak evidence.
+The reports separate normal storage-operation and injected-fault latency summaries and include API p50/p95/p99 latency, replication catch-up and failover-recovery durations, PostgreSQL connection counts, event-store pool statistics, PostgreSQL container CPU/memory/PID samples, ASGI RSS/CPU ticks, and harness CPU/RSS. These are small CI samples and are not representative capacity or soak evidence.
 
 Remaining out of scope for this CI result: multi-host failure domains, automated fencing and old-primary rejoin, broad client-to-database/WAN partition beyond the local commit-ack proxy, external IdP trust/key rotation, managed failover, PITR/restore, target-filesystem behavior, and deployment-owned sustained capacity/soak. No zero-data-loss, RPO/RTO, SLA, HA, or production-readiness claim is supported.
 
