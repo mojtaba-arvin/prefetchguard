@@ -10,7 +10,7 @@ on:
       - ".github/workflows/collector-postgres-conformance.yml"
       - ".github/workflows/collector-api-tests.yml"
   push:
-    branches: ["**"]
+    branches: [main]
     paths:
       - "services/collector/**"
       - "schemas/decision/**"
