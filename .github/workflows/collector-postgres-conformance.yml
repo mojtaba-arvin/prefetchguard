@@ -16,6 +16,7 @@ on:
       - "services/collector/**"
       - "deploy/collector/postgres-ha/**"
       - "scripts/collector/postgres_ha_drill.py"
+      - "scripts/collector/postgres_commit_ack_proxy.py"
       - "scripts/collector/run_postgres_ha_qualification.sh"
       - ".github/workflows/collector-postgres-conformance.yml"
       - ".github/workflows/collector-postgres-ha.yml"
