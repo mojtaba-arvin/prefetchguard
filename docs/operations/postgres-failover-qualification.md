@@ -58,7 +58,7 @@ Run each case at least three times from a fresh database snapshot. Preserve fail
 | Primary restart | Partial: abrupt primary loss is tested; old-primary restart, rewind, and rejoin are not |
 | Promotion | Passed as a manual test procedure: standby promotion and recovery are exercised; no managed promotion controller is qualified |
 | Network partition | Partial: Docker-network isolation of the standby and old primary is tested, with manual old-primary fencing; no client-to-database TCP partition or automated fencing controller |
-| Ambiguous commit | Partial: a successful storage return is deliberately discarded and retried with the same tenant/event ID; the client TCP response is not cut after server commit |
+| Ambiguous commit | Passed: a local TCP proxy drops PostgreSQL's post-commit `ReadyForQuery`; the client observes a connection error, retry is idempotent, and exactly one logical event remains |
 | Pool exhaustion / slow query | Passed: bounded pool timeout and lock-contention statement timeout are exercised |
 | Replica restart / drain | Passed: one ASGI process is gracefully terminated and restarted while its peer remains available |
 | Recovery / reconciliation | Passed for the synthetic acknowledged event set, idempotent retry, conflicting event ID, and persisted-state recovery |
@@ -66,7 +66,7 @@ Run each case at least three times from a fresh database snapshot. Preserve fail
 
 The reports include storage/API p50/p95/p99 latency, replication catch-up and failover-recovery durations, PostgreSQL connection counts, event-store pool statistics, PostgreSQL container CPU/memory/PID samples, ASGI RSS/CPU ticks, and harness CPU/RSS. These are small CI samples and are not representative capacity or soak evidence.
 
-Remaining out of scope for this CI result: multi-host failure domains, automated fencing and old-primary rejoin, real client-to-database partition/ambiguous-commit response-loss injection, external IdP trust/key rotation, managed failover, PITR/restore, target-filesystem behavior, and deployment-owned sustained capacity/soak. No zero-data-loss, RPO/RTO, SLA, HA, or production-readiness claim is supported.
+Remaining out of scope for this CI result: multi-host failure domains, automated fencing and old-primary rejoin, broad client-to-database/WAN partition beyond the local commit-ack proxy, external IdP trust/key rotation, managed failover, PITR/restore, target-filesystem behavior, and deployment-owned sustained capacity/soak. No zero-data-loss, RPO/RTO, SLA, HA, or production-readiness claim is supported.
 
 ## Required measurements
 
