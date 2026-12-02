@@ -59,6 +59,7 @@ The runtime uses two separate database identities and two bounded pools. Configu
 | `PREFETCHGUARD_OIDC_ALGORITHMS` | Asymmetric signing allowlist | RS256 by default |
 | `PREFETCHGUARD_OIDC_ROLE_PERMISSIONS` | Deployment-owned role map | JSON mapping; never trust JWT role claims |
 | `PREFETCHGUARD_ADMIN_ENABLED` | Enable protected admin routes | `false`; only literal true/false accepted |
+| `PREFETCHGUARD_MAX_CONCURRENT_REQUESTS` | Per-process non-queueing HTTP admission cap | `16`; integer 1–256; defaults unchanged |
 
 Run schema initialization as a controlled, one-off migration step with the dedicated non-superuser migration role:
 
@@ -78,9 +79,9 @@ The serving process must use the runtime DSNs, separate non-owner/non-superuser/
 
 The deployment-wide database connection budget is:
 
-`replica_count × (event_pool_size + grants_pool_size) + migration/monitoring reserve`.
+`replica_count × workers_per_replica × (event_pool_size + grants_pool_size) + migration/monitoring reserve`.
 
-Keep the replica count and pool values within the database's reserved connection budget. The per-process admission cap is not a global host or database limit.
+Set `PREFETCHGUARD_MAX_CONCURRENT_REQUESTS` explicitly for each deployment (default 16, maximum 256 per process). The aggregate admission ceiling is at most `replica_count × workers_per_replica × max_concurrent_requests`, before reverse-proxy/server queues; it is not a distributed semaphore. Keep the replica count, worker count, and both pool sizes within the database and host resource budgets. SQLite-backed event or grant storage remains single-process/single-node and must not be shared across workers or hosts.
 
 ## 4. Identity, authorization, and tenant boundaries
 
