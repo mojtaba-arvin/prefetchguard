@@ -101,7 +101,9 @@ def build_app(environ: Mapping[str, str] | None = None) -> FastAPI:
             for item in settings.get("PREFETCHGUARD_OIDC_ALGORITHMS", "RS256").split(",")
             if item.strip()
         )
-        grants_backend = settings.get("PREFETCHGUARD_GRANTS_BACKEND", "sqlite").strip().lower()
+        grants_backend = (
+            settings.get("PREFETCHGUARD_GRANTS_BACKEND", "sqlite").strip().lower()
+        )
         if grants_backend == "sqlite":
             if settings.get("PREFETCHGUARD_GRANTS_POSTGRES_DSN"):
                 raise RuntimeError(
@@ -120,7 +122,9 @@ def build_app(environ: Mapping[str, str] | None = None) -> FastAPI:
                     "PostgreSQL grants backend requires PREFETCHGUARD_GRANTS_POSTGRES_DSN"
                 )
             try:
-                pool_size = int(settings.get("PREFETCHGUARD_GRANTS_POSTGRES_POOL_SIZE", "4"))
+                pool_size = int(
+                    settings.get("PREFETCHGUARD_GRANTS_POSTGRES_POOL_SIZE", "4")
+                )
                 pool_timeout = float(
                     settings.get("PREFETCHGUARD_GRANTS_POSTGRES_POOL_TIMEOUT_SECONDS", "1")
                 )
@@ -128,7 +132,9 @@ def build_app(environ: Mapping[str, str] | None = None) -> FastAPI:
                     settings.get("PREFETCHGUARD_GRANTS_POSTGRES_STATEMENT_TIMEOUT_MS", "3000")
                 )
             except ValueError as exc:
-                raise RuntimeError("invalid PostgreSQL grant-registry pool settings") from exc
+                raise RuntimeError(
+                    "invalid PostgreSQL grant-registry pool settings"
+                ) from exc
             registry = PostgresGrantRegistry(
                 postgres_dsn,
                 pool_size=pool_size,
