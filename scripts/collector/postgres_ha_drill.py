@@ -201,9 +201,7 @@ def process_resource_sample(pid: int) -> dict[str, int] | None:
     }
 
 
-def capture_database_snapshot(
-    report: dict, phase: str, dsn: str, stores: list
-) -> None:
+def capture_database_snapshot(report: dict, phase: str, dsn: str, stores: list) -> None:
     with psycopg.connect(dsn) as connection:
         connection_count = connection.execute(
             "SELECT COUNT(*) FROM pg_stat_activity "
@@ -348,9 +346,7 @@ def run_two_asgi_replicas(
                 if process.poll() is None:
                     sample = process_resource_sample(process.pid)
                     if sample is not None:
-                        rss_samples.append(
-                            {"phase": phase, "port": port, **sample}
-                        )
+                        rss_samples.append({"phase": phase, "port": port, **sample})
 
         def launch(port: int) -> subprocess.Popen:
             environment = os.environ.copy()
@@ -477,9 +473,7 @@ def run_two_asgi_replicas(
                     raise AssertionError("replica B failed during repeated read sampling")
 
             sample_process_rss("repeated_reads")
-            capture_database_snapshot(
-                report, "during_asgi_replicas", runtime_dsn, []
-            )
+            capture_database_snapshot(report, "during_asgi_replicas", runtime_dsn, [])
             processes[ports[0]].terminate()
             processes[ports[0]].wait(timeout=10)
             surviving_status, surviving_body = request_json(
@@ -628,9 +622,7 @@ def main() -> int:
             reset_observed = False
             try:
                 with reset_store._pool.connection() as connection:
-                    backend_pid = connection.execute(
-                        "SELECT pg_backend_pid()"
-                    ).fetchone()[0]
+                    backend_pid = connection.execute("SELECT pg_backend_pid()").fetchone()[0]
                     with psycopg.connect(ADMIN_DSN) as administrator:
                         terminated = administrator.execute(
                             "SELECT pg_terminate_backend(%s)", (backend_pid,)
@@ -879,9 +871,7 @@ def main() -> int:
         report["metrics"]["failover_recovery_seconds"] = round(
             time.monotonic() - failover_started, 3
         )
-        capture_database_snapshot(
-            report, "after_promotion", STANDBY_ADMIN_DSN, stores
-        )
+        capture_database_snapshot(report, "after_promotion", STANDBY_ADMIN_DSN, stores)
         report["cases"].append(
             {
                 "case": "post_promotion_recovery_idempotency_and_conflict_rejection",
