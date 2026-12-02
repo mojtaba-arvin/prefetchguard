@@ -41,6 +41,14 @@ jobs:
             --batch-size 10 \
             --concurrency 8 \
             --output artifacts/collector-capacity-extended-report.json
+      - name: Run multi-worker synthetic loopback benchmark
+        run: |
+          python services/collector/scripts/capacity_benchmark.py \\
+            --requests 1000 \\
+            --batch-size 10 \\
+            --concurrency 8 \\
+            --workers 2 \\
+            --output artifacts/collector-capacity-multi-worker-report.json
       - name: Upload benchmark reports
         if: always()
         uses: actions/upload-artifact@v4
