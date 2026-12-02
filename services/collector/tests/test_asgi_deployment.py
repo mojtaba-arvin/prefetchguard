@@ -116,10 +116,7 @@ class AsgiDeploymentTests(unittest.TestCase):
                     )
                     self.assertIn(ingested.status_code, (200, 207))
                     self.assertEqual(
-                        [
-                            item["eventId"]
-                            for item in ingested.json()["accepted"]
-                        ],
+                        ingested.json()["accepted"],
                         ["shutdown-durability-event"],
                     )
 
