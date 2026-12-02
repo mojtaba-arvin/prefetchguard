@@ -1,8 +1,9 @@
+import pathlib
+
 import yaml
-from pathlib import Path
 
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = pathlib.Path(__file__).resolve().parents[1]
 TEMPLATE_DIR = ROOT / "docs" / "operations" / "templates"
 TEMPLATES = {
     "postgres-ha-deployment-qualification.yaml": "postgres-ha",
