@@ -170,7 +170,9 @@ class PostgresGrantRegistryTests(unittest.TestCase):
         self.registry.grant_role(
             self.admin, ISSUER, SUBJECT, "tenant-a", "collector-reader"
         )
-        self.assertEqual(len(self.registry.resolve_grants(ISSUER, SUBJECT, TOKEN_ID)), 1)
+        self.assertEqual(
+            len(self.registry.resolve_grants(ISSUER, SUBJECT, TOKEN_ID)), 1
+        )
         self.assertTrue(self.registry.revoke_token(self.admin, ISSUER, TOKEN_ID))
         self.assertEqual(self.registry.resolve_grants(ISSUER, SUBJECT, TOKEN_ID), [])
         self.assertFalse(self.registry.revoke_token(self.admin, ISSUER, TOKEN_ID))
