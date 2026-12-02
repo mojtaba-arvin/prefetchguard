@@ -6,6 +6,7 @@ on:
       - "services/collector/**"
       - "deploy/collector/postgres-ha/**"
       - "scripts/collector/postgres_ha_drill.py"
+      - "scripts/collector/run_postgres_ha_qualification.sh"
       - ".github/workflows/collector-postgres-conformance.yml"
       - ".github/workflows/collector-postgres-ha.yml"
   push:
@@ -60,11 +61,7 @@ jobs:
   postgres-ha-fault-injection:
     name: postgres-ha-fault-injection-and-two-asgi-replicas
     runs-on: ubuntu-latest
-    timeout-minutes: 25
-    strategy:
-      fail-fast: false
-      matrix:
-        qualification_attempt: [1, 2, 3]
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:
@@ -76,20 +73,15 @@ jobs:
           test "$image_ref" != "<no value>"
           printf '%s\n' "$image_ref" | tee postgres-image-digest.txt
           echo "PREFETCHGUARD_POSTGRES_IMAGE=$image_ref" >> "$GITHUB_ENV"
-      - name: Start disposable PostgreSQL primary and streaming standby
-        run: docker compose -f deploy/collector/postgres-ha/compose.yaml up -d --wait
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - name: Install collector PostgreSQL dependencies
         run: python -m pip install -e "services/collector[postgres,test]"
-      - name: Run HA fault injection and two-replica ASGI drill
+      - name: Run three fresh HA fault-injection and two-replica ASGI drills
         env:
-          PYTHONPATH: services/collector/src
-          PREFETCHGUARD_HA_ARTIFACT_DIR: artifacts/postgres-ha
           GITHUB_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-          QUALIFICATION_ATTEMPT: ${{ matrix.qualification_attempt }}
-        run: python scripts/collector/postgres_ha_drill.py
+        run: bash scripts/collector/run_postgres_ha_qualification.sh
       - name: Attach resolved image digest to evidence
         if: always()
         run: |
@@ -101,7 +93,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: postgres-ha-drill-${{ github.sha }}-${{ matrix.qualification_attempt }}
+          name: postgres-ha-drill-${{ github.sha }}
           path: artifacts/postgres-ha/
           if-no-files-found: warn
           retention-days: 30
