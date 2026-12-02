@@ -566,6 +566,7 @@ def main() -> int:
         },
         "metrics": {
             "storage_operation_latency_ms": [],
+            "fault_injection_latency_ms": [],
             "api_request_latency_ms": [],
             "replication_catchup_seconds": [],
             "failover_recovery_seconds": None,
@@ -706,7 +707,9 @@ def main() -> int:
                 raise AssertionError(
                     "commit acknowledgement proxy did not interrupt the client write"
                 )
-            storage_latencies.append(round((time.perf_counter() - ambiguous_started) * 1000, 3))
+            report["metrics"]["fault_injection_latency_ms"].append(
+                round((time.perf_counter() - ambiguous_started) * 1000, 3)
+            )
             if not ack_proxy.wait_for_drop(timeout=5):
                 raise AssertionError("proxy did not drop the post-commit ReadyForQuery")
         finally:
@@ -750,7 +753,7 @@ def main() -> int:
                 try:
                     limited_pool.query(tenant_a, limit=1, offset=0)
                 except RuntimeError as exc:
-                    storage_latencies.append(
+                    report["metrics"]["fault_injection_latency_ms"].append(
                         round((time.perf_counter() - pool_fault_started) * 1000, 3)
                     )
                     if "unavailable" not in str(exc):
@@ -786,7 +789,7 @@ def main() -> int:
                     try:
                         locked_store.query(tenant_a, limit=1, offset=0)
                     except RuntimeError as exc:
-                        storage_latencies.append(
+                        report["metrics"]["fault_injection_latency_ms"].append(
                             round((time.perf_counter() - lock_fault_started) * 1000, 3)
                         )
                         if "unavailable" not in str(exc):
@@ -996,6 +999,9 @@ def main() -> int:
         report["elapsed_seconds"] = round(time.monotonic() - started, 3)
         report["metrics"]["storage_latency_summary_ms"] = latency_summary(
             report["metrics"]["storage_operation_latency_ms"]
+        )
+        report["metrics"]["fault_injection_latency_summary_ms"] = latency_summary(
+            report["metrics"]["fault_injection_latency_ms"]
         )
         report["metrics"]["api_latency_summary_ms"] = latency_summary(
             report["metrics"]["api_request_latency_ms"]
