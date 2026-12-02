@@ -388,6 +388,13 @@ class OidcPrincipalProviderTests(unittest.TestCase):
 
             release.set()
             self.assertTrue(finished.wait(timeout=1))
+            deadline = time.monotonic() + 1
+            slot_released = provider._grant_resolver_slots.acquire(blocking=False)
+            while not slot_released and time.monotonic() < deadline:
+                time.sleep(0.01)
+                slot_released = provider._grant_resolver_slots.acquire(blocking=False)
+            self.assertTrue(slot_released)
+            provider._grant_resolver_slots.release()
             third = client.get("/v1/events", headers=headers)
             self.assertEqual(third.status_code, 200)
             self.assertEqual(calls, 2)
