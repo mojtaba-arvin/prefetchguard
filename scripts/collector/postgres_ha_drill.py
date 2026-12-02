@@ -127,10 +127,13 @@ def main() -> int:
 
         compose("stop", "primary")
         compose("exec", "-T", "standby", "bash", "-ec", 'pg_ctl -D "$PGDATA" promote -w')
-        wait_until(
-            "standby promotion",
-            lambda: psycopg.connect(STANDBY_ADMIN_DSN).execute("SELECT NOT pg_is_in_recovery()").fetchone()[0],
-        )
+        def is_promoted() -> bool:
+            with psycopg.connect(STANDBY_ADMIN_DSN) as connection:
+                return connection.execute(
+                    "SELECT NOT pg_is_in_recovery()"
+                ).fetchone()[0]
+
+        wait_until("standby promotion", is_promoted)
         recovered_a = PostgresEventStore(runtime_standby_dsn, pool_size=2, pool_timeout=1, initialize_schema=False)
         recovered_b = PostgresEventStore(runtime_standby_dsn, pool_size=2, pool_timeout=1, initialize_schema=False)
         stores = [recovered_a, recovered_b]
