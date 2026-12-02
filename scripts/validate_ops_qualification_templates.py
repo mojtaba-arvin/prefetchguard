@@ -1,6 +1,5 @@
-from pathlib import Path
-
 import yaml
+from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -39,7 +38,10 @@ def validate_template(filename: str, expected_kind: str) -> None:
         ), filename
         assert record["recovery"]["restored_integrity_check"] == "not_run", filename
     else:
-        assert all(value == "not_run" for value in record["faults"].values()), filename
+        assert all(
+            value is False if isinstance(value, bool) else value == "not_run"
+            for value in record["faults"].values()
+        ), filename
         assert record["runs"][0]["result"] == "not_run", filename
 
 
