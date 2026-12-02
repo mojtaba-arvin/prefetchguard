@@ -14,6 +14,7 @@ import resource
 import signal
 import socket
 import statistics
+import threading
 import subprocess
 import sys
 import tempfile
@@ -53,13 +54,69 @@ def _wait_ready(base_url: str, process: subprocess.Popen, timeout: float = 20.0)
     raise TimeoutError(f"collector readiness timed out: {last_error}")
 
 
-def run_benchmark(request_count: int, batch_size: int, concurrency: int) -> dict:
+def _process_tree_pids(root_pid: int) -> set[int]:
+    """Return root and descendant PIDs on Linux; empty when /proc is unavailable."""
+    proc_root = Path("/proc")
+    if not proc_root.is_dir():
+        return set()
+    pending = [root_pid]
+    found: set[int] = set()
+    while pending:
+        pid = pending.pop()
+        if pid in found:
+            continue
+        found.add(pid)
+        children_file = proc_root / str(pid) / "task" / str(pid) / "children"
+        try:
+            pending.extend(int(value) for value in children_file.read_text().split())
+        except (OSError, ValueError):
+            continue
+    return found
+
+
+def _process_tree_rss_bytes(root_pid: int) -> int | None:
+    """Sum resident pages for the process tree; shared pages may be counted twice."""
+    pids = _process_tree_pids(root_pid)
+    if not pids:
+        return None
+    try:
+        page_size = os.sysconf("SC_PAGE_SIZE")
+    except (OSError, ValueError):
+        return None
+    total = 0
+    observed = False
+    for pid in pids:
+        try:
+            fields = (Path("/proc") / str(pid) / "statm").read_text().split()
+            if len(fields) >= 2:
+                total += int(fields[1]) * page_size
+                observed = True
+        except (OSError, ValueError):
+            continue
+    return total if observed else None
+
+
+def _sample_process_tree_rss(
+    root_pid: int, stop_event: threading.Event, peak: list[int]
+) -> None:
+    while not stop_event.is_set():
+        current = _process_tree_rss_bytes(root_pid)
+        if current is not None:
+            peak[0] = max(peak[0], current)
+        stop_event.wait(0.02)
+
+
+def run_benchmark(
+    request_count: int, batch_size: int, concurrency: int, workers: int = 1
+) -> dict:
     if not 1 <= request_count <= 10_000:
         raise ValueError("request_count must be between 1 and 10000")
     if not 1 <= batch_size <= 100:
         raise ValueError("batch_size must be between 1 and 100")
     if not 1 <= concurrency <= 64:
         raise ValueError("concurrency must be between 1 and 64")
+    if not 1 <= workers <= 8:
+        raise ValueError("workers must be between 1 and 8")
 
     fixture = json.loads(FIXTURE_PATH.read_text(encoding="utf-8"))
     with tempfile.TemporaryDirectory(prefix="prefetchguard-capacity-") as directory:
@@ -83,6 +140,8 @@ def run_benchmark(request_count: int, batch_size: int, concurrency: int) -> dict
             str(port),
             "--log-level",
             "error",
+            "--workers",
+            str(workers),
         ]
         process = subprocess.Popen(
             command,
@@ -93,6 +152,14 @@ def run_benchmark(request_count: int, batch_size: int, concurrency: int) -> dict
         )
         request_latencies = []
         completed_events = 0
+        peak_process_tree_rss = [0]
+        sampler_stop = threading.Event()
+        sampler = threading.Thread(
+            target=_sample_process_tree_rss,
+            args=(process.pid, sampler_stop, peak_process_tree_rss),
+            daemon=True,
+        )
+        sampler.start()
         try:
             _wait_ready(base_url, process)
             wall_started = time.perf_counter()
@@ -164,6 +231,8 @@ def run_benchmark(request_count: int, batch_size: int, concurrency: int) -> dict
                 except subprocess.TimeoutExpired:
                     process.kill()
                     process.wait(timeout=5)
+            sampler_stop.set()
+            sampler.join(timeout=2)
 
         if process.returncode != 0:
             raise RuntimeError(f"collector did not shut down cleanly: {process.returncode}")
@@ -186,7 +255,11 @@ def run_benchmark(request_count: int, batch_size: int, concurrency: int) -> dict
                 "python": sys.version,
                 "platform": platform.platform(),
                 "sqlite": __import__("sqlite3").sqlite_version,
-                "commit": os.environ.get("GITHUB_SHA", "not-provided"),
+                "commit": os.environ.get(
+                    "PREFETCHGUARD_BENCHMARK_HEAD_SHA",
+                    os.environ.get("GITHUB_SHA", "not-provided"),
+                ),
+                "workflowCommit": os.environ.get("GITHUB_SHA", "not-provided"),
                 "runner": os.environ.get("RUNNER_OS", "local"),
             },
             "workload": {
@@ -194,6 +267,7 @@ def run_benchmark(request_count: int, batch_size: int, concurrency: int) -> dict
                 "requests": request_count,
                 "batchSize": batch_size,
                 "concurrency": concurrency,
+                "workers": workers,
                 "requestedEvents": request_count * batch_size,
             },
             "results": {
@@ -211,11 +285,21 @@ def run_benchmark(request_count: int, batch_size: int, concurrency: int) -> dict
                 },
                 "childMaxRssRaw": max_rss,
                 "childMaxRssUnit": "KiB on Linux; platform-dependent elsewhere",
+                "processTreePeakRssBytes": peak_process_tree_rss[0] or None,
+                "processTreeRssMethod": (
+                    "sum of resident pages for Uvicorn parent and descendants; "
+                    "shared pages may be counted more than once"
+                    if peak_process_tree_rss[0]
+                    else "unavailable (requires Linux /proc)"
+                ),
                 "serverExitCode": process.returncode,
             },
             "limitations": [
                 "Synthetic workload and ephemeral CI runner only.",
-                "One Uvicorn process and one local SQLite file; no HA or multi-process claim.",
+                "One host and one local SQLite file; worker count is reported, but "
+                "this is not multi-node or HA evidence.",
+                "Process-tree RSS sums per-process resident pages and may double-count "
+                "shared pages; it is not cgroup memory.",
                 "Latency includes loopback HTTP and client overhead.",
                 "No disk-full, network partition, cross-process contention, or long-duration soak test.",
                 "No SLA, RPO/RTO, or production-readiness claim.",
@@ -228,9 +312,14 @@ def main() -> None:
     parser.add_argument("--requests", type=int, default=100)
     parser.add_argument("--batch-size", type=int, default=10)
     parser.add_argument("--concurrency", type=int, default=8)
-    parser.add_argument("--output", type=Path, default=Path("collector-capacity-report.json"))
+    parser.add_argument("--workers", type=int, default=1)
+    parser.add_argument(
+        "--output", type=Path, default=Path("collector-capacity-report.json")
+    )
     args = parser.parse_args()
-    report = run_benchmark(args.requests, args.batch_size, args.concurrency)
+    report = run_benchmark(
+        args.requests, args.batch_size, args.concurrency, args.workers
+    )
     args.output.write_text(
         json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8"
     )
