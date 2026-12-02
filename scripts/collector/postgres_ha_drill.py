@@ -327,7 +327,18 @@ def run_two_asgi_replicas(runtime_dsn: str, event_id: str, record: dict) -> None
             return token, token_id
 
         processes: dict[int, subprocess.Popen] = {}
+        api_latencies: list[float] = []
+        rss_samples: list[dict[str, int | str]] = []
         ports = (58081, 58082)
+
+        def sample_process_rss(phase: str) -> None:
+            for port, process in processes.items():
+                if process.poll() is None:
+                    rss = process_rss_kib(process.pid)
+                    if rss is not None:
+                        rss_samples.append(
+                            {"phase": phase, "port": port, "rss_kib": rss}
+                        )
 
         def launch(port: int) -> subprocess.Popen:
             environment = os.environ.copy()
@@ -389,6 +400,7 @@ def run_two_asgi_replicas(runtime_dsn: str, event_id: str, record: dict) -> None
                     timeout=60,
                 )
 
+            sample_process_rss("both_replicas_ready")
             envelope = {
                 "schemaVersion": "1.0.0",
                 "events": [{"eventId": event_id, "decisionRecord": record}],
@@ -400,11 +412,16 @@ def run_two_asgi_replicas(runtime_dsn: str, event_id: str, record: dict) -> None
                 payload=envelope,
                 token=token,
                 tenant_id=tenant_id,
+                latency_samples=api_latencies,
             )
             if write_status != 200 or event_id not in write_body.get("accepted", []):
                 raise AssertionError(f"replica A failed to ingest: {write_status} {write_body}")
             read_status, read_body = request_json(
-                ports[1], "/v1/events", token=token, tenant_id=tenant_id
+                ports[1],
+                "/v1/events",
+                token=token,
+                tenant_id=tenant_id,
+                latency_samples=api_latencies,
             )
             if read_status != 200 or read_body.get("total") != 1:
                 raise AssertionError(
@@ -414,7 +431,11 @@ def run_two_asgi_replicas(runtime_dsn: str, event_id: str, record: dict) -> None
             if not registry.revoke_token(admin_principal, issuer, token_id):
                 raise AssertionError("grant registry did not revoke the active OIDC token")
             revoked_status, _ = request_json(
-                ports[1], "/v1/events", token=token, tenant_id=tenant_id
+                ports[1],
+                "/v1/events",
+                token=token,
+                tenant_id=tenant_id,
+                latency_samples=api_latencies,
             )
             if revoked_status != 401:
                 raise AssertionError(
@@ -426,12 +447,24 @@ def run_two_asgi_replicas(runtime_dsn: str, event_id: str, record: dict) -> None
                 "/v1/events",
                 token=refreshed_token,
                 tenant_id=tenant_id,
+                latency_samples=api_latencies,
             )
             if refreshed_status != 200 or refreshed_body.get("total") != 1:
                 raise AssertionError(
                     "fresh token with the shared tenant grant did not recover access"
                 )
+            for _ in range(20):
+                sample_status, sample_body = request_json(
+                    ports[1],
+                    "/v1/events",
+                    token=refreshed_token,
+                    tenant_id=tenant_id,
+                    latency_samples=api_latencies,
+                )
+                if sample_status != 200 or sample_body.get("total") != 1:
+                    raise AssertionError("replica B failed during repeated read sampling")
 
+            sample_process_rss("repeated_reads")
             processes[ports[0]].terminate()
             processes[ports[0]].wait(timeout=10)
             surviving_status, surviving_body = request_json(
@@ -439,10 +472,12 @@ def run_two_asgi_replicas(runtime_dsn: str, event_id: str, record: dict) -> None
                 "/v1/events",
                 token=refreshed_token,
                 tenant_id=tenant_id,
+                latency_samples=api_latencies,
             )
             if surviving_status != 200 or surviving_body.get("total") != 1:
                 raise AssertionError("surviving replica did not remain available after peer drain")
 
+            sample_process_rss("peer_drained")
             processes[ports[0]] = launch(ports[0])
             wait_until(
                 "restarted OIDC/PostgreSQL ASGI replica readiness",
@@ -457,11 +492,17 @@ def run_two_asgi_replicas(runtime_dsn: str, event_id: str, record: dict) -> None
                 "/v1/events",
                 token=refreshed_token,
                 tenant_id=tenant_id,
+                latency_samples=api_latencies,
             )
             if restarted_status != 200 or restarted_body.get("total") != 1:
                 raise AssertionError(
                     "restarted replica did not recover shared grants and persisted state"
                 )
+            sample_process_rss("after_restart")
+            return {
+                "api_request_latency_ms": api_latencies,
+                "asgi_process_rss_samples": rss_samples,
+            }
         finally:
             for process in processes.values():
                 if process.poll() is None:
@@ -765,7 +806,10 @@ def main() -> int:
         )
 
         multi_replica_event = "event-" + uuid4().hex[:12]
-        run_two_asgi_replicas(runtime_standby_dsn, multi_replica_event, record)
+        replica_metrics = run_two_asgi_replicas(
+            runtime_standby_dsn, multi_replica_event, record
+        )
+        report["metrics"].update(replica_metrics)
         report["cases"].append(
             {
                 "case": "two_independent_asgi_replicas_share_promoted_storage",
