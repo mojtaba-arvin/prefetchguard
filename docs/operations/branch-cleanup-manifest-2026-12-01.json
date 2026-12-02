@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
   "repository": "mojtaba-arvin/prefetchguard",
-  "snapshotAt": "2026-12-01T22:48:00+04:00",
-  "snapshotMainSha": "aa493b7f3c2abb231115f09cbf29e50519d49a50",
+  "snapshotAt": "2026-12-02T11:38:00+04:00",
+  "snapshotMainSha": "b5e552a003e91e5a178b1aba2610fad1a64d6b7f",
   "inventory": {
-    "branchRefs": 85,
+    "branchRefs": 91,
     "cleanupCandidatesPresent": 60,
     "previouslyAbsentCandidates": 7,
     "preservedLegacyBranches": 19,
-    "supersededTemporaryBranches": 5,
+    "supersededTemporaryBranches": 11,
     "protectedMain": true
   },
   "releaseTags": {
@@ -443,12 +443,6 @@
       "source": "Closed PR #186 branch; its Git tree is identical to merged PR #187 head tree e0f88b346cff6ed1efa5eae80ef3056fcb3821ac"
     },
     {
-      "ref": "feat/issue-199-tenant-archive-export",
-      "expectedSha": "1cc30273a9478293cf9ec5bd5d6664b298f8d012",
-      "proof": "superseded-pr-branch",
-      "source": "Closed PR #204 superseded by merged PR #206; all 7 archive tests, all 38 old storage/auth class/method symbols, and all 13 old README headings are present on main; PR #212 adds tombstone propagation. Compare main...branch is diverged (15 ahead/34 behind), but the branch contains no unique archive implementation or test surface."
-    },
-    {
       "ref": "ci/issue-211-recovery-drill-workflow",
       "expectedSha": "2ec633560a5b040e2fb6ee3742feb1b42244e8a3",
       "proof": "superseded-temporary-branch",
@@ -461,10 +455,52 @@
       "source": "Closed PR #231 without merge because its history contained a nonconforming commit subject. Its only changes are the branch-cleanup manifest and audit; those exact file contents are copied into replacement PR #234."
     },
     {
+      "ref": "docs/issue-211-hosted-recovery-report",
+      "expectedSha": "fba58fed27f7fbf8333c981ea12b387807c40a12",
+      "proof": "superseded-temporary-branch",
+      "source": "Closed issue #211 report branch; compare main...branch shows 0 commits ahead / 54 behind. The branch tip is an ancestor of main and contains no unique commits."
+    },
+    {
       "ref": "docs/issue-241-ha-storage-architecture",
       "expectedSha": "6e8b542ea054c72b60001b11018fd3f4f8011122",
       "proof": "superseded-closed-pr-branch",
       "source": "Closed PR #242 was recreated as merged PR #244 with lowercase Conventional Commit subjects. The exact ADR-010 blob SHA b11443d02a6bebac868ea48425760743d94062fb and architecture-decisions.md blob SHA f7dd198b5935af8eab6f7736917ee35d8c373cf3 match main; this branch contains no unique file content."
+    },
+    {
+      "ref": "docs/issue-241-postgres-prototype-status",
+      "expectedSha": "04a827553d1d3e3d167e33ce1448b780cee25197",
+      "proof": "superseded-closed-pr-branch",
+      "source": "Closed PR #270 was recreated as merged PR #273. The ADR-010 file blob is identical to current main; this branch contains no unique file content."
+    },
+    {
+      "ref": "feat/issue-199-tenant-archive-export",
+      "expectedSha": "1cc30273a9478293cf9ec5bd5d6664b298f8d012",
+      "proof": "superseded-pr-branch",
+      "source": "Closed PR #204 superseded by merged PR #206; all 7 archive tests, all 38 old storage/auth class/method symbols, and all 13 old README headings are present on main; PR #212 adds tombstone propagation. Compare main...branch is diverged (15 ahead/34 behind), but the branch contains no unique archive implementation or test surface."
+    },
+    {
+      "ref": "feat/issue-240-oidc-admin-deployment",
+      "expectedSha": "84279c7b5f478071a2e3f6352b4166f6d791c999",
+      "proof": "superseded-closed-pr-branch",
+      "source": "Issue #240 is closed as completed. README is blob-identical to main; current ASGI includes the SQLite admin path plus PostgreSQL backend selection and shutdown handling; main tests cover the same admin routes. The older ASGI implementation is fully superseded."
+    },
+    {
+      "ref": "feat/issue-256-offline-breakglass-admin",
+      "expectedSha": "c56a66582d2090e8aaeb7637f828cc8ac27e2693",
+      "proof": "superseded-closed-pr-branch",
+      "source": "Issue #256 is closed as completed by merged PR #257. recovery.py is blob-identical; current admin/grant-registry logic and tests preserve the same break-glass constraints and audit semantics with later formatting and additional tests."
+    },
+    {
+      "ref": "test/issue-266-asgi-shutdown-durability",
+      "expectedSha": "f36c4d8a52cdfe0ec8b0828140f3a9516930e8c7",
+      "proof": "superseded-closed-pr-branch",
+      "source": "Closed PR #274 was recreated as merged PR #275. Documentation is identical to main; the only stale test difference is the rejected string-indexing assertion, corrected in merged PR #275. No unique implementation remains."
+    },
+    {
+      "ref": "test/issue-266-multi-worker-capacity",
+      "expectedSha": "15e67bbe3bb9fd2db988f48ea56518788eb5a881",
+      "proof": "superseded-closed-pr-branch",
+      "source": "Closed PR #269 was recreated as merged PR #271. All three changed file blobs (capacity benchmark, workflow, and operations doc) are identical to current main."
     }
   ]
 }
