@@ -23,10 +23,15 @@ class OperationalQualificationTemplateTests(unittest.TestCase):
                 self.assertEqual(record["qualification"]["status"], "not_authorized")
                 self.assertEqual(record["qualification"]["decision"], "not_run")
                 self.assertFalse(record["authorization"]["operator_approval_recorded"])
-                self.assertTrue(record["workload"]["synthetic_only"] if expected_kind != "postgres-ha" else record["workload"]["dataset_is_synthetic"])
 
-                claims = record["claims"]
-                self.assertTrue(all(value is False for value in claims.values()))
+                workload = record["workload"]
+                synthetic_only = (
+                    workload["dataset_is_synthetic"]
+                    if expected_kind == "postgres-ha"
+                    else workload["synthetic_only"]
+                )
+                self.assertTrue(synthetic_only)
+                self.assertTrue(all(value is False for value in record["claims"].values()))
 
                 if expected_kind == "postgres-ha":
                     self.assertGreaterEqual(len(record["repetitions"]), 3)
@@ -34,8 +39,10 @@ class OperationalQualificationTemplateTests(unittest.TestCase):
                         all(case["outcome"] == "not_run" for case in record["fault_matrix"])
                     )
                 elif expected_kind == "sqlite-filesystem":
-                    self.assertTrue(all(value["outcome"] == "not_run" for value in record["faults"].values()))
-                    self.assertFalse(record["recovery"]["restored_integrity_check"] == "ok")
+                    self.assertTrue(
+                        all(value["outcome"] == "not_run" for value in record["faults"].values())
+                    )
+                    self.assertEqual(record["recovery"]["restored_integrity_check"], "not_run")
                 else:
                     self.assertTrue(all(value == "not_run" for value in record["faults"].values()))
                     self.assertEqual(record["runs"][0]["result"], "not_run")
