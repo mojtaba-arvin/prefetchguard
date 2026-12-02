@@ -32,6 +32,27 @@ def _enabled(value: str | None) -> bool:
     return normalized == "true"
 
 
+def _positive_limit(
+    settings: Mapping[str, str],
+    name: str,
+    *,
+    default: int,
+    maximum: int,
+) -> int:
+    raw = settings.get(name)
+    if raw is None:
+        return default
+    try:
+        value = int(raw)
+    except ValueError as exc:
+        raise RuntimeError(
+            f"{name} must be an integer between 1 and {maximum}"
+        ) from exc
+    if not 1 <= value <= maximum:
+        raise RuntimeError(f"{name} must be an integer between 1 and {maximum}")
+    return value
+
+
 def _role_permissions(raw: str) -> dict[str, set[str]]:
     try:
         value: Any = json.loads(raw)
@@ -66,6 +87,12 @@ def build_app(environ: Mapping[str, str] | None = None) -> FastAPI:
     the fixed-local-tenant bearer-token deployment.
     """
     settings = os.environ if environ is None else environ
+    max_concurrent_requests = _positive_limit(
+        settings,
+        "PREFETCHGUARD_MAX_CONCURRENT_REQUESTS",
+        default=16,
+        maximum=256,
+    )
     admin_enabled = _enabled(settings.get("PREFETCHGUARD_ADMIN_ENABLED"))
     configured_oidc = [key for key in _OIDC_KEYS if settings.get(key)]
     if configured_oidc and len(configured_oidc) != len(_OIDC_KEYS):
@@ -117,7 +144,11 @@ def build_app(environ: Mapping[str, str] | None = None) -> FastAPI:
         if admin_enabled:
             storage.close()
             raise RuntimeError("admin API cannot use local bearer-token authentication")
-        application = create_app(storage, auth_hook=_environment_auth)
+        application = create_app(
+            storage,
+            auth_hook=_environment_auth,
+            max_concurrent_requests=max_concurrent_requests,
+        )
         application.router.on_shutdown.append(storage.close)
         return application
 
@@ -210,6 +241,7 @@ def build_app(environ: Mapping[str, str] | None = None) -> FastAPI:
             auth_hook=provider,
             grant_registry=registry,
             admin_enabled=admin_enabled,
+            max_concurrent_requests=max_concurrent_requests,
         )
         application.router.on_shutdown.append(registry.close)
         application.router.on_shutdown.append(storage.close)

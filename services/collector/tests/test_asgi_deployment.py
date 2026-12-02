@@ -15,6 +15,14 @@ from prefetchguard_collector.asgi import build_app
 
 
 class AsgiDeploymentTests(unittest.TestCase):
+    def _admission_limit(self, app) -> int:
+        middleware = next(
+            item
+            for item in app.user_middleware
+            if item.cls.__name__ == "_RequestAdmissionMiddleware"
+        )
+        return middleware.kwargs["max_concurrent_requests"]
+
     def _settings(self, directory: str) -> dict[str, str]:
         root = Path(directory)
         return {
@@ -41,10 +49,43 @@ class AsgiDeploymentTests(unittest.TestCase):
                 self.assertEqual(response.json()["detail"]["code"], "admin_not_enabled")
                 self.assertFalse(app.state.admin_enabled)
                 self.assertIsInstance(app.state.storage, SQLiteEventStore)
+                self.assertEqual(self._admission_limit(app), 16)
             finally:
                 client.close()
                 for handler in app.router.on_shutdown:
                     handler()
+
+    def test_configured_admission_limit_is_applied_to_local_profile(self):
+        with tempfile.TemporaryDirectory() as directory:
+            settings = {
+                "PREFETCHGUARD_DB": str(Path(directory) / "events.sqlite3"),
+                "PREFETCHGUARD_MAX_CONCURRENT_REQUESTS": "32",
+            }
+            app = build_app(settings)
+            try:
+                self.assertEqual(self._admission_limit(app), 32)
+            finally:
+                for handler in app.router.on_shutdown:
+                    handler()
+
+    def test_configured_admission_limit_is_applied_to_oidc_profile(self):
+        with tempfile.TemporaryDirectory() as directory:
+            settings = self._settings(directory)
+            settings["PREFETCHGUARD_MAX_CONCURRENT_REQUESTS"] = "64"
+            app = build_app(settings)
+            try:
+                self.assertEqual(self._admission_limit(app), 64)
+            finally:
+                for handler in app.router.on_shutdown:
+                    handler()
+
+    def test_admission_limit_rejects_invalid_values_before_opening_storage(self):
+        for value in ("invalid", "1.5", "0", "-1", "257"):
+            with self.subTest(value=value):
+                with self.assertRaisesRegex(
+                    RuntimeError, "PREFETCHGUARD_MAX_CONCURRENT_REQUESTS"
+                ):
+                    build_app({"PREFETCHGUARD_MAX_CONCURRENT_REQUESTS": value})
 
     def test_admin_requires_complete_oidc_configuration(self):
         with self.assertRaisesRegex(RuntimeError, "complete OIDC"):
