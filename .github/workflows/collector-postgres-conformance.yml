@@ -65,12 +65,15 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Pull and pin PostgreSQL image digest
+        run: |
+          docker pull postgres:16
+          digest="$(docker image inspect postgres:16 --format '{{index .RepoDigests 0}}')"
+          test -n "$digest"
+          printf '%s\\n' "$digest" | tee postgres-image-digest.txt
+          echo "PREFETCHGUARD_POSTGRES_IMAGE=postgres@$digest" >> "$GITHUB_ENV"
       - name: Start disposable PostgreSQL primary and streaming standby
         run: docker compose -f deploy/collector/postgres-ha/compose.yaml up -d --wait
-      - name: Capture resolved PostgreSQL image digest
-        run: |
-          docker image inspect postgres:16 --format '{{index .RepoDigests 0}}' \
-            | tee postgres-image-digest.txt
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
