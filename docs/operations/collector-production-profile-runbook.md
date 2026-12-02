@@ -67,7 +67,14 @@ PREFETCHGUARD_POSTGRES_MIGRATION_DSN="$MIGRATION_DSN" \
   python -m prefetchguard_collector.migrate_events
 ```
 
-The serving process must use the runtime DSNs, separate non-owner/non-superuser/non-`BYPASSRLS` roles, and schema initialization disabled. Never pass the migration DSN to the service. Configure TLS with certificate verification for remote databases. Apply the corresponding separately documented grant-registry migration before starting replicas. Do not assume a schema migration on the event database also migrates the grant registry.
+Run the grant-registry schema migration separately with its own migration role before starting replicas:
+
+```sh
+PREFETCHGUARD_GRANTS_POSTGRES_MIGRATION_DSN="$GRANTS_MIGRATION_DSN" \
+  python -m prefetchguard_collector.migrate_grants
+```
+
+The serving process must use the runtime DSNs, separate non-owner/non-superuser/non-`BYPASSRLS` roles, and schema initialization disabled. Never pass either migration DSN to the service. Configure TLS with certificate verification for remote databases. Do not assume a schema migration on the event database also migrates the grant registry.
 
 The deployment-wide database connection budget is:
 
