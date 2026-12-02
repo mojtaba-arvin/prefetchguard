@@ -8,6 +8,7 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 
 from prefetchguard_collector import SQLiteGrantRegistry
+from prefetchguard_collector.storage import SQLiteEventStore
 from prefetchguard_collector.asgi import build_app
 
 
@@ -37,6 +38,7 @@ class AsgiDeploymentTests(unittest.TestCase):
                 self.assertEqual(response.status_code, 404)
                 self.assertEqual(response.json()["detail"]["code"], "admin_not_enabled")
                 self.assertFalse(app.state.admin_enabled)
+                self.assertIsInstance(app.state.storage, SQLiteEventStore)
             finally:
                 client.close()
                 for handler in app.router.on_shutdown:
@@ -134,6 +136,76 @@ class AsgiDeploymentTests(unittest.TestCase):
             settings["PREFETCHGUARD_GRANTS_BACKEND"] = "remote"
             with self.assertRaisesRegex(RuntimeError, "must be sqlite or postgres"):
                 build_app(settings)
+
+
+    def test_postgres_event_storage_is_explicit_and_uses_runtime_role(self):
+        class FakePostgresStore:
+            tenant_scoped = True
+
+            def __init__(self, conninfo, **kwargs):
+                self.conninfo = conninfo
+                self.kwargs = kwargs
+                self.closed = False
+
+            def health(self):
+                return True
+
+            def close(self):
+                self.closed = True
+
+            def put(self, tenant_id, event_id, record):
+                return True
+
+            def query(self, tenant_id, *, limit, offset, policy_id=None, decision_result=None):
+                return [], 0
+
+        with tempfile.TemporaryDirectory() as directory:
+            settings = {
+                "PREFETCHGUARD_STORAGE_BACKEND": "postgres",
+                "PREFETCHGUARD_POSTGRES_DSN": (
+                    "postgresql://runtime-role@db.example.test/prefetchguard"
+                ),
+                "PREFETCHGUARD_POSTGRES_POOL_SIZE": "2",
+            }
+            with patch(
+                "prefetchguard_collector.asgi.PostgresEventStore",
+                FakePostgresStore,
+            ):
+                app = build_app(settings)
+            storage = app.state.storage
+            self.assertIsInstance(storage, FakePostgresStore)
+            self.assertEqual(storage.kwargs["pool_size"], 2)
+            self.assertFalse(storage.kwargs["initialize_schema"])
+            self.assertEqual(storage.conninfo, settings["PREFETCHGUARD_POSTGRES_DSN"])
+            for handler in app.router.on_shutdown:
+                handler()
+            self.assertTrue(storage.closed)
+
+    def test_postgres_event_storage_requires_a_runtime_dsn(self):
+        with self.assertRaisesRegex(
+            RuntimeError, "requires PREFETCHGUARD_POSTGRES_DSN"
+        ):
+            build_app({"PREFETCHGUARD_STORAGE_BACKEND": "postgres"})
+
+    def test_sqlite_event_storage_rejects_an_unused_postgres_dsn(self):
+        with self.assertRaisesRegex(
+            RuntimeError, "requires PREFETCHGUARD_STORAGE_BACKEND=postgres"
+        ):
+            build_app(
+                {
+                    "PREFETCHGUARD_STORAGE_BACKEND": "sqlite",
+                    "PREFETCHGUARD_POSTGRES_DSN": (
+                        "postgresql://runtime-role@db.example.test/prefetchguard"
+                    ),
+                }
+            )
+
+    def test_unknown_event_storage_backend_fails_closed(self):
+        with self.assertRaisesRegex(
+            RuntimeError, "must be sqlite or postgres"
+        ):
+            build_app({"PREFETCHGUARD_STORAGE_BACKEND": "remote"})
+
 
 
 if __name__ == "__main__":

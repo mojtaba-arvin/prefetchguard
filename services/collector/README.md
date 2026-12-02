@@ -421,7 +421,7 @@ from prefetchguard_collector import PostgresEventStore, create_app
 
 # Run only in a controlled migration step with the non-superuser schema owner.
 migration_store = PostgresEventStore(
-    os.environ["PREFETCHGUARD_POSTGRES_MIGRATOR_DSN"],
+    os.environ["PREFETCHGUARD_POSTGRES_MIGRATION_DSN"],
     initialize_schema=True,
 )
 migration_store.close()
@@ -440,3 +440,27 @@ app = create_app(store, auth_hook=deployment_auth_provider)
 The database connection budget is multiplicative: `replica_count × pool_size`, plus migration/monitoring/administrative connections. Set the pool size from a deployment-wide budget before increasing replicas. Pool exhaustion and database errors fail the collector operation with a retryable storage-unavailable response; clients must retry with the same tenant-scoped event ID. The first prototype is single-region/single-writer and sends reads to the primary.
 
 **Important limitations:** this is an event-store prototype, not a complete HA deployment profile. The OIDC grant/revocation registry is still SQLite-backed, so multiple API replicas must not be enabled with the current authentication/control-plane wiring. PostgreSQL primary failover, network partitions, ambiguous commit behavior, multi-node restart, PITR, migration rollback, and representative resource measurements remain unqualified. Do not use shared SQLite mounts, claim HA/SLA/RPO/RTO, or switch production traffic based only on the CI conformance workflow. These remaining workstreams are tracked under #241 and its linked follow-ups.
+
+
+## ASGI PostgreSQL event-store deployment
+
+The environment-configured ASGI entrypoint keeps SQLite as its default. To opt in to the PostgreSQL event store, install the PostgreSQL extra and set:
+
+```sh
+PREFETCHGUARD_STORAGE_BACKEND=postgres
+PREFETCHGUARD_POSTGRES_DSN=postgresql://<runtime-role>@<database-host>/<database>
+PREFETCHGUARD_POSTGRES_POOL_SIZE=4
+PREFETCHGUARD_POSTGRES_POOL_TIMEOUT_SECONDS=1
+PREFETCHGUARD_POSTGRES_STATEMENT_TIMEOUT_MS=5000
+```
+
+Run the one-off schema migration separately with the dedicated migration role before starting the service:
+
+```sh
+PREFETCHGUARD_POSTGRES_MIGRATION_DSN=postgresql://<migration-role>@<database-host>/<database> \
+  python -m prefetchguard_collector.migrate_events
+```
+
+The ASGI runtime uses only `PREFETCHGUARD_POSTGRES_DSN` and always opens the store with schema initialization disabled. Never give the serving process the migration role. Keep credentials in the deployment secret manager; the examples above are placeholders and must use TLS/verified CA settings for remote databases.
+
+This selection changes only event storage. SQLite remains the default and existing local deployments are unchanged. Backend selection and a single PostgreSQL conformance service do not establish primary/standby failover, multi-replica recovery, ambiguous-commit behavior, PITR, an SLA, RPO/RTO, or production readiness. See #241 and #262 for the separate architecture and failover qualification; do not enable multiple API replicas until those gates have evidence.
