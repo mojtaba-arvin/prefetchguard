@@ -37,6 +37,7 @@ if [[ "$actual_before" != "$expected_before" ]]; then
 fi
 
 target_count="$(jq '[.candidates[], .supersededBranches[]] | length' "$manifest")"
+preserve_count="$(jq '.preserve | length' "$manifest")"
 main_before="$(gh api "repos/$repo/git/ref/heads/main" --jq '.object.sha')"
 
 while IFS=$'\t' read -r tag expected; do
@@ -55,7 +56,7 @@ while IFS=$'\t' read -r branch expected; do
   fi
 done < <(jq -r '.candidates[], .supersededBranches[] | [.ref, .expectedSha] | @tsv' "$manifest")
 
-printf 'Preflight passed: %s exact-SHA targets; 19 preserved branches; main=%s\n' "$target_count" "$main_before"
+printf 'Preflight passed: %s exact-SHA targets; %s preserved branches; main=%s\n' "$target_count" "$preserve_count" "$main_before"
 read -r -p "Type DELETE to remove exactly these $target_count refs: " confirmation
 if [[ "$confirmation" != "DELETE" ]]; then
   printf 'Cancelled; no refs deleted.\n'
@@ -80,7 +81,7 @@ expected_after="$(
 actual_after="$(gh api "repos/$repo/branches?per_page=100" --jq '.[].name' | LC_ALL=C sort)"
 if [[ "$actual_after" != "$expected_after" ]]; then
   diff -u <(printf '%s\n' "$expected_after") <(printf '%s\n' "$actual_after") || true
-  printf 'POSTCONDITION FAILED: branch inventory is not exactly 19 preserved refs + main.\n' >&2
+  printf 'POSTCONDITION FAILED: branch inventory is not exactly %s preserved refs + main.\n' "$preserve_count" >&2
   exit 1
 fi
 
@@ -97,4 +98,4 @@ while IFS=$'\t' read -r tag expected; do
   fi
 done < <(jq -r '.releaseTags | to_entries[] | [.key, .value] | @tsv' "$manifest")
 
-printf 'Verified: exactly 19 preserved branches + main remain; main and release tags unchanged.\n'
+printf 'Verified: exactly %s preserved branches + main remain; main and release tags unchanged.\n' "$preserve_count"
