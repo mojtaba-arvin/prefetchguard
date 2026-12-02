@@ -93,3 +93,11 @@ The CI benchmark workflow now runs two sequential synthetic workloads against se
 A synchronous OIDC grant resolver runs in a worker thread. Cancelling its await after the configured grant timeout does not stop that thread, so releasing request admission immediately could otherwise allow timed-out resolver work to accumulate in the default executor. The provider now has a bounded synchronous-resolver slot limit (default 16). A slot remains occupied until the underlying thread exits, including after request timeout/cancellation. When all slots are occupied, another synchronous resolver call fails closed with an authentication-unavailable response instead of queuing more worker threads. The bound is configurable for direct provider construction with `max_concurrent_grant_resolvers` (1–256); asynchronous resolvers remain subject to the HTTP request-admission bound.
 
 The regression test uses a deliberately blocked synchronous resolver: the first request times out while its worker remains active, the next request is rejected without starting a second worker, and a later request succeeds after the first worker exits. This is deterministic concurrency/failure-path evidence, not a representative identity-provider outage or deployment load test.
+
+
+
+## Multi-worker aggregate-resource diagnostic
+
+The capacity workflow also runs a two-worker Uvicorn sample (1,000 requests × 10 events, client concurrency 8) against one temporary SQLite file. The report records the configured worker count and samples the Uvicorn parent/descendant process tree for peak summed RSS on Linux. Per-process RSS can count shared pages more than once and is not cgroup/container memory; the measurement is a diagnostic comparison, not a physical-memory guarantee.
+
+The default request-admission and synchronous OIDC resolver limits are process-local. Increasing Uvicorn workers multiplies those limits; this workflow makes that multiplier visible but does not qualify a supported multi-worker production topology. The SQLite database is still a single local file on one host. It does not establish multi-node safety, HA, a global admission limit, or an SLA. Keep the supported deployment profile single-process until a separately reviewed storage/coordination architecture and representative operational evidence justify otherwise.
