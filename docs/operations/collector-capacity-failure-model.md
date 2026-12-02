@@ -101,3 +101,11 @@ The regression test uses a deliberately blocked synchronous resolver: the first 
 The capacity workflow also runs a two-worker Uvicorn sample (1,000 requests × 10 events, client concurrency 8) against one temporary SQLite file. The report records the configured worker count and samples the Uvicorn parent/descendant process tree for peak summed RSS on Linux. It records the PR source head separately from GitHub's workflow/merge SHA so the measurement remains attributable to the exact reviewed source commit. Per-process RSS can count shared pages more than once and is not cgroup/container memory; the measurement is a diagnostic comparison, not a physical-memory guarantee.
 
 The default request-admission and synchronous OIDC resolver limits are process-local. Increasing Uvicorn workers multiplies those limits; this workflow makes that multiplier visible but does not qualify a supported multi-worker production topology. The SQLite database is still a single local file on one host. It does not establish multi-node safety, HA, a global admission limit, or an SLA. Keep the supported deployment profile single-process until a separately reviewed storage/coordination architecture and representative operational evidence justify otherwise.
+
+
+
+## ASGI shutdown and restart durability
+
+The collector API tests now ingest one event through the default SQLite ASGI profile, exit the TestClient context (executing the registered ASGI shutdown handlers and closing the store), construct a fresh application against the same database path, and verify that the acknowledged event remains queryable. This validates application-lifecycle close/reopen durability on the test filesystem. It is not an OS-level SIGKILL, kernel crash, power-loss, or physical-volume failure test.
+
+A request that has not received an accepted response when the server shuts down is not an acknowledged write. The caller must retry with the same tenant/event ID; idempotency prevents duplicate logical events if the original transaction committed before the response was lost. This test does not measure an in-flight cancellation window, RPO/RTO, or an SLA.
