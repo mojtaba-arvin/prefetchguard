@@ -1,6 +1,7 @@
 """Offline tests for the optional OIDC/JWKS collector principal provider."""
 
 import asyncio
+import threading
 import time
 import unittest
 from types import SimpleNamespace
@@ -344,6 +345,63 @@ class OidcPrincipalProviderTests(unittest.TestCase):
             self.assertEqual(ingest_response.status_code, 403)
         finally:
             store.close()
+
+
+    def test_timed_out_sync_resolvers_keep_bounded_worker_capacity(self):
+        started = threading.Event()
+        release = threading.Event()
+        finished = threading.Event()
+        calls = 0
+
+        def slow_resolver(_issuer, _subject, _token_id):
+            nonlocal calls
+            calls += 1
+            started.set()
+            try:
+                release.wait(timeout=2)
+                return [TenantGrant("tenant-a", frozenset({"reader"}))]
+            finally:
+                finished.set()
+
+        provider = self.provider(
+            slow_resolver,
+            grant_timeout_seconds=0.05,
+            max_concurrent_grant_resolvers=1,
+        )
+        store = CountingTenantStore()
+        headers = {"Authorization": f"Bearer {self.make_token()}"}
+        with TestClient(create_app(store, auth_hook=provider)) as client:
+            try:
+                first = client.get("/v1/events", headers=headers)
+                self.assertEqual(first.status_code, 503)
+                self.assertTrue(started.is_set())
+                self.assertEqual(first.json()["detail"]["code"], "auth_unavailable")
+
+                # The first request timed out, but its synchronous worker is still
+                # running. A second request must fail closed without queuing a
+                # second worker or releasing unbounded executor work.
+                second = client.get("/v1/events", headers=headers)
+                self.assertEqual(second.status_code, 503)
+                self.assertEqual(second.json()["detail"]["code"], "auth_unavailable")
+                self.assertEqual(calls, 1)
+                self.assertEqual(store.query_calls, 0)
+
+                release.set()
+                self.assertTrue(finished.wait(timeout=1))
+                deadline = time.monotonic() + 1
+                slot_released = provider._grant_resolver_slots.acquire(blocking=False)
+                while not slot_released and time.monotonic() < deadline:
+                    time.sleep(0.01)
+                    slot_released = provider._grant_resolver_slots.acquire(blocking=False)
+                self.assertTrue(slot_released)
+                provider._grant_resolver_slots.release()
+                third = client.get("/v1/events", headers=headers)
+                self.assertEqual(third.status_code, 200)
+                self.assertEqual(calls, 2)
+                self.assertEqual(store.query_calls, 1)
+            finally:
+                release.set()
+
 
 
 if __name__ == "__main__":

@@ -6,6 +6,7 @@ import asyncio
 import hashlib
 import inspect
 import re
+import threading
 from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any, Callable
@@ -59,6 +60,7 @@ class OidcPrincipalProvider:
         jwks_cache_seconds: int = 300,
         jwks_timeout_seconds: int = 5,
         grant_timeout_seconds: float = 2.0,
+        max_concurrent_grant_resolvers: int = 16,
     ) -> None:
         if not issuer.startswith("https://") or not audience:
             raise ValueError("issuer must use HTTPS and audience must be configured")
@@ -76,8 +78,13 @@ class OidcPrincipalProvider:
             or jwks_cache_seconds < 1
             or jwks_timeout_seconds < 1
             or grant_timeout_seconds <= 0
+            or type(max_concurrent_grant_resolvers) is not int
+            or not 1 <= max_concurrent_grant_resolvers <= 256
         ):
-            raise ValueError("OIDC timing settings must be positive (leeway may be zero)")
+            raise ValueError(
+                "OIDC timing settings and resolver concurrency must be "
+                "positive and bounded"
+            )
         if not callable(grant_resolver):
             raise ValueError("grant_resolver must be callable")
         if not isinstance(tenant_header, str) or not tenant_header.strip():
@@ -123,6 +130,9 @@ class OidcPrincipalProvider:
         self._tenant_header = tenant_header.lower()
         self._leeway_seconds = leeway_seconds
         self._grant_timeout_seconds = grant_timeout_seconds
+        self._grant_resolver_slots = threading.BoundedSemaphore(
+            max_concurrent_grant_resolvers
+        )
 
     def _verify_token(self, token: str) -> dict[str, Any]:
         signing_key = self._jwks.get_signing_key_from_jwt(token).key
@@ -153,11 +163,34 @@ class OidcPrincipalProvider:
         if inspect.iscoroutinefunction(self._grant_resolver):
             grants = await self._grant_resolver(issuer, subject, token_id)
         else:
-            grants = await asyncio.to_thread(
-                self._grant_resolver, issuer, subject, token_id
-            )
-            if inspect.isawaitable(grants):
-                grants = await grants
+            # Cancelling asyncio.to_thread() does not stop its worker. Acquire
+            # a bounded slot before submitting work, and retain that slot until
+            # the thread actually exits even when the request times out.
+            if not self._grant_resolver_slots.acquire(blocking=False):
+                raise RuntimeError("grant resolver capacity exhausted")
+            try:
+                worker = asyncio.create_task(
+                    asyncio.to_thread(
+                        self._grant_resolver, issuer, subject, token_id
+                    )
+                )
+            except BaseException:
+                self._grant_resolver_slots.release()
+                raise
+            try:
+                grants = await asyncio.shield(worker)
+            except asyncio.CancelledError:
+                worker.add_done_callback(
+                    lambda _task: self._grant_resolver_slots.release()
+                )
+                raise
+            except BaseException:
+                self._grant_resolver_slots.release()
+                raise
+            else:
+                self._grant_resolver_slots.release()
+                if inspect.isawaitable(grants):
+                    grants = await grants
         if grants is None:
             return []
         if isinstance(grants, (str, bytes)) or not isinstance(grants, Iterable):
