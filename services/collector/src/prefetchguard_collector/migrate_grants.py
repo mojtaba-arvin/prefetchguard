@@ -1,7 +1,9 @@
 """One-off PostgreSQL grant-registry schema migration command.
 
 Run this with a dedicated migration role, never the collector runtime role:
-PREFETCHGUARD_GRANTS_POSTGRES_MIGRATION_DSN=... python -m prefetchguard_collector.migrate_grants
+
+    PREFETCHGUARD_GRANTS_POSTGRES_MIGRATION_DSN=... \\
+      python -m prefetchguard_collector.migrate_grants
 """
 
 from __future__ import annotations
