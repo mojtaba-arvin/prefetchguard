@@ -4,6 +4,7 @@
 The report is synthetic qualification evidence, not an SLA, RPO/RTO guarantee,
 zero-data-loss claim, or production-readiness certification.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -56,9 +57,7 @@ def compose(*args: str) -> str:
 
 
 def docker(*args: str) -> str:
-    result = subprocess.run(
-        ["docker", *args], cwd=ROOT, check=True, text=True, capture_output=True
-    )
+    result = subprocess.run(["docker", *args], cwd=ROOT, check=True, text=True, capture_output=True)
     return result.stdout.strip()
 
 
@@ -72,9 +71,7 @@ def wait_until(description: str, predicate, timeout: float = 90.0) -> None:
         except Exception as exc:
             last_error = str(exc)
         time.sleep(1)
-    raise RuntimeError(
-        f"timed out waiting for {description}: {last_error or 'condition false'}"
-    )
+    raise RuntimeError(f"timed out waiting for {description}: {last_error or 'condition false'}")
 
 
 def create_roles() -> tuple[str, str]:
@@ -83,9 +80,7 @@ def create_roles() -> tuple[str, str]:
     runtime = f"pg_runtime_{suffix}"
     with psycopg.connect(ADMIN_DSN, autocommit=True) as conn:
         conn.execute(
-            sql.SQL("CREATE ROLE {} LOGIN PASSWORD %s").format(
-                sql.Identifier(migrator)
-            ),
+            sql.SQL("CREATE ROLE {} LOGIN PASSWORD %s").format(sql.Identifier(migrator)),
             ("migration-secret",),
         )
         conn.execute(
@@ -99,15 +94,9 @@ def create_roles() -> tuple[str, str]:
                 )
             )
         conn.execute(
-            sql.SQL("GRANT USAGE, CREATE ON SCHEMA public TO {}").format(
-                sql.Identifier(migrator)
-            )
+            sql.SQL("GRANT USAGE, CREATE ON SCHEMA public TO {}").format(sql.Identifier(migrator))
         )
-        conn.execute(
-            sql.SQL("GRANT USAGE ON SCHEMA public TO {}").format(
-                sql.Identifier(runtime)
-            )
-        )
+        conn.execute(sql.SQL("GRANT USAGE ON SCHEMA public TO {}").format(sql.Identifier(runtime)))
         conn.execute(
             sql.SQL(
                 "ALTER DEFAULT PRIVILEGES FOR ROLE {} IN SCHEMA public "
@@ -119,20 +108,15 @@ def create_roles() -> tuple[str, str]:
 
 def wait_for_replica() -> None:
     def caught_up() -> bool:
-        with psycopg.connect(ADMIN_DSN) as primary, psycopg.connect(
-            STANDBY_ADMIN_DSN
-        ) as standby:
-            flush_lsn = primary.execute(
-                "SELECT pg_current_wal_flush_lsn()"
-            ).fetchone()[0]
-            replay_lsn = standby.execute(
-                "SELECT pg_last_wal_replay_lsn()"
-            ).fetchone()[0]
+        with psycopg.connect(ADMIN_DSN) as primary, psycopg.connect(STANDBY_ADMIN_DSN) as standby:
+            flush_lsn = primary.execute("SELECT pg_current_wal_flush_lsn()").fetchone()[0]
+            replay_lsn = standby.execute("SELECT pg_last_wal_replay_lsn()").fetchone()[0]
             if replay_lsn is None:
                 return False
             return standby.execute(
                 "SELECT pg_wal_lsn_diff(%s, %s) <= 0", (flush_lsn, replay_lsn)
             ).fetchone()[0]
+
     wait_until("standby replay to catch up with primary flush LSN", caught_up)
 
 
@@ -165,9 +149,7 @@ def request_json(
         return exc.code, json.loads(exc.read().decode("utf-8"))
 
 
-def run_two_asgi_replicas(
-    runtime_dsn: str, event_id: str, record: dict
-) -> None:
+def run_two_asgi_replicas(runtime_dsn: str, event_id: str, record: dict) -> None:
     import jwt
     from cryptography import x509
     from cryptography.hazmat.primitives import hashes, serialization
@@ -181,9 +163,7 @@ def run_two_asgi_replicas(
     subject = "ha-drill-writer"
     tenant_id = "tenant-ha-drill"
     key_id = "prefetchguard-ha-drill"
-    registry = PostgresGrantRegistry(
-        runtime_dsn, pool_size=2, initialize_schema=False
-    )
+    registry = PostgresGrantRegistry(runtime_dsn, pool_size=2, initialize_schema=False)
     bootstrap_token = registry.issue_bootstrap_token()
     if not registry.bootstrap_admin(
         bootstrap_token, issuer, admin_subject, "control-plane", "collector-admin"
@@ -195,9 +175,7 @@ def run_two_asgi_replicas(
         tenant_id="control-plane",
         permissions=frozenset({"identity:admin"}),
     )
-    if not registry.grant_role(
-        admin_principal, issuer, subject, tenant_id, "collector-writer"
-    ):
+    if not registry.grant_role(admin_principal, issuer, subject, tenant_id, "collector-writer"):
         raise AssertionError("grant registry did not grant the synthetic writer role")
 
     private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
@@ -222,23 +200,15 @@ def run_two_asgi_replicas(
     now = datetime.now(timezone.utc).replace(tzinfo=None)
     certificate = (
         x509.CertificateBuilder()
-        .subject_name(
-            x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "127.0.0.1")])
-        )
-        .issuer_name(
-            x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "127.0.0.1")])
-        )
+        .subject_name(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "127.0.0.1")]))
+        .issuer_name(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "127.0.0.1")]))
         .public_key(private_key.public_key())
         .serial_number(x509.random_serial_number())
-        .add_extension(
-            x509.BasicConstraints(ca=True, path_length=None), critical=True
-        )
+        .add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True)
         .not_valid_before(now - timedelta(minutes=1))
         .not_valid_after(now + timedelta(hours=1))
         .add_extension(
-            x509.SubjectAlternativeName(
-                [x509.IPAddress(ipaddress.ip_address("127.0.0.1"))]
-            ),
+            x509.SubjectAlternativeName([x509.IPAddress(ipaddress.ip_address("127.0.0.1"))]),
             critical=False,
         )
         .sign(private_key, hashes.SHA256())
@@ -339,8 +309,7 @@ def run_two_asgi_replicas(
                 wait_until(
                     f"OIDC/PostgreSQL ASGI replica on port {port} readiness",
                     lambda p=port: (
-                        processes[p].poll() is None
-                        and request_json(p, "/readyz")[0] == 200
+                        processes[p].poll() is None and request_json(p, "/readyz")[0] == 200
                     ),
                     timeout=60,
                 )
@@ -358,9 +327,7 @@ def run_two_asgi_replicas(
                 tenant_id=tenant_id,
             )
             if write_status != 200 or event_id not in write_body.get("accepted", []):
-                raise AssertionError(
-                    f"replica A failed to ingest: {write_status} {write_body}"
-                )
+                raise AssertionError(f"replica A failed to ingest: {write_status} {write_body}")
             read_status, read_body = request_json(
                 ports[1], "/v1/events", token=token, tenant_id=tenant_id
             )
@@ -399,9 +366,7 @@ def run_two_asgi_replicas(
                 tenant_id=tenant_id,
             )
             if surviving_status != 200 or surviving_body.get("total") != 1:
-                raise AssertionError(
-                    "surviving replica did not remain available after peer drain"
-                )
+                raise AssertionError("surviving replica did not remain available after peer drain")
 
             processes[ports[0]] = launch(ports[0])
             wait_until(
@@ -523,23 +488,22 @@ def main() -> int:
         ambiguous_event = "event-" + uuid4().hex[:12]
         first.put(tenant_a, ambiguous_event, record)
         if second.put(tenant_a, ambiguous_event, record) is not False:
-            raise AssertionError(
-                "retry after simulated lost acknowledgement was not idempotent"
-            )
+            raise AssertionError("retry after simulated lost acknowledgement was not idempotent")
         report["cases"].append(
             {
                 "case": "ambiguous_commit_lost_response_retry",
                 "result": "passed",
-                "simulation": (
-                    "commit completed; test intentionally discarded first return value"
-                ),
+                "simulation": ("commit completed; test intentionally discarded first return value"),
                 "retry_created_duplicate": False,
             }
         )
 
         limited_pool = PostgresEventStore(
-            runtime_primary_dsn, pool_size=1, pool_timeout=0.2,
-            statement_timeout_ms=100, initialize_schema=False,
+            runtime_primary_dsn,
+            pool_size=1,
+            pool_timeout=0.2,
+            statement_timeout_ms=100,
+            initialize_schema=False,
         )
         try:
             with limited_pool._pool.connection(timeout=1):
@@ -549,9 +513,7 @@ def main() -> int:
                     if "unavailable" not in str(exc):
                         raise
                 else:
-                    raise AssertionError(
-                        "pool exhaustion did not fail within its configured bound"
-                    )
+                    raise AssertionError("pool exhaustion did not fail within its configured bound")
         finally:
             limited_pool.close()
         report["cases"].append(
@@ -564,8 +526,11 @@ def main() -> int:
         )
 
         locked_store = PostgresEventStore(
-            runtime_primary_dsn, pool_size=1, pool_timeout=1,
-            statement_timeout_ms=100, initialize_schema=False,
+            runtime_primary_dsn,
+            pool_size=1,
+            pool_timeout=1,
+            statement_timeout_ms=100,
+            initialize_schema=False,
         )
         try:
             with psycopg.connect(ADMIN_DSN) as lock_connection:
@@ -577,9 +542,7 @@ def main() -> int:
                         if "unavailable" not in str(exc):
                             raise
                     else:
-                        raise AssertionError(
-                            "lock contention ignored statement timeout"
-                        )
+                        raise AssertionError("lock contention ignored statement timeout")
                 finally:
                     lock_connection.rollback()
         finally:
@@ -618,9 +581,7 @@ def main() -> int:
                 (tenant_a,),
             ).fetchone()[0]
         if replayed != 3:
-            raise AssertionError(
-                "standby did not replay the acknowledged event after reconnect"
-            )
+            raise AssertionError("standby did not replay the acknowledged event after reconnect")
         report["cases"].append(
             {
                 "case": "standby_reconnect_and_wal_catchup",
@@ -653,15 +614,11 @@ def main() -> int:
                 "old_primary_running_at_promotion": False,
             }
         )
-        compose(
-            "exec", "-T", "standby", "bash", "-ec", 'pg_ctl -D "$PGDATA" promote -w'
-        )
+        compose("exec", "-T", "standby", "bash", "-ec", 'pg_ctl -D "$PGDATA" promote -w')
 
         def is_promoted() -> bool:
             with psycopg.connect(STANDBY_ADMIN_DSN) as connection:
-                return connection.execute(
-                    "SELECT NOT pg_is_in_recovery()"
-                ).fetchone()[0]
+                return connection.execute("SELECT NOT pg_is_in_recovery()").fetchone()[0]
 
         wait_until("standby promotion", is_promoted)
         if compose("ps", "-q", "--status", "running", "primary"):
@@ -682,9 +639,7 @@ def main() -> int:
         )
         stores = [recovered_a, recovered_b]
         if recovered_a.query(tenant_a, limit=20, offset=0)[1] != 3:
-            raise AssertionError(
-                "promoted standby lost a replay-confirmed tenant A event"
-            )
+            raise AssertionError("promoted standby lost a replay-confirmed tenant A event")
         if recovered_b.query(tenant_b, limit=20, offset=0)[1] != 1:
             raise AssertionError("promoted standby lost tenant B event")
         if recovered_a.put(tenant_a, event_a, record) is not False:
@@ -696,9 +651,7 @@ def main() -> int:
         except ValueError:
             pass
         else:
-            raise AssertionError(
-                "conflicting retry under the same tenant/event ID was accepted"
-            )
+            raise AssertionError("conflicting retry under the same tenant/event ID was accepted")
         report["cases"].append(
             {
                 "case": "post_promotion_recovery_idempotency_and_conflict_rejection",
