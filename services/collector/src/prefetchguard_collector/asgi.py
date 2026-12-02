@@ -119,17 +119,22 @@ def build_app(environ: Mapping[str, str] | None = None) -> FastAPI:
             postgres_dsn = settings.get("PREFETCHGUARD_GRANTS_POSTGRES_DSN", "").strip()
             if not postgres_dsn:
                 raise RuntimeError(
-                    "PostgreSQL grants backend requires PREFETCHGUARD_GRANTS_POSTGRES_DSN"
+                    "PostgreSQL grants backend requires "
+                    "PREFETCHGUARD_GRANTS_POSTGRES_DSN"
                 )
             try:
                 pool_size = int(
                     settings.get("PREFETCHGUARD_GRANTS_POSTGRES_POOL_SIZE", "4")
                 )
                 pool_timeout = float(
-                    settings.get("PREFETCHGUARD_GRANTS_POSTGRES_POOL_TIMEOUT_SECONDS", "1")
+                    settings.get(
+                        "PREFETCHGUARD_GRANTS_POSTGRES_POOL_TIMEOUT_SECONDS", "1"
+                    )
                 )
                 statement_timeout_ms = int(
-                    settings.get("PREFETCHGUARD_GRANTS_POSTGRES_STATEMENT_TIMEOUT_MS", "3000")
+                    settings.get(
+                        "PREFETCHGUARD_GRANTS_POSTGRES_STATEMENT_TIMEOUT_MS", "3000"
+                    )
                 )
             except ValueError as exc:
                 raise RuntimeError(
