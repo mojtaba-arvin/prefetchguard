@@ -624,7 +624,10 @@ def main() -> int:
 
         ambiguous_event = "event-" + uuid4().hex[:12]
         timed_call(storage_latencies, first.put, tenant_a, ambiguous_event, record)
-        if timed_call(storage_latencies, second.put, tenant_a, ambiguous_event, record) is not False:
+        if (
+            timed_call(storage_latencies, second.put, tenant_a, ambiguous_event, record)
+            is not False
+        ):
             raise AssertionError("retry after simulated lost acknowledgement was not idempotent")
         report["cases"].append(
             {
@@ -712,8 +715,8 @@ def main() -> int:
             docker("network", "connect", "--alias", "standby", network, standby_id)
         replication_started = time.monotonic()
         wait_for_replica()
-        report["metrics"]["replication_catchup_seconds"] = round(
-            time.monotonic() - replication_started, 3
+        report["metrics"]["replication_catchup_seconds"].append(
+            round(time.monotonic() - replication_started, 3)
         )
         if timed_call(storage_latencies, first.query, tenant_a, limit=20, offset=0)[1] != 3:
             raise AssertionError("primary did not retain both tenant A events")
