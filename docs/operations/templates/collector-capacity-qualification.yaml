@@ -1,0 +1,89 @@
+# Deployment-owned collector capacity and soak qualification record for #276.
+# Template only: no deployment access or workload execution without written approval.
+# Never include credentials, customer data, or sensitive payloads.
+
+schema_version: 1
+qualification:
+  issue: "https://github.com/mojtaba-arvin/prefetchguard/issues/276"
+  status: not_authorized
+  decision: not_run # go | no_go | inconclusive | not_run
+  source_commit: TBD
+authorization:
+  operator_approval_recorded: false
+  approval_reference: TBD
+  target_fingerprint: TBD
+  approved_test_window_utc: TBD
+  rollback_owner_role: TBD
+deployment:
+  provider_or_platform: TBD
+  region_and_failure_domains: TBD
+  host_or_vm_size: TBD
+  cpu_quota: TBD
+  memory_cgroup_limit_bytes: TBD
+  storage_class_and_filesystem: TBD
+  network_path_fingerprint: TBD
+  collector_image_digest: TBD
+  runtime_and_database_versions: TBD
+  replica_and_worker_count: TBD
+  event_pool_per_replica: TBD
+  grants_pool_per_replica: TBD
+  total_connection_budget: TBD
+workload:
+  synthetic_only: true
+  tenant_mix_fingerprint: TBD
+  event_mix_fingerprint: TBD
+  batch_size: TBD
+  request_rate: TBD
+  concurrency: TBD
+  retry_policy: TBD
+  baseline_duration_seconds: TBD
+  soak_duration_seconds: TBD
+  repeat_count: 0
+runs:
+  - run_id: TBD
+    result: not_run
+    started_at_utc: TBD
+    finished_at_utc: TBD
+    raw_report_sha256: TBD
+    throughput_events_per_second: TBD
+    accepted_events: TBD
+    rejected_events: TBD
+    duplicate_events: TBD
+    p50_latency_ms: TBD
+    p95_latency_ms: TBD
+    p99_latency_ms: TBD
+    cpu_artifact: TBD
+    cgroup_memory_artifact: TBD
+    process_rss_artifact: TBD
+    database_pool_and_connections_artifact: TBD
+    storage_io_artifact: TBD
+    errors_and_retries_artifact: TBD
+faults:
+  slow_storage: not_run
+  storage_unavailable: not_run
+  database_outage: not_run
+  pool_exhaustion: not_run
+  process_restart: not_run
+  overload: not_run
+  recovery_verified: false
+limits:
+  observed_sustainable_rate: TBD
+  overload_boundary: TBD
+  bounded_failure_behavior: TBD
+  aggregate_admission_limit_verified: false
+  database_connection_budget_verified: false
+rollback:
+  executed: false
+  evidence: TBD
+cleanup:
+  test_data_deletion_verified: false
+  temporary_resources_removed: false
+evidence:
+  raw_artifact_references: []
+  checksums_file: TBD
+  failed_or_inconclusive_runs: []
+  deviations: []
+claims:
+  sla_or_availability_percentage_claimed: false
+  rpo_or_rto_claimed: false
+  production_readiness_claimed: false
