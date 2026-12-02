@@ -185,18 +185,20 @@ def run_two_asgi_replicas(
         runtime_dsn, pool_size=2, initialize_schema=False
     )
     bootstrap_token = registry.issue_bootstrap_token()
-    registry.bootstrap_admin(
+    if not registry.bootstrap_admin(
         bootstrap_token, issuer, admin_subject, "control-plane", "collector-admin"
-    )
+    ):
+        raise AssertionError("grant registry did not bootstrap the synthetic administrator")
     admin_principal = Principal(
         principal_id="oidc-"
         + hashlib.sha256(f"{issuer}\0{admin_subject}".encode("utf-8")).hexdigest(),
         tenant_id="control-plane",
         permissions=frozenset({"identity:admin"}),
     )
-    registry.grant_role(
+    if not registry.grant_role(
         admin_principal, issuer, subject, tenant_id, "collector-writer"
-    )
+    ):
+        raise AssertionError("grant registry did not grant the synthetic writer role")
 
     private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     public_jwk = json.loads(jwt.algorithms.RSAAlgorithm.to_jwk(private_key.public_key()))
