@@ -82,6 +82,16 @@ The PostgreSQL conformance workflow still exercises a single PostgreSQL service 
 
 **Unresolved before this ADR can be accepted as an HA deployment:** primary promotion/failover, network partition, ambiguous commit retry across replicas, pool exhaustion under representative load, API replica restart/drain, PITR/restore, migration rollback, and representative multi-node resource measurements remain unqualified. The prototype must not be used to claim HA, an SLA, RPO/RTO, or production readiness. #262 owns primary failover and multi-replica recovery qualification.
 
+## Executable HA qualification implementation — 2026-12-02
+
+PR #279 adds a disposable PostgreSQL 16 primary/streaming-standby topology and an executable CI drill. The current branch implementation exercises independent storage clients and tenant isolation, a standby-to-primary network disconnection/reconnection with WAL catch-up, abrupt primary termination and manual standby promotion, a lost-acknowledgement retry simulation, bounded pool exhaustion, lock-contention statement timeout, and two independent ASGI processes sharing the promoted PostgreSQL store with peer drain/restart.
+
+The existing PostgreSQL conformance workflow has been extended so this drill is part of the already-established pull-request workflow (rather than relying on a workflow file introduced only in the PR). The HA matrix is designed to preserve three fresh-run reports and the resolved PostgreSQL image digest. The exact PR head still requires GitHub Actions execution and review; no passing result is asserted here.
+
+Important limitations remain: the two database nodes and ASGI processes share one CI VM; asynchronous replication is used; the lost-acknowledgement case discards the successful return value rather than cutting the TCP response; the ASGI test uses the fixed local-token path while shared grant-registry process conformance is covered separately; and no automated fencing controller, client-to-database partition, managed failover, PITR, or deployment-owned host qualification is demonstrated. This prototype does not establish zero data loss, HA, RPO/RTO, SLA, or production readiness.
+
+#189 remains the parent production-profile workstream. #241 owns this architecture and prototype; #262 owns executable failover and multi-replica qualification; #272 and #276 remain deployment-owner filesystem and capacity/soak gates. The external pilot remains independently gated and is not authorized by this ADR.
+
 ## Consequences
 
 - SQLite remains the lightweight, offline-friendly default and remains independently supported.
