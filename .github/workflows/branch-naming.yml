@@ -3,6 +3,8 @@ name: Branch Naming
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: ["**"]
 
 permissions:
   contents: read
@@ -20,7 +22,7 @@ jobs:
           python-version: "3.x"
       - name: Validate actual PR head branch
         env:
-          PR_HEAD_REF: ${{ github.head_ref }}
+          PR_HEAD_REF: ${{ github.head_ref || github.ref_name }}
         run: python scripts/validate_branch_name.py --branch "$PR_HEAD_REF"
       - name: Run branch policy tests
         run: python -m unittest discover -s tests -p 'test_*.py' -v
