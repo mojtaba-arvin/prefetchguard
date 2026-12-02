@@ -94,3 +94,17 @@ Stop the run and record no-go if split-brain or concurrent writers cannot be rul
 Store sanitized raw output, topology/configuration (without secrets), exact commands, image digests, commit SHA, checksums, analysis version, and a concise report. The report must distinguish measured observations from test fixtures and must state sample counts, repetitions, exclusions, uncertainty, and limitations.
 
 Issue #262 can close only after the topology and promotion procedure are reproducible, both collector replicas pass the fault cases, tenant isolation and idempotency remain intact, and the measured recovery/durability boundaries are reported. This protocol alone is preparation, not completion evidence.
+
+
+## Concurrent outage and stale-standby follow-up — 2026-12-02
+
+The original PR #279 drill was extended without replacing its raw evidence:
+
+- [PR #282](https://github.com/mojtaba-arvin/prefetchguard/pull/282) adds four concurrent duplicate writes across two independent storage clients (one insert, three idempotent duplicates, one logical row) and verifies bounded failure during primary outage followed by same-ID retry after promotion. Exact-head CI and all three fresh conformance attempts passed.
+- [PR #285](https://github.com/mojtaba-arvin/prefetchguard/pull/285) adds an explicit stale-standby check during network isolation. The standby remains in recovery and does not expose a primary-only acknowledged write; the collector API's read-after-write contract remains pinned to the primary. Exact-head CI and all three fresh conformance attempts passed.
+
+The [PR #285 Collector PostgreSQL Conformance run](https://github.com/mojtaba-arvin/prefetchguard/actions/runs/46968581242) retained artifact 15653267764 with three fresh attempt reports. Each report records `result: passed` and 18 passing cases. Exact source SHA: `5ccd529066c0ec547d1d5033796e8c3031f900bc`; merged commit: `1e31e9924a9aef62bbd304c7d04849466960ad0e`.
+
+The repository-owned #262 acceptance scope is complete: pinned disposable PostgreSQL primary/standby topology, two ASGI replicas sharing event and grant state, tenant isolation, concurrent idempotency, actual local post-commit acknowledgement loss, primary/standby network isolation, stale-standby visibility, manual fencing/promotion, pool/slow-query bounds, outage retry, graceful drain/restart, measured synthetic resource/latency/connection/pool reports, and three repeat attempts.
+
+**Deployment qualification remains separate:** this does not prove automated fencing or old-primary rewind/rejoin, broad client-to-database/WAN partition, managed failover/PITR, multi-host failure domains, target-filesystem behavior, or deployment-owned capacity/soak. Those are tracked in #283, #272, and #276 and require written operator approval. No zero-data-loss, RPO/RTO, SLA, availability percentage, or production-readiness claim is made.
