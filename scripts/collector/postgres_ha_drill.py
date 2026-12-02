@@ -137,49 +137,55 @@ def request_json(port: int, path: str, *, method: str = "GET", payload=None):
 
 
 def run_two_asgi_replicas(runtime_dsn: str, event_id: str, record: dict) -> None:
-    processes: list[subprocess.Popen] = []
+    processes: dict[int, subprocess.Popen] = {}
     ports = (58081, 58082)
+
+    def launch(port: int) -> subprocess.Popen:
+        environment = os.environ.copy()
+        environment.update(
+            {
+                "PYTHONPATH": str(ROOT / "services/collector/src"),
+                "PREFETCHGUARD_STORAGE_BACKEND": "postgres",
+                "PREFETCHGUARD_POSTGRES_DSN": runtime_dsn,
+                "PREFETCHGUARD_POSTGRES_POOL_SIZE": "2",
+                "PREFETCHGUARD_API_TOKEN": API_TOKEN,
+                "PREFETCHGUARD_DB": "/tmp/prefetchguard-unused.sqlite3",
+            }
+        )
+        return subprocess.Popen(
+            [
+                sys.executable,
+                "-m",
+                "uvicorn",
+                "prefetchguard_collector.asgi:app",
+                "--host",
+                "127.0.0.1",
+                "--port",
+                str(port),
+                "--log-level",
+                "warning",
+            ],
+            cwd=ROOT,
+            env=environment,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.STDOUT,
+        )
+
     try:
         for port in ports:
-            environment = os.environ.copy()
-            environment.update(
-                {
-                    "PYTHONPATH": str(ROOT / "services/collector/src"),
-                    "PREFETCHGUARD_STORAGE_BACKEND": "postgres",
-                    "PREFETCHGUARD_POSTGRES_DSN": runtime_dsn,
-                    "PREFETCHGUARD_POSTGRES_POOL_SIZE": "2",
-                    "PREFETCHGUARD_API_TOKEN": API_TOKEN,
-                    "PREFETCHGUARD_DB": "/tmp/prefetchguard-unused.sqlite3",
-                }
-            )
-            process = subprocess.Popen(
-                [
-                    sys.executable,
-                    "-m",
-                    "uvicorn",
-                    "prefetchguard_collector.asgi:app",
-                    "--host",
-                    "127.0.0.1",
-                    "--port",
-                    str(port),
-                    "--log-level",
-                    "warning",
-                ],
-                cwd=ROOT,
-                env=environment,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.STDOUT,
-            )
-            processes.append(process)
+            processes[port] = launch(port)
             wait_until(
                 f"ASGI replica on port {port} readiness",
-                lambda p=port, proc=process: (
-                    proc.poll() is None and request_json(p, "/readyz")[0] == 200
+                lambda p=port: (
+                    processes[p].poll() is None and request_json(p, "/readyz")[0] == 200
                 ),
                 timeout=60,
             )
 
-        envelope = {"schemaVersion": "1.0.0", "events": [{"eventId": event_id, "decisionRecord": record}]}
+        envelope = {
+            "schemaVersion": "1.0.0",
+            "events": [{"eventId": event_id, "decisionRecord": record}],
+        }
         write_status, write_body = request_json(
             ports[0], "/v1/events:batch", method="POST", payload=envelope
         )
@@ -187,11 +193,33 @@ def run_two_asgi_replicas(runtime_dsn: str, event_id: str, record: dict) -> None
             raise AssertionError(f"replica A failed to ingest: {write_status} {write_body}")
         read_status, read_body = request_json(ports[1], "/v1/events")
         if read_status != 200 or read_body.get("total") != 1:
-            raise AssertionError(f"replica B did not observe replica A write: {read_status} {read_body}")
+            raise AssertionError(
+                f"replica B did not observe replica A write: {read_status} {read_body}"
+            )
+
+        processes[ports[0]].terminate()
+        processes[ports[0]].wait(timeout=10)
+        read_status, read_body = request_json(ports[1], "/v1/events")
+        if read_status != 200 or read_body.get("total") != 1:
+            raise AssertionError("surviving replica did not remain available after peer drain")
+
+        processes[ports[0]] = launch(ports[0])
+        wait_until(
+            "restarted ASGI replica readiness",
+            lambda: (
+                processes[ports[0]].poll() is None
+                and request_json(ports[0], "/readyz")[0] == 200
+            ),
+            timeout=60,
+        )
+        read_status, read_body = request_json(ports[0], "/v1/events")
+        if read_status != 200 or read_body.get("total") != 1:
+            raise AssertionError("restarted replica did not recover shared persisted state")
     finally:
-        for process in processes:
-            process.terminate()
-        for process in processes:
+        for process in processes.values():
+            if process.poll() is None:
+                process.terminate()
+        for process in processes.values():
             try:
                 process.wait(timeout=10)
             except subprocess.TimeoutExpired:
@@ -208,7 +236,13 @@ def main() -> int:
         "kind": "synthetic_postgres_ha_fault_injection_and_multi_replica_drill",
         "source_sha": os.environ.get("GITHUB_SHA", "unknown"),
         "started_at": datetime.now(timezone.utc).isoformat(),
-        "postgres_image": "postgres:16 (resolved digest captured by workflow)",
+        "postgres_image": "postgres:16",
+        "postgres_image_digest": (
+            (ROOT / "postgres-image-digest.txt").read_text(encoding="utf-8").strip()
+            if (ROOT / "postgres-image-digest.txt").exists()
+            else "not-captured"
+        ),
+        "qualification_attempt": os.environ.get("QUALIFICATION_ATTEMPT", "local"),
         "topology": {
             "postgres_nodes": 2,
             "collector_asgi_replicas": 2,
@@ -267,6 +301,70 @@ def main() -> int:
                 "case": "independent_storage_clients_and_tenant_isolation",
                 "result": "passed",
                 "acknowledged_events": 2,
+            }
+        )
+
+        ambiguous_event = "event-" + uuid4().hex[:12]
+        first.put(tenant_a, ambiguous_event, record)
+        if second.put(tenant_a, ambiguous_event, record) is not False:
+            raise AssertionError("retry after simulated lost acknowledgement was not idempotent")
+        report["cases"].append(
+            {
+                "case": "ambiguous_commit_lost_response_retry",
+                "result": "passed",
+                "simulation": "commit completed; test intentionally discarded first return value",
+                "retry_created_duplicate": False,
+            }
+        )
+
+        limited_pool = PostgresEventStore(
+            runtime_primary_dsn, pool_size=1, pool_timeout=0.2,
+            statement_timeout_ms=100, initialize_schema=False,
+        )
+        try:
+            with limited_pool._pool.connection(timeout=1):
+                try:
+                    limited_pool.query(tenant_a, limit=1, offset=0)
+                except RuntimeError as exc:
+                    if "unavailable" not in str(exc):
+                        raise
+                else:
+                    raise AssertionError("pool exhaustion did not fail within its configured bound")
+        finally:
+            limited_pool.close()
+        report["cases"].append(
+            {
+                "case": "bounded_pool_exhaustion",
+                "result": "passed",
+                "configured_pool_size": 1,
+                "configured_pool_timeout_seconds": 0.2,
+            }
+        )
+
+        locked_store = PostgresEventStore(
+            runtime_primary_dsn, pool_size=1, pool_timeout=1,
+            statement_timeout_ms=100, initialize_schema=False,
+        )
+        try:
+            with psycopg.connect(ADMIN_DSN) as lock_connection:
+                lock_connection.execute("LOCK TABLE events IN ACCESS EXCLUSIVE MODE")
+                try:
+                    try:
+                        locked_store.query(tenant_a, limit=1, offset=0)
+                    except RuntimeError as exc:
+                        if "unavailable" not in str(exc):
+                            raise
+                    else:
+                        raise AssertionError("lock contention ignored statement timeout")
+                finally:
+                    lock_connection.rollback()
+        finally:
+            locked_store.close()
+        report["cases"].append(
+            {
+                "case": "slow_storage_lock_contention_statement_timeout",
+                "result": "passed",
+                "configured_statement_timeout_ms": 100,
             }
         )
 
@@ -367,10 +465,21 @@ def main() -> int:
                 "cross_replica_write_read": "passed",
             }
         )
+        report["cases"].append(
+            {
+                "case": "asgi_replica_graceful_drain_restart_and_peer_continuity",
+                "result": "passed",
+                "replica_count": 2,
+                "surviving_replica_served_reads": True,
+                "restarted_replica_recovered_persisted_state": True,
+            }
+        )
         report["result"] = "passed"
         report["limitations"] = [
             "The two PostgreSQL nodes and both ASGI processes run on one GitHub-hosted VM; this is not multi-host qualification.",
             "The partition isolates the standby from the primary; it does not inject client-to-primary partitions or prove an automated fencing controller.",
+            "Ambiguous commit is simulated by discarding a successful store return value; it does not cut a TCP response after server commit.",
+            "The two ASGI replicas use the local fixed-tenant token path; shared PostgreSQL grant-registry process conformance runs in the companion PostgreSQL conformance job.",
             "Only acknowledged writes replayed before promotion are asserted; asynchronous replication can lose writes not yet replayed.",
             "No managed database, storage-zone failure, long-duration soak, measured RPO/RTO, SLA, or production host qualification is performed.",
         ]
