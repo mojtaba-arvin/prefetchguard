@@ -2,6 +2,7 @@
 
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -81,6 +82,58 @@ class AsgiDeploymentTests(unittest.TestCase):
                 client.close()
                 for handler in app.router.on_shutdown:
                     handler()
+
+    def test_postgres_backend_is_explicit_and_uses_runtime_role(self):
+        class FakePostgresRegistry:
+            def __init__(self, conninfo, **kwargs):
+                self.conninfo = conninfo
+                self.kwargs = kwargs
+                self.closed = False
+
+            def resolve_grants(self, issuer, subject, token_id):
+                return []
+
+            def close(self):
+                self.closed = True
+
+        with tempfile.TemporaryDirectory() as directory:
+            settings = self._settings(directory)
+            settings["PREFETCHGUARD_GRANTS_BACKEND"] = "postgres"
+            settings["PREFETCHGUARD_GRANTS_POSTGRES_DSN"] = (
+                "postgresql://runtime-role@db.example.test/prefetchguard"
+            )
+            settings["PREFETCHGUARD_GRANTS_POSTGRES_POOL_SIZE"] = "3"
+            with patch(
+                "prefetchguard_collector.asgi.PostgresGrantRegistry",
+                FakePostgresRegistry,
+            ):
+                app = build_app(settings)
+            registry = app.state.grant_registry
+            self.assertIsInstance(registry, FakePostgresRegistry)
+            self.assertEqual(registry.kwargs["pool_size"], 3)
+            self.assertFalse(registry.kwargs["initialize_schema"])
+            self.assertEqual(
+                registry.conninfo, settings["PREFETCHGUARD_GRANTS_POSTGRES_DSN"]
+            )
+            for handler in app.router.on_shutdown:
+                handler()
+            self.assertTrue(registry.closed)
+
+    def test_postgres_grant_backend_requires_a_runtime_dsn(self):
+        with tempfile.TemporaryDirectory() as directory:
+            settings = self._settings(directory)
+            settings["PREFETCHGUARD_GRANTS_BACKEND"] = "postgres"
+            with self.assertRaisesRegex(
+                RuntimeError, "requires PREFETCHGUARD_GRANTS_POSTGRES_DSN"
+            ):
+                build_app(settings)
+
+    def test_unknown_grant_backend_fails_closed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            settings = self._settings(directory)
+            settings["PREFETCHGUARD_GRANTS_BACKEND"] = "remote"
+            with self.assertRaisesRegex(RuntimeError, "must be sqlite or postgres"):
+                build_app(settings)
 
 
 if __name__ == "__main__":

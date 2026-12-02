@@ -6,6 +6,7 @@ from .storage import EventStore, SQLiteEventStore, TenantEventStore, TenantReten
 from .oidc import OidcPrincipalProvider, TenantGrant
 from .grant_registry import SQLiteGrantRegistry
 from .postgres_storage import PostgresEventStore
+from .postgres_grant_registry import PostgresGrantRegistry
 
 __all__ = [
     "create_app",
@@ -18,4 +19,5 @@ __all__ = [
     "TenantGrant",
     "SQLiteGrantRegistry",
     "PostgresEventStore",
+    "PostgresGrantRegistry",
 ]

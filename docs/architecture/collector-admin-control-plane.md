@@ -104,3 +104,25 @@ python -m prefetchguard_collector.admin \
 The CLI prompts for the verified OIDC issuer, administrator subject, control-plane tenant ID, and administrator role. The token is read from the protected file rather than a command-line argument. The registry commits the first administrator and consumes the one-time token transactionally; only after success does the CLI remove the token file. A failed bootstrap leaves the token file available for a controlled retry. The CLI prints only a generic success/failure message, not the token or raw subject.
 
 The database path defaults to PREFETCHGUARD_GRANTS_DB or prefetchguard-grants.sqlite3 and can be overridden with --database. The CLI operates on the single-node SQLite grant registry; it is not a multi-replica administration mechanism. Back up the grant registry using the documented protected backup procedure before changes, and define an operator-owned break-glass recovery process before enabling the HTTP admin router.
+
+
+## Optional PostgreSQL grant-registry backend
+
+The local-first default remains `SQLiteGrantRegistry`. An opt-in multi-process deployment may select `PostgresGrantRegistry` with:
+
+- `PREFETCHGUARD_GRANTS_BACKEND=postgres`
+- `PREFETCHGUARD_GRANTS_POSTGRES_DSN` (runtime DSN for a dedicated non-owner, non-superuser, non-`BYPASSRLS` role)
+- Optional bounds: `PREFETCHGUARD_GRANTS_POSTGRES_POOL_SIZE` (1–32, default 4), `PREFETCHGUARD_GRANTS_POSTGRES_POOL_TIMEOUT_SECONDS` (default 1), and `PREFETCHGUARD_GRANTS_POSTGRES_STATEMENT_TIMEOUT_MS` (default 3000)
+
+Before starting the collector, provision the database, schema privileges, and a distinct migration role. Run the schema initializer once with the migration identity:
+
+```bash
+PREFETCHGUARD_GRANTS_POSTGRES_MIGRATION_DSN='postgresql://<migration-role>@<host>/<database>' \
+  python -m prefetchguard_collector.migrate_grants
+```
+
+The migration role must not be a superuser or have `BYPASSRLS`; it creates and owns the schema tables. Configure default table privileges for the runtime role (SELECT/INSERT/UPDATE/DELETE) and sequence privileges (USAGE/SELECT) before migration. The runtime DSN must use a separate role that does not own any registry table and cannot bypass RLS. The ASGI entrypoint always opens the PostgreSQL registry with schema initialization disabled and fails startup if the schema, policy, version, or role checks fail.
+
+Keep migration credentials out of the serving process. Schema version 1 initialization is idempotent; schema changes require a reviewed forward migration. Take a verified backup before migrations and use the database provider's tested restore/PITR procedure for rollback. No automatic destructive downgrade is provided. PostgreSQL grant storage is opt-in; omitting the backend setting preserves the existing SQLite profile.
+
+This backend-selection and single-database CI conformance do not qualify primary failover, multi-replica recovery, PITR, RPO/RTO, SLA, or production readiness. Those remain tracked separately by #262 and the parent architecture qualification in #241.
