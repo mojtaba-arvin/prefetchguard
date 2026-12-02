@@ -27,6 +27,8 @@ from uuid import uuid4
 
 import psycopg
 from psycopg import sql
+
+from postgres_commit_ack_proxy import DropCommitAckProxy
 from psycopg.conninfo import make_conninfo
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -683,18 +685,56 @@ def main() -> int:
         )
 
         ambiguous_event = "event-" + uuid4().hex[:12]
-        timed_call(storage_latencies, first.put, tenant_a, ambiguous_event, record)
+        ack_proxy = DropCommitAckProxy("127.0.0.1", 55432)
+        ack_proxy.start()
+        proxy_dsn = make_conninfo(
+            runtime_primary_dsn,
+            host="127.0.0.1",
+            port=ack_proxy.port,
+            sslmode="disable",
+        )
+        proxy_store = PostgresEventStore(
+            proxy_dsn, pool_size=1, pool_timeout=2, initialize_schema=False
+        )
+        ambiguous_error = None
+        ambiguous_started = time.perf_counter()
+        try:
+            try:
+                proxy_store.put(tenant_a, ambiguous_event, record)
+            except RuntimeError as exc:
+                ambiguous_error = type(exc).__name__
+            else:
+                raise AssertionError(
+                    "commit acknowledgement proxy did not interrupt the client write"
+                )
+            storage_latencies.append(
+                round((time.perf_counter() - ambiguous_started) * 1000, 3)
+            )
+            if not ack_proxy.wait_for_drop(timeout=5):
+                raise AssertionError("proxy did not drop the post-commit ReadyForQuery")
+        finally:
+            proxy_store.close()
+            ack_proxy.close()
+        if not ack_proxy.dropped_commit_ack or ambiguous_error is None:
+            raise AssertionError("ambiguous commit response loss was not observed")
+        if first.put(tenant_a, ambiguous_event, record) is not False:
+            raise AssertionError("retry after ambiguous commit was not idempotent")
+        ambiguous_rows, ambiguous_total = timed_call(
+            storage_latencies, first.query, tenant_a, limit=20, offset=0
+        )
         if (
-            timed_call(storage_latencies, second.put, tenant_a, ambiguous_event, record)
-            is not False
+            ambiguous_total != 2
+            or sum(row["eventId"] == ambiguous_event for row in ambiguous_rows) != 1
         ):
-            raise AssertionError("retry after simulated lost acknowledgement was not idempotent")
+            raise AssertionError("ambiguous commit retry did not preserve exactly one logical event")
         report["cases"].append(
             {
-                "case": "ambiguous_commit_lost_response_retry",
+                "case": "postgres_commit_ack_response_loss_and_idempotent_retry",
                 "result": "passed",
-                "simulation": ("commit completed; test intentionally discarded first return value"),
+                "proxy_dropped_post_commit_ready_for_query": True,
+                "client_observed_error": ambiguous_error,
                 "retry_created_duplicate": False,
+                "logical_rows_for_event_id": 1,
             }
         )
 
