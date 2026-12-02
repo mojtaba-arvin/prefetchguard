@@ -68,10 +68,10 @@ jobs:
       - name: Pull and pin PostgreSQL image digest
         run: |
           docker pull postgres:16
-          digest="$(docker image inspect postgres:16 --format '{{index .RepoDigests 0}}')"
-          test -n "$digest"
-          printf '%s\\n' "$digest" | tee postgres-image-digest.txt
-          echo "PREFETCHGUARD_POSTGRES_IMAGE=postgres@$digest" >> "$GITHUB_ENV"
+          image_ref="$(docker image inspect postgres:16 --format '{{index .RepoDigests 0}}')"
+          test "$image_ref" != "<no value>"
+          printf '%s\n' "$image_ref" | tee postgres-image-digest.txt
+          echo "PREFETCHGUARD_POSTGRES_IMAGE=$image_ref" >> "$GITHUB_ENV"
       - name: Start disposable PostgreSQL primary and streaming standby
         run: docker compose -f deploy/collector/postgres-ha/compose.yaml up -d --wait
       - uses: actions/setup-python@v5
