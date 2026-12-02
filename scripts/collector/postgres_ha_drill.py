@@ -20,6 +20,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -443,6 +444,57 @@ def run_two_asgi_replicas(
                     f"replica B did not observe replica A write: {read_status} {read_body}"
                 )
 
+            concurrent_api_event = "event-" + uuid4().hex[:12]
+            concurrent_envelope = {
+                "schemaVersion": "1.0.0",
+                "events": [
+                    {
+                        "eventId": concurrent_api_event,
+                        "decisionRecord": record,
+                    }
+                ],
+            }
+
+            def concurrent_api_write(port: int):
+                return request_json(
+                    port,
+                    "/v1/events:batch",
+                    method="POST",
+                    payload=concurrent_envelope,
+                    token=token,
+                    tenant_id=tenant_id,
+                    latency_samples=api_latencies,
+                )
+
+            concurrent_api_ports = (ports[0], ports[1], ports[0], ports[1])
+            with ThreadPoolExecutor(max_workers=4) as executor:
+                concurrent_api_results = list(
+                    executor.map(concurrent_api_write, concurrent_api_ports)
+                )
+            if any(status != 200 for status, _ in concurrent_api_results):
+                raise AssertionError(f"concurrent ASGI writes failed: {concurrent_api_results}")
+            read_status, read_body = request_json(
+                ports[1],
+                "/v1/events",
+                token=token,
+                tenant_id=tenant_id,
+                latency_samples=api_latencies,
+            )
+            if read_status != 200 or read_body.get("total") != 2:
+                raise AssertionError(
+                    "concurrent writes across ASGI replicas did not converge to two logical events"
+                )
+            report["cases"].append(
+                {
+                    "case": "two_asgi_replicas_concurrent_duplicate_writes",
+                    "result": "passed",
+                    "replicas": 2,
+                    "concurrent_requests": len(concurrent_api_results),
+                    "unique_new_event_ids": 1,
+                    "logical_total_after": 2,
+                }
+            )
+
             if not registry.revoke_token(admin_principal, issuer, token_id):
                 raise AssertionError("grant registry did not revoke the active OIDC token")
             revoked_status, _ = request_json(
@@ -464,7 +516,7 @@ def run_two_asgi_replicas(
                 tenant_id=tenant_id,
                 latency_samples=api_latencies,
             )
-            if refreshed_status != 200 or refreshed_body.get("total") != 1:
+            if refreshed_status != 200 or refreshed_body.get("total") != 2:
                 raise AssertionError(
                     "fresh token with the shared tenant grant did not recover access"
                 )
@@ -476,7 +528,7 @@ def run_two_asgi_replicas(
                     tenant_id=tenant_id,
                     latency_samples=api_latencies,
                 )
-                if sample_status != 200 or sample_body.get("total") != 1:
+                if sample_status != 200 or sample_body.get("total") != 2:
                     raise AssertionError("replica B failed during repeated read sampling")
 
             sample_process_rss("repeated_reads")
@@ -490,7 +542,7 @@ def run_two_asgi_replicas(
                 tenant_id=tenant_id,
                 latency_samples=api_latencies,
             )
-            if surviving_status != 200 or surviving_body.get("total") != 1:
+            if surviving_status != 200 or surviving_body.get("total") != 2:
                 raise AssertionError("surviving replica did not remain available after peer drain")
 
             sample_process_rss("peer_drained")
@@ -510,7 +562,7 @@ def run_two_asgi_replicas(
                 tenant_id=tenant_id,
                 latency_samples=api_latencies,
             )
-            if restarted_status != 200 or restarted_body.get("total") != 1:
+            if restarted_status != 200 or restarted_body.get("total") != 2:
                 raise AssertionError(
                     "restarted replica did not recover shared grants and persisted state"
                 )
@@ -740,6 +792,37 @@ def main() -> int:
             }
         )
 
+        concurrent_event = "event-" + uuid4().hex[:12]
+        concurrent_writers = (first, second, first, second)
+
+        def concurrent_put(store: PostgresEventStore) -> bool:
+            return timed_call(storage_latencies, store.put, tenant_a, concurrent_event, record)
+
+        with ThreadPoolExecutor(max_workers=4) as executor:
+            concurrent_results = list(executor.map(concurrent_put, concurrent_writers))
+        concurrent_rows, concurrent_total = timed_call(
+            storage_latencies, first.query, tenant_a, limit=20, offset=0
+        )
+        if (
+            sum(result is True for result in concurrent_results) != 1
+            or sum(result is False for result in concurrent_results) != 3
+            or concurrent_total != 3
+            or sum(row["eventId"] == concurrent_event for row in concurrent_rows) != 1
+        ):
+            raise AssertionError(
+                "concurrent duplicate writes did not converge to one logical event"
+            )
+        report["cases"].append(
+            {
+                "case": "concurrent_duplicate_event_writes_exactly_once",
+                "result": "passed",
+                "concurrent_writers": len(concurrent_writers),
+                "successful_inserts": sum(result is True for result in concurrent_results),
+                "idempotent_duplicates": sum(result is False for result in concurrent_results),
+                "logical_rows_for_event_id": 1,
+            }
+        )
+
         limited_pool = PostgresEventStore(
             runtime_primary_dsn,
             pool_size=1,
@@ -835,15 +918,17 @@ def main() -> int:
         report["metrics"]["replication_catchup_seconds"].append(
             round(time.monotonic() - replication_started, 3)
         )
-        if timed_call(storage_latencies, first.query, tenant_a, limit=20, offset=0)[1] != 3:
-            raise AssertionError("primary did not retain both tenant A events")
+        if timed_call(storage_latencies, first.query, tenant_a, limit=20, offset=0)[1] != 4:
+            raise AssertionError("primary did not retain all four tenant A events")
         with psycopg.connect(STANDBY_ADMIN_DSN) as standby:
             replayed = standby.execute(
                 "SELECT COUNT(*) FROM events WHERE tenant_id = %s",
                 (tenant_a,),
             ).fetchone()[0]
-        if replayed != 3:
-            raise AssertionError("standby did not replay the acknowledged event after reconnect")
+        if replayed != 4:
+            raise AssertionError(
+                "standby did not replay the committed tenant A event set after reconnect"
+            )
         report["cases"].append(
             {
                 "case": "standby_reconnect_and_wal_catchup",
@@ -852,7 +937,13 @@ def main() -> int:
             }
         )
 
-        capture_database_snapshot(report, "after_replica_catchup", ADMIN_DSN, stores)
+        outage_event = "event-" + uuid4().hex[:12]
+        outage_store = PostgresEventStore(
+            runtime_primary_dsn, pool_size=1, pool_timeout=1, initialize_schema=False
+        )
+        capture_database_snapshot(
+            report, "after_replica_catchup", ADMIN_DSN, [*stores, outage_store]
+        )
         for store in stores:
             store.close()
         stores = []
@@ -871,6 +962,29 @@ def main() -> int:
         compose("kill", "-s", "SIGKILL", "primary")
         if docker("inspect", "-f", "{{.State.Running}}", primary_id) != "false":
             raise AssertionError("old primary was not fenced before standby promotion")
+        outage_error = None
+        outage_started = time.perf_counter()
+        try:
+            outage_store.put(tenant_a, outage_event, record)
+        except RuntimeError as exc:
+            outage_error = type(exc).__name__
+        else:
+            raise AssertionError("write unexpectedly succeeded while the primary was stopped")
+        finally:
+            report["metrics"]["fault_injection_latency_ms"].append(
+                round((time.perf_counter() - outage_started) * 1000, 3)
+            )
+            outage_store.close()
+        if outage_error is None:
+            raise AssertionError("primary outage did not return a bounded storage error")
+        report["cases"].append(
+            {
+                "case": "primary_storage_outage_bounded_error",
+                "result": "passed",
+                "client_observed_error": outage_error,
+                "retry_event_id": outage_event,
+            }
+        )
         report["cases"].append(
             {
                 "case": "old_primary_fenced_before_standby_promotion",
@@ -902,7 +1016,7 @@ def main() -> int:
             runtime_standby_dsn, pool_size=2, pool_timeout=1, initialize_schema=False
         )
         stores = [recovered_a, recovered_b]
-        if timed_call(storage_latencies, recovered_a.query, tenant_a, limit=20, offset=0)[1] != 3:
+        if timed_call(storage_latencies, recovered_a.query, tenant_a, limit=20, offset=0)[1] != 4:
             raise AssertionError("promoted standby lost a replay-confirmed tenant A event")
         if timed_call(storage_latencies, recovered_b.query, tenant_b, limit=20, offset=0)[1] != 1:
             raise AssertionError("promoted standby lost tenant B event")
@@ -916,6 +1030,18 @@ def main() -> int:
             pass
         else:
             raise AssertionError("conflicting retry under the same tenant/event ID was accepted")
+        outage_retry = timed_call(
+            storage_latencies, recovered_a.put, tenant_a, outage_event, record
+        )
+        if outage_retry is not True:
+            raise AssertionError(
+                "retry after primary outage did not commit on the promoted standby"
+            )
+        outage_rows, outage_total = timed_call(
+            storage_latencies, recovered_a.query, tenant_a, limit=20, offset=0
+        )
+        if outage_total != 5 or sum(row["eventId"] == outage_event for row in outage_rows) != 1:
+            raise AssertionError("post-promotion outage retry did not persist exactly once")
         report["metrics"]["failover_recovery_seconds"] = round(
             time.monotonic() - failover_started, 3
         )
@@ -925,6 +1051,17 @@ def main() -> int:
                 "case": "post_promotion_recovery_idempotency_and_conflict_rejection",
                 "result": "passed",
                 "recovered_acknowledged_events": 4,
+                "ambiguous_committed_events": 1,
+                "post_promotion_outage_retry_events": 1,
+            }
+        )
+        report["cases"].append(
+            {
+                "case": "primary_outage_retry_after_promotion",
+                "result": "passed",
+                "client_observed_error_before_promotion": outage_error,
+                "retry_committed_after_promotion": True,
+                "logical_rows_for_event_id": 1,
             }
         )
 

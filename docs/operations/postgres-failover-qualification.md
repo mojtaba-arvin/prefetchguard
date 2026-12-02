@@ -59,6 +59,8 @@ Run each case at least three times from a fresh database snapshot. Preserve fail
 | Promotion | Passed as a manual test procedure: standby promotion and recovery are exercised; no managed promotion controller is qualified |
 | Network partition | Partial: Docker-network isolation of the standby and old primary is tested, with manual old-primary fencing; no client-to-database TCP partition or automated fencing controller |
 | Ambiguous commit | Passed: a local TCP proxy drops PostgreSQL's post-commit `ReadyForQuery`; the client observes a connection error, retry is idempotent, and exactly one logical event remains |
+| Concurrent writes | Passed: four simultaneous duplicate writes across two storage clients produce one insert, three idempotent duplicates, and exactly one logical row |
+| Primary outage | Passed: the stopped primary returns a bounded storage error; retrying the same event ID on the promoted standby commits exactly once |
 | Pool exhaustion / slow query | Passed: bounded pool timeout and lock-contention statement timeout are exercised |
 | Replica restart / drain | Passed: one ASGI process is gracefully terminated and restarted while its peer remains available |
 | Recovery / reconciliation | Passed for the synthetic acknowledged event set, idempotent retry, conflicting event ID, and persisted-state recovery |
