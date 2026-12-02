@@ -911,6 +911,43 @@ def main() -> int:
                     "primary_acknowledged_event": partition_event,
                 }
             )
+            standby_recovery = docker(
+                "exec",
+                standby_id,
+                "psql",
+                "-U",
+                "postgres",
+                "-d",
+                "prefetchguard_ha",
+                "-Atc",
+                "SELECT pg_is_in_recovery()",
+            )
+            stale_event_count = docker(
+                "exec",
+                standby_id,
+                "psql",
+                "-U",
+                "postgres",
+                "-d",
+                "prefetchguard_ha",
+                "-Atc",
+                "SELECT COUNT(*) FROM events "
+                f"WHERE tenant_id = '{tenant_a}' AND event_id = '{partition_event}'",
+            )
+            if standby_recovery != "t" or stale_event_count != "0":
+                raise AssertionError(
+                    "isolated standby unexpectedly left recovery mode or observed "
+                    "a primary-only acknowledged write"
+                )
+            report["cases"].append(
+                {
+                    "case": "stale_standby_does_not_observe_unreplicated_write",
+                    "result": "passed",
+                    "standby_in_recovery": True,
+                    "primary_acknowledged_event_visible_on_standby": False,
+                    "consistency_boundary": "ASGI reads remain pinned to the primary",
+                }
+            )
         finally:
             docker("network", "connect", "--alias", "standby", network, standby_id)
         replication_started = time.monotonic()
