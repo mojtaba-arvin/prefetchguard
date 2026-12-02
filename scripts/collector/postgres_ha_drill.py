@@ -472,9 +472,7 @@ def run_two_asgi_replicas(
                     executor.map(concurrent_api_write, concurrent_api_ports)
                 )
             if any(status != 200 for status, _ in concurrent_api_results):
-                raise AssertionError(
-                    f"concurrent ASGI writes failed: {concurrent_api_results}"
-                )
+                raise AssertionError(f"concurrent ASGI writes failed: {concurrent_api_results}")
             read_status, read_body = request_json(
                 ports[1],
                 "/v1/events",
@@ -798,14 +796,10 @@ def main() -> int:
         concurrent_writers = (first, second, first, second)
 
         def concurrent_put(store: PostgresEventStore) -> bool:
-            return timed_call(
-                storage_latencies, store.put, tenant_a, concurrent_event, record
-            )
+            return timed_call(storage_latencies, store.put, tenant_a, concurrent_event, record)
 
         with ThreadPoolExecutor(max_workers=4) as executor:
-            concurrent_results = list(
-                executor.map(concurrent_put, concurrent_writers)
-            )
+            concurrent_results = list(executor.map(concurrent_put, concurrent_writers))
         concurrent_rows, concurrent_total = timed_call(
             storage_latencies, first.query, tenant_a, limit=20, offset=0
         )
@@ -1046,10 +1040,7 @@ def main() -> int:
         outage_rows, outage_total = timed_call(
             storage_latencies, recovered_a.query, tenant_a, limit=20, offset=0
         )
-        if (
-            outage_total != 5
-            or sum(row["eventId"] == outage_event for row in outage_rows) != 1
-        ):
+        if outage_total != 5 or sum(row["eventId"] == outage_event for row in outage_rows) != 1:
             raise AssertionError("post-promotion outage retry did not persist exactly once")
         report["metrics"]["failover_recovery_seconds"] = round(
             time.monotonic() - failover_started, 3
