@@ -233,3 +233,13 @@ Expected post-cleanup inventory: exactly 20 refs. Keep #142 open until the guard
 - There are no open pull requests. No branch refs have been deleted. The guarded command above is ready for owner execution and will verify the inventory again immediately before deletion.
 
 Expected post-cleanup inventory: exactly 20 refs (19 preserved branches + main). Keep #142 open until the owner runs the command and confirms every deletion and postcondition. The connected GitHub integration has no branch-ref deletion action.
+
+
+## Full live inventory refresh — 2026-12-02 11:38 UTC+04:00
+
+- Main at capture: `b5e552a003e91e5a178b1aba2610fad1a64d6b7f`.
+- Live branch inventory: 91 refs, exactly matching 60 cleanup candidates + 11 superseded temporary refs + 19 preserved legacy refs + protected `main`.
+- All 71 present deletion targets (60 candidates + 11 superseded) match their recorded expected SHAs. All 19 preserve refs are present. All 7 previously absent candidates remain absent. No missing or unclassified branch refs remain.
+- Release tags are unchanged: `v1.0.0=5b4908b2ed336e00da29414ad7dabf60a3bec594`; `v1.0.0-rc.1=174d09ef4743829ae35726f61771b352d775363c`.
+- Added six exact-SHA superseded refs after content/ancestry review: the behind-only #211 report branch; closed #240/#256 implementation branches whose behavior is present in main; and closed replacement branches for PRs #269/#270/#274 whose final content is merged by PRs #271/#273/#275.
+- No branch refs have been deleted. The guarded owner-run command below this audit remains the only deletion path. It checks the full branch set, preflights all target SHAs and release tags, rechecks each SHA immediately before deletion, and verifies exactly 19 preserved refs + `main` afterward. Keep #142 open until the owner runs it and confirms the postconditions.
