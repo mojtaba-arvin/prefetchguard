@@ -77,7 +77,7 @@ jobs:
           else
             echo "No schema fixture tests are merged yet; contract-specific workflows remain authoritative."
           fi
-          python -m unittest discover -s tests -p "test_ops_qualification_templates.py" -v
+          python scripts/validate_ops_qualification_templates.py
 
   docs:
     name: docs
