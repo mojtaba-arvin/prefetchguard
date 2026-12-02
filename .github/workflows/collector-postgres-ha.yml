@@ -1,0 +1,61 @@
+name: Collector PostgreSQL HA Drill
+
+on:
+  pull_request:
+    paths:
+      - "services/collector/**"
+      - "deploy/collector/postgres-ha/**"
+      - "scripts/collector/postgres_ha_drill.py"
+      - ".github/workflows/collector-postgres-ha.yml"
+  push:
+    branches: [main]
+    paths:
+      - "services/collector/**"
+      - "deploy/collector/postgres-ha/**"
+      - "scripts/collector/postgres_ha_drill.py"
+      - ".github/workflows/collector-postgres-ha.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  postgres-ha-drill:
+    name: postgres-primary-standby-promotion
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start disposable PostgreSQL primary and streaming standby
+        run: docker compose -f deploy/collector/postgres-ha/compose.yaml up -d --wait
+      - name: Capture resolved PostgreSQL image digest
+        run: |
+          docker image inspect postgres:16 --format '{{index .RepoDigests 0}}'             | tee postgres-image-digest.txt
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install collector PostgreSQL dependencies
+        run: python -m pip install -e "services/collector[postgres]"
+      - name: Run primary/standby promotion and recovery drill
+        env:
+          PYTHONPATH: services/collector/src
+          PREFETCHGUARD_HA_ARTIFACT_DIR: artifacts/postgres-ha
+          GITHUB_SHA: ${{ github.sha }}
+        run: python scripts/collector/postgres_ha_drill.py
+      - name: Attach resolved image digest to evidence
+        if: always()
+        run: |
+          mkdir -p artifacts/postgres-ha
+          if [ -f postgres-image-digest.txt ]; then
+            cp postgres-image-digest.txt artifacts/postgres-ha/
+          fi
+      - name: Upload raw failover drill evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: postgres-ha-drill-${{ github.sha }}
+          path: artifacts/postgres-ha/
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Stop disposable PostgreSQL topology
+        if: always()
+        run: docker compose -f deploy/collector/postgres-ha/compose.yaml down -v
