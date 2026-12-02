@@ -57,7 +57,7 @@ Run each case at least three times from a fresh database snapshot. Preserve fail
 | Baseline / two replicas | Passed: two independent storage clients and two ASGI processes share the promoted PostgreSQL store and grant/revocation registry; tenant-scoped result sets and cross-replica write/read are checked |
 | Primary restart | Partial: abrupt primary loss is tested; old-primary restart, rewind, and rejoin are not |
 | Promotion | Passed as a manual test procedure: standby promotion and recovery are exercised; no managed promotion controller is qualified |
-| Network partition | Partial: Docker-network isolation of the standby and old primary is tested, with manual old-primary fencing; no client-to-database TCP partition or automated fencing controller |
+| Network partition / stale standby | Partial: Docker-network isolation of the standby and old primary is tested; while isolated, the standby is asserted to remain in recovery and not expose the primary-only acknowledged write. The API read path remains pinned to the primary. Old-primary fencing is manual; no client-to-database TCP partition or automated fencing controller |
 | Ambiguous commit | Passed: a local TCP proxy drops PostgreSQL's post-commit `ReadyForQuery`; the client observes a connection error, retry is idempotent, and exactly one logical event remains |
 | Concurrent writes | Passed: four simultaneous duplicate writes across two storage clients produce one insert, three idempotent duplicates, and exactly one logical row |
 | Primary outage | Passed: the stopped primary returns a bounded storage error; retrying the same event ID on the promoted standby commits exactly once |
@@ -66,7 +66,7 @@ Run each case at least three times from a fresh database snapshot. Preserve fail
 | Recovery / reconciliation | Passed for the synthetic acknowledged event set, idempotent retry, conflicting event ID, and persisted-state recovery |
 | Repeat run | Passed: three fresh attempts, each with disposable database volumes and separate raw reports |
 
-The reports separate normal storage-operation and injected-fault latency summaries and include API p50/p95/p99 latency, replication catch-up and failover-recovery durations, PostgreSQL connection counts, event-store pool statistics, PostgreSQL container CPU/memory/PID samples, ASGI RSS/CPU ticks, and harness CPU/RSS. These are small CI samples and are not representative capacity or soak evidence.
+The reports separate normal storage-operation and injected-fault latency summaries and include API p50/p95/p99 latency, replication catch-up and failover-recovery durations, PostgreSQL connection counts, event-store pool statistics, PostgreSQL container CPU/memory/PID samples, ASGI RSS/CPU ticks, and harness CPU/RSS. The stale-standby case confirms that a lagging standby does not observe an acknowledged primary-only write during isolation and that the API read-after-write contract stays on the primary. These are small CI samples and are not representative capacity or soak evidence.
 
 Remaining out of scope for this CI result: multi-host failure domains, automated fencing and old-primary rejoin, broad client-to-database/WAN partition beyond the local commit-ack proxy, external IdP trust/key rotation, managed failover, PITR/restore, target-filesystem behavior, and deployment-owned sustained capacity/soak. No zero-data-loss, RPO/RTO, SLA, HA, or production-readiness claim is supported.
 
