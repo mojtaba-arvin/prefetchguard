@@ -88,7 +88,7 @@ The PostgreSQL conformance workflow still exercises a single PostgreSQL service 
 
 The merged drill covers:
 - PostgreSQL 16 primary/streaming-standby startup, WAL catch-up, standby network isolation/reconnect, old-primary network isolation and manual SIGKILL fencing before promotion, abrupt primary loss, promotion, and acknowledged-event recovery;
-- two independent storage clients, tenant-scoped result-set verification, connection termination and pool recovery, bounded pool exhaustion, lock-contention statement timeout, a local TCP proxy that drops PostgreSQL's post-commit `ReadyForQuery` acknowledgement, idempotent retry after the client observes a connection error, and conflicting event-ID rejection;
+- two independent storage clients, tenant-scoped result-set verification, four concurrent duplicate writes converging to one logical event, connection termination and pool recovery, bounded pool exhaustion, lock-contention statement timeout, a local TCP proxy that drops PostgreSQL's post-commit `ReadyForQuery` acknowledgement, idempotent retry after the client observes a connection error, and conflicting event-ID rejection;
 - two independent ASGI processes using the promoted PostgreSQL event store and shared PostgreSQL grant/revocation registry, synthetic RS256 OIDC/JWKS credentials, cross-replica read-after-write, cross-replica token revocation, graceful peer drain, restart, and persisted-state recovery;
 - three fresh attempts with per-attempt raw JSON reports, topology logs, exact source commit, and resolved PostgreSQL image digest.
 
