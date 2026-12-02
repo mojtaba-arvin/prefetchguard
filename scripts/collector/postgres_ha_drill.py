@@ -181,14 +181,24 @@ def latency_summary(samples: list[float]) -> dict[str, float | int] | None:
     }
 
 
-def process_rss_kib(pid: int) -> int | None:
+def process_resource_sample(pid: int) -> dict[str, int] | None:
+    stat_path = Path(f"/proc/{pid}/stat")
     status_path = Path(f"/proc/{pid}/status")
-    if not status_path.exists():
+    if not stat_path.exists() or not status_path.exists():
         return None
+    stat_fields = stat_path.read_text(encoding="utf-8").rsplit(")", 1)[1].split()
+    rss_kib = None
     for line in status_path.read_text(encoding="utf-8").splitlines():
         if line.startswith("VmRSS:"):
-            return int(line.split()[1])
-    return None
+            rss_kib = int(line.split()[1])
+            break
+    if rss_kib is None:
+        return None
+    return {
+        "rss_kib": rss_kib,
+        "cpu_user_ticks": int(stat_fields[11]),
+        "cpu_system_ticks": int(stat_fields[12]),
+    }
 
 
 def capture_database_snapshot(
@@ -336,10 +346,10 @@ def run_two_asgi_replicas(
         def sample_process_rss(phase: str) -> None:
             for port, process in processes.items():
                 if process.poll() is None:
-                    rss = process_rss_kib(process.pid)
-                    if rss is not None:
+                    sample = process_resource_sample(process.pid)
+                    if sample is not None:
                         rss_samples.append(
-                            {"phase": phase, "port": port, "rss_kib": rss}
+                            {"phase": phase, "port": port, **sample}
                         )
 
         def launch(port: int) -> subprocess.Popen:
@@ -506,7 +516,7 @@ def run_two_asgi_replicas(
             sample_process_rss("after_restart")
             return {
                 "api_request_latency_ms": api_latencies,
-                "asgi_process_rss_samples": rss_samples,
+                "asgi_process_resource_samples": rss_samples,
             }
         finally:
             for process in processes.values():
@@ -561,7 +571,8 @@ def main() -> int:
             "postgres_connection_samples": [],
             "event_store_pool_samples": [],
             "postgres_container_resource_samples": [],
-            "asgi_process_rss_samples": [],
+            "asgi_process_resource_samples": [],
+        "cpu_clock_ticks_per_second": os.sysconf("SC_CLK_TCK"),
         },
         "cases": [],
     }
