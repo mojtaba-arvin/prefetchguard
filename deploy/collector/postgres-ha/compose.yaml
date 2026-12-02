@@ -11,6 +11,8 @@ services:
       - max_replication_slots=10
       - -c
       - hot_standby=on
+      - -c
+      - hba_file=/etc/postgresql/pg_hba.conf
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
@@ -20,6 +22,7 @@ services:
     volumes:
       - primary_data:/var/lib/postgresql/data
       - ./primary-init.sql:/docker-entrypoint-initdb.d/10-replication.sql:ro
+      - ./pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d prefetchguard_ha"]
       interval: 3s
