@@ -11,6 +11,7 @@ import hashlib
 import ipaddress
 import json
 import os
+import resource
 import ssl
 import subprocess
 import sys
@@ -128,6 +129,7 @@ def request_json(
     payload=None,
     token: str = API_TOKEN,
     tenant_id: str | None = None,
+    latency_samples: list[float] | None = None,
 ):
     data = None if payload is None else json.dumps(payload).encode("utf-8")
     headers = {
@@ -142,11 +144,84 @@ def request_json(
         method=method,
         headers=headers,
     )
+    started = time.perf_counter()
     try:
         with urllib.request.urlopen(request, timeout=5) as response:
             return response.status, json.loads(response.read().decode("utf-8"))
     except urllib.error.HTTPError as exc:
         return exc.code, json.loads(exc.read().decode("utf-8"))
+    finally:
+        if latency_samples is not None:
+            latency_samples.append(round((time.perf_counter() - started) * 1000, 3))
+
+
+def timed_call(samples: list[float], function, *args, **kwargs):
+    started = time.perf_counter()
+    result = function(*args, **kwargs)
+    samples.append(round((time.perf_counter() - started) * 1000, 3))
+    return result
+
+
+def latency_summary(samples: list[float]) -> dict[str, float | int] | None:
+    if not samples:
+        return None
+    ordered = sorted(samples)
+
+    def percentile(value: float) -> float:
+        index = max(0, min(len(ordered) - 1, int((len(ordered) - 1) * value + 0.999)))
+        return round(ordered[index], 3)
+
+    return {
+        "samples": len(ordered),
+        "min_ms": round(ordered[0], 3),
+        "p50_ms": percentile(0.50),
+        "p95_ms": percentile(0.95),
+        "p99_ms": percentile(0.99),
+        "max_ms": round(ordered[-1], 3),
+    }
+
+
+def process_rss_kib(pid: int) -> int | None:
+    status_path = Path(f"/proc/{pid}/status")
+    if not status_path.exists():
+        return None
+    for line in status_path.read_text(encoding="utf-8").splitlines():
+        if line.startswith("VmRSS:"):
+            return int(line.split()[1])
+    return None
+
+
+def capture_database_snapshot(
+    report: dict, phase: str, dsn: str, stores: list
+) -> None:
+    with psycopg.connect(dsn) as connection:
+        connection_count = connection.execute(
+            "SELECT COUNT(*) FROM pg_stat_activity "
+            "WHERE datname = current_database() AND backend_type = 'client backend'"
+        ).fetchone()[0]
+    report["metrics"]["postgres_connection_samples"].append(
+        {"phase": phase, "client_connections": connection_count}
+    )
+    report["metrics"]["event_store_pool_samples"].append(
+        {"phase": phase, "stores": [store.pool_stats() for store in stores]}
+    )
+    for service in ("primary", "standby"):
+        container_id = compose("ps", "-q", service)
+        if not container_id:
+            continue
+        try:
+            sample = docker(
+                "stats",
+                "--no-stream",
+                "--format",
+                "{{.Name}}|{{.CPUPerc}}|{{.MemUsage}}|{{.PIDs}}",
+                container_id,
+            )
+        except subprocess.CalledProcessError:
+            continue
+        report["metrics"]["postgres_container_resource_samples"].append(
+            {"phase": phase, "service": service, "sample": sample}
+        )
 
 
 def run_two_asgi_replicas(runtime_dsn: str, event_id: str, record: dict) -> None:
@@ -431,6 +506,16 @@ def main() -> int:
             "sla": False,
             "rpo_rto": False,
             "production_readiness": False,
+        },
+        "metrics": {
+            "storage_operation_latency_ms": [],
+            "api_request_latency_ms": [],
+            "replication_catchup_seconds": None,
+            "failover_recovery_seconds": None,
+            "postgres_connection_samples": [],
+            "event_store_pool_samples": [],
+            "postgres_container_resource_samples": [],
+            "asgi_process_rss_samples": [],
         },
         "cases": [],
     }
