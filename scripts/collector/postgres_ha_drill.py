@@ -28,8 +28,9 @@ from uuid import uuid4
 import psycopg
 from psycopg import sql
 
-from postgres_commit_ack_proxy import DropCommitAckProxy
 from psycopg.conninfo import make_conninfo
+
+from postgres_commit_ack_proxy import DropCommitAckProxy
 
 ROOT = Path(__file__).resolve().parents[2]
 COMPOSE = ROOT / "deploy/collector/postgres-ha/compose.yaml"
