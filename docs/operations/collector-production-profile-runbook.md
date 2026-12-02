@@ -146,3 +146,23 @@ Before treating a profile as operationally qualified, retain the exact image dig
 7. Record UTC timeline, operator role, exact actions, observed loss/uncertainty, recovery duration, and deviations.
 
 A rollback that has not been exercised on the target environment is a plan, not evidence of recovery capability.
+
+## 10. Deployment-owned qualification records
+
+The repository provides machine-readable records for the three deployment-owned qualification gates:
+
+- [PostgreSQL HA / fencing / PITR record](templates/postgres-ha-deployment-qualification.yaml) — #283.
+- [SQLite target-filesystem recovery record](templates/sqlite-target-filesystem-qualification.yaml) — #272.
+- [Collector capacity and soak record](templates/collector-capacity-qualification.yaml) — #276.
+
+Use the matching template as a run record, not as an authorization form or a claim that a test has run. Keep the committed template defaults (`not_authorized`, `not_run`, false claims) unchanged in the repository. For an approved test, the deployment owner should create a controlled copy in the approved evidence workspace and:
+
+1. Record the operator's written approval reference, exact target fingerprint, approved time window, fault schedule, synthetic-data boundary, rollback owner, and stop contact before access.
+2. Pin source commit, collector image digest, database/runtime versions, topology, storage/network configuration, and resource quotas. Record fingerprints and role attributes, never DSNs, passwords, tokens, private keys, or customer data.
+3. Preserve every attempt, including failures and inconclusive results. PostgreSQL requires three attempts unless the owner documents an approved alternative; capacity requires baseline plus sustained and repeat runs; filesystem recovery must distinguish physical ENOSPC from process/file-size simulations.
+4. Store sanitized raw reports separately, calculate SHA-256 checksums, and reference immutable artifact identifiers in the record. Do not edit measurements after capture.
+5. Reconcile tenant-scoped counts and deterministic samples, verify rollback and synthetic-data cleanup, and record deviations before making a go/no-go decision.
+
+The CI test parses all three committed YAML templates and asserts their fail-closed defaults. It validates template structure only; it is not deployment qualification. Do not change a template to authorized, passed, or go merely to make CI pass. Record actual authorization and results only in the controlled run copy after the operator has acted.
+
+No deployment-owned test is scheduled or executed by this repository change. If written authorization is absent, leave all three issues blocked and the templates untouched.
