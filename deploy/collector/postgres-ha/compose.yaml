@@ -28,13 +28,16 @@ services:
 
   standby:
     image: postgres:16
+    user: postgres
     entrypoint: ["/bin/bash", "-ec"]
     command:
       - |
         until pg_isready -h primary -U postgres -d prefetchguard_ha; do sleep 1; done
         if [ ! -s "$$PGDATA/PG_VERSION" ]; then
-          rm -rf "$$PGDATA"/*
-          PGPASSWORD=replicator pg_basebackup -h primary -D "$$PGDATA" -U replicator -Fp -Xs -P -R
+          mkdir -p "$$PGDATA"
+          pg_basebackup -d "host=primary user=replicator password=replicator" -D "$$PGDATA" -Fp -Xs -P -R
+          printf 'primary:5432:*:replicator:replicator\n' > "$$PGDATA/.pgpass"
+          chmod 0600 "$$PGDATA/.pgpass"
         fi
         exec postgres -c hot_standby=on
     environment:
