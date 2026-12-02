@@ -740,9 +740,9 @@ def main() -> int:
                 "return value; it does not cut a TCP response after server commit."
             ),
             (
-                "The two ASGI replicas use the local fixed-tenant token path; shared "
-                "PostgreSQL grant-registry process conformance runs in the companion "
-                "PostgreSQL conformance job."
+                "The ASGI replicas use synthetic OIDC/JWKS credentials and the shared "
+                "PostgreSQL grant/revocation registry; the local self-signed JWKS "
+                "endpoint does not qualify an external identity provider or key rotation."
             ),
             (
                 "Only acknowledged writes replayed before promotion are asserted; "
