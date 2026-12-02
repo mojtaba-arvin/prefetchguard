@@ -1,6 +1,6 @@
 # PostgreSQL primary failover qualification protocol
 
-**Status:** operator/CI protocol; no failover result is claimed by this document.  
+**Status:** partial synthetic CI evidence recorded; full failover qualification is not complete.  
 **Issue:** #262  
 **Related:** #241, #261, #263, #267
 
@@ -47,6 +47,26 @@ Run each case at least three times from a fresh database snapshot. Preserve fail
 7. **Replica restart / drain:** restart one API replica during writes while the other remains available. Verify graceful shutdown, connection release, readiness transitions, and recovery.
 8. **Recovery and reconciliation:** compare acknowledged IDs against primary and promoted standby contents; record missing, duplicated, and uncertain writes. Run tenant-scoped counts, deterministic sample reads, and database integrity checks.
 9. **Repeat run:** restore the exact initial snapshot and repeat the same workload and fault schedule. Do not combine observations across differing configurations.
+
+## Current CI evidence and deviations — 2026-12-02
+
+[PR #279](https://github.com/mojtaba-arvin/prefetchguard/pull/279) merged as `f4f61f5d43890415e565fc2c525429f85e2a1a5c` from exact head `e2f206343845cc8f81109ef54aeac4b148d07ddb`. The [Collector PostgreSQL Conformance workflow](https://github.com/mojtaba-arvin/prefetchguard/actions/runs/46955976736) passed three fresh, sequential attempts using independent disposable PostgreSQL volumes. The reports are partial qualification evidence, not a production failover certification.
+
+| Protocol case | Current CI evidence |
+|---|---|
+| Baseline / two replicas | Passed: two independent storage clients and two ASGI processes share the promoted PostgreSQL store and grant/revocation registry; tenant-scoped result sets and cross-replica write/read are checked |
+| Primary restart | Partial: abrupt primary loss is tested; old-primary restart, rewind, and rejoin are not |
+| Promotion | Passed as a manual test procedure: standby promotion and recovery are exercised; no managed promotion controller is qualified |
+| Network partition | Partial: Docker-network isolation of the standby and old primary is tested, with manual old-primary fencing; no client-to-database TCP partition or automated fencing controller |
+| Ambiguous commit | Partial: a successful storage return is deliberately discarded and retried with the same tenant/event ID; the client TCP response is not cut after server commit |
+| Pool exhaustion / slow query | Passed: bounded pool timeout and lock-contention statement timeout are exercised |
+| Replica restart / drain | Passed: one ASGI process is gracefully terminated and restarted while its peer remains available |
+| Recovery / reconciliation | Passed for the synthetic acknowledged event set, idempotent retry, conflicting event ID, and persisted-state recovery |
+| Repeat run | Passed: three fresh attempts, each with disposable database volumes and separate raw reports |
+
+The reports include storage/API p50/p95/p99 latency, replication catch-up and failover-recovery durations, PostgreSQL connection counts, event-store pool statistics, PostgreSQL container CPU/memory/PID samples, ASGI RSS/CPU ticks, and harness CPU/RSS. These are small CI samples and are not representative capacity or soak evidence.
+
+Remaining out of scope for this CI result: multi-host failure domains, automated fencing and old-primary rejoin, real client-to-database partition/ambiguous-commit response-loss injection, external IdP trust/key rotation, managed failover, PITR/restore, target-filesystem behavior, and deployment-owned sustained capacity/soak. No zero-data-loss, RPO/RTO, SLA, HA, or production-readiness claim is supported.
 
 ## Required measurements
 
