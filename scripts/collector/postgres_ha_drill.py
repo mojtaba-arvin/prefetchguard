@@ -871,15 +871,15 @@ def main() -> int:
         report["metrics"]["replication_catchup_seconds"].append(
             round(time.monotonic() - replication_started, 3)
         )
-        if timed_call(storage_latencies, first.query, tenant_a, limit=20, offset=0)[1] != 3:
-            raise AssertionError("primary did not retain both tenant A events")
+        if timed_call(storage_latencies, first.query, tenant_a, limit=20, offset=0)[1] != 4:
+            raise AssertionError("primary did not retain all four tenant A events")
         with psycopg.connect(STANDBY_ADMIN_DSN) as standby:
             replayed = standby.execute(
                 "SELECT COUNT(*) FROM events WHERE tenant_id = %s",
                 (tenant_a,),
             ).fetchone()[0]
-        if replayed != 3:
-            raise AssertionError("standby did not replay the acknowledged event after reconnect")
+        if replayed != 4:
+            raise AssertionError("standby did not replay the committed tenant A event set after reconnect")
         report["cases"].append(
             {
                 "case": "standby_reconnect_and_wal_catchup",
