@@ -8,6 +8,7 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 
 from prefetchguard_collector import SQLiteGrantRegistry
+from prefetchguard_collector.storage import SQLiteEventStore
 from prefetchguard_collector.asgi import build_app
 
 
@@ -37,6 +38,7 @@ class AsgiDeploymentTests(unittest.TestCase):
                 self.assertEqual(response.status_code, 404)
                 self.assertEqual(response.json()["detail"]["code"], "admin_not_enabled")
                 self.assertFalse(app.state.admin_enabled)
+                self.assertIsInstance(app.state.storage, SQLiteEventStore)
             finally:
                 client.close()
                 for handler in app.router.on_shutdown:
