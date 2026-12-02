@@ -5,6 +5,9 @@ on:
     paths:
       - "services/collector/**"
       - "schemas/decision/**"
+      - "deploy/collector/postgres-ha/**"
+      - "scripts/collector/postgres_ha_drill.py"
+      - ".github/workflows/collector-postgres-conformance.yml"
       - ".github/workflows/collector-api-tests.yml"
   push:
     branches: [main]
@@ -12,6 +15,10 @@ on:
       - "services/collector/**"
       - "schemas/decision/**"
       - ".github/workflows/collector-api-tests.yml"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.head.ref || github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read

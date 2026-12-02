@@ -4,12 +4,24 @@ on:
   pull_request:
     paths:
       - "services/collector/**"
+      - "deploy/collector/postgres-ha/**"
+      - "scripts/collector/postgres_ha_drill.py"
+      - "scripts/collector/run_postgres_ha_qualification.sh"
       - ".github/workflows/collector-postgres-conformance.yml"
+      - ".github/workflows/collector-postgres-ha.yml"
   push:
     branches: [main]
     paths:
       - "services/collector/**"
+      - "deploy/collector/postgres-ha/**"
+      - "scripts/collector/postgres_ha_drill.py"
+      - "scripts/collector/run_postgres_ha_qualification.sh"
       - ".github/workflows/collector-postgres-conformance.yml"
+      - ".github/workflows/collector-postgres-ha.yml"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.head.ref || github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -46,3 +58,52 @@ jobs:
         env:
           PYTHONPATH: src
         run: python -m unittest discover -s tests -p "test_postgres_*.py" -v
+
+  postgres-ha-fault-injection:
+    name: postgres-ha-fault-injection-and-two-asgi-replicas
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Pull and pin PostgreSQL image digest
+        run: |
+          docker pull postgres:16
+          image_ref="$(docker image inspect postgres:16 --format '{{index .RepoDigests 0}}')"
+          test -n "$image_ref"
+          test "$image_ref" != "<no value>"
+          printf '%s\n' "$image_ref" | tee postgres-image-digest.txt
+          echo "PREFETCHGUARD_POSTGRES_IMAGE=$image_ref" >> "$GITHUB_ENV"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install collector PostgreSQL dependencies
+        run: python -m pip install -e "services/collector[postgres,test]"
+      - name: Run three fresh HA fault-injection and two-replica ASGI drills
+        env:
+          GITHUB_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: bash scripts/collector/run_postgres_ha_qualification.sh
+      - name: Attach resolved image digest to evidence
+        if: always()
+        run: |
+          mkdir -p artifacts/postgres-ha
+          if [ -f postgres-image-digest.txt ]; then
+            cp postgres-image-digest.txt artifacts/postgres-ha/
+          fi
+      - name: Upload raw failover drill evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: postgres-ha-drill-${{ github.sha }}
+          path: artifacts/postgres-ha/
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Capture PostgreSQL topology diagnostics
+        if: failure()
+        run: |
+          docker compose -f deploy/collector/postgres-ha/compose.yaml ps -a || true
+          docker compose -f deploy/collector/postgres-ha/compose.yaml logs --no-color || true
+      - name: Stop disposable PostgreSQL topology
+        if: always()
+        run: docker compose -f deploy/collector/postgres-ha/compose.yaml down -v

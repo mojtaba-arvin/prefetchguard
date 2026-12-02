@@ -4,7 +4,7 @@
 **Date:** 2026-12-01  
 **Decision owner:** Repository maintainers  
 **Issue:** #189  
-**Related:** #21, #109, #134
+**Related:** #21, #109, #134, #240, #241, #262
 
 ## Context
 
@@ -47,6 +47,14 @@ A bounded non-production pilot (#134) needs a safe, documented collector deploym
 ## Operational implications
 
 The production profile must define health/readiness semantics, deployment and upgrade procedures, migration/rollback, backup/restore, retention/deletion, capacity limits, alerting, and failure-domain behavior. Operational targets remain targets until measured on a documented environment. No SLA or certification is implied.
+
+## Current implementation boundary — updated 2026-12-02
+
+Repository-owned implementation now includes opt-in OIDC/JWKS identity, tenant grant/revocation and administration primitives, tenant-scoped SQLite/PostgreSQL stores, archive/retention primitives, and bounded local-profile recovery/capacity tests. These are separate implementation and evidence increments; they do not collectively establish a production operating profile.
+
+PostgreSQL is the proposed first HA storage target under ADR-010, while SQLite remains the default local-first mode. The primary/standby and multi-replica qualification is tracked independently by #241/#262. Deployment-owned target-filesystem validation and sustained host capacity/soak qualification remain in #272/#276. Do not combine synthetic CI results with operator-owned evidence or imply production readiness from merged code alone.
+
+The independent pilot authorization gates #109/#130/#131/#193 remain separate. This ADR grants no external host access, deployment authority, or pilot consent.
 
 ## Validation and review triggers
 

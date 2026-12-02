@@ -82,6 +82,18 @@ The PostgreSQL conformance workflow still exercises a single PostgreSQL service 
 
 **Unresolved before this ADR can be accepted as an HA deployment:** primary promotion/failover, network partition, ambiguous commit retry across replicas, pool exhaustion under representative load, API replica restart/drain, PITR/restore, migration rollback, and representative multi-node resource measurements remain unqualified. The prototype must not be used to claim HA, an SLA, RPO/RTO, or production readiness. #262 owns primary failover and multi-replica recovery qualification.
 
+## Executable HA qualification implementation — 2026-12-02
+
+PR #279 adds a disposable PostgreSQL 16 primary/streaming-standby topology and an executable CI drill. The current branch implementation exercises independent storage clients and tenant isolation, standby-to-primary network disconnection/reconnection with WAL catch-up, isolation and manual fencing of the old primary before promotion, abrupt primary loss, and promoted-standby recovery. It also covers a simulated lost-acknowledgement retry, bounded pool exhaustion, lock-contention statement timeout, and three fresh qualification attempts with raw reports and the resolved image digest.
+
+Two independent ASGI processes run against the promoted PostgreSQL event store and shared PostgreSQL grant/revocation registry. They authenticate with synthetic OIDC/JWKS credentials, verify cross-replica write/read, prove a token revoked through the shared registry is rejected by the other replica, and exercise peer drain/restart with persisted state.
+
+Each attempt records storage/API p50/p95/p99 latency summaries, replication catch-up and failover-recovery durations, PostgreSQL connection counts, event-store pool occupancy/queue counters, PostgreSQL container CPU/memory/PID samples, ASGI process RSS/CPU ticks, and harness CPU/RSS. These are small synthetic CI samples, not representative capacity or soak evidence.
+
+The exact PR head still requires GitHub Actions execution and review; no passing result is asserted here. Important limitations remain: both database nodes and ASGI processes share one CI VM; asynchronous replication is used; the lost-acknowledgement case discards a successful return value rather than cutting the TCP response; the self-signed local JWKS endpoint does not qualify an external identity provider or key rotation; and no automated fencing controller, client-to-database partition, managed failover, PITR, or deployment-owned host qualification is demonstrated. This prototype does not establish zero data loss, HA, RPO/RTO, SLA, or production readiness.
+
+#189 remains the parent production-profile workstream. #241 owns this architecture and prototype; #262 owns executable failover and multi-replica qualification; #272 and #276 remain deployment-owner filesystem and capacity/soak gates. The external pilot remains independently gated and is not authorized by this ADR.
+
 ## Consequences
 
 - SQLite remains the lightweight, offline-friendly default and remains independently supported.

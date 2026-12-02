@@ -1,0 +1,65 @@
+services:
+  primary:
+    image: ${PREFETCHGUARD_POSTGRES_IMAGE:-postgres:16}
+    command:
+      - postgres
+      - -c
+      - wal_level=replica
+      - -c
+      - max_wal_senders=10
+      - -c
+      - max_replication_slots=10
+      - -c
+      - hot_standby=on
+      - -c
+      - hba_file=/etc/postgresql/pg_hba.conf
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: prefetchguard_ha
+    ports:
+      - "55432:5432"
+    volumes:
+      - primary_data:/var/lib/postgresql/data
+      - ./primary-init.sql:/docker-entrypoint-initdb.d/10-replication.sql:ro
+      - ./pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d prefetchguard_ha"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  standby:
+    image: ${PREFETCHGUARD_POSTGRES_IMAGE:-postgres:16}
+    user: postgres
+    entrypoint: ["/bin/bash", "-ec"]
+    command:
+      - |
+        until pg_isready -h primary -U postgres -d prefetchguard_ha; do sleep 1; done
+        if [ ! -s "$$PGDATA/PG_VERSION" ]; then
+          mkdir -p "$$PGDATA"
+          pg_basebackup -d "host=primary user=replicator password=replicator" -D "$$PGDATA" -Fp -Xs -P -R
+          printf 'primary:5432:*:replicator:replicator\n' > "$$PGDATA/.pgpass"
+          chmod 0600 "$$PGDATA/.pgpass"
+          chmod 0700 "$$PGDATA"
+        fi
+        exec postgres -c hot_standby=on
+    environment:
+      PGDATA: /var/lib/postgresql/data/pgdata
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "55433:5432"
+    volumes:
+      - standby_data:/var/lib/postgresql/data
+    depends_on:
+      primary:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d prefetchguard_ha"]
+      interval: 3s
+      timeout: 3s
+      retries: 60
+
+volumes:
+  primary_data:
+  standby_data:
