@@ -104,6 +104,12 @@ def create_roles() -> tuple[str, str]:
                 "GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO {}"
             ).format(sql.Identifier(migrator), sql.Identifier(runtime))
         )
+        conn.execute(
+            sql.SQL(
+                "ALTER DEFAULT PRIVILEGES FOR ROLE {} IN SCHEMA public "
+                "GRANT USAGE, SELECT ON SEQUENCES TO {}"
+            ).format(sql.Identifier(migrator), sql.Identifier(runtime))
+        )
     return migrator, runtime
 
 
