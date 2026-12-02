@@ -632,9 +632,20 @@ def main() -> int:
                         "SELECT pg_backend_pid()"
                     ).fetchone()[0]
                     with psycopg.connect(ADMIN_DSN) as administrator:
-                        administrator.execute(
+                        terminated = administrator.execute(
                             "SELECT pg_terminate_backend(%s)", (backend_pid,)
-                        )
+                        ).fetchone()[0]
+                    if not terminated:
+                        raise AssertionError("PostgreSQL refused to terminate the test backend")
+
+                    def backend_terminated() -> bool:
+                        with psycopg.connect(ADMIN_DSN) as administrator:
+                            return not administrator.execute(
+                                "SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE pid = %s)",
+                                (backend_pid,),
+                            ).fetchone()[0]
+
+                    wait_until("terminated backend exit", backend_terminated, timeout=10)
                     try:
                         connection.execute("SELECT 1")
                     except psycopg.OperationalError:
