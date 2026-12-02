@@ -14,6 +14,7 @@ from .grant_registry import SQLiteGrantRegistry
 from .postgres_grant_registry import PostgresGrantRegistry
 from .oidc import OidcPrincipalProvider
 from .storage import SQLiteEventStore
+from .postgres_storage import PostgresEventStore
 
 _OIDC_KEYS = (
     "PREFETCHGUARD_OIDC_ISSUER",
@@ -73,9 +74,45 @@ def build_app(environ: Mapping[str, str] | None = None) -> FastAPI:
     if admin_enabled and len(configured_oidc) != len(_OIDC_KEYS):
         raise RuntimeError("admin API requires a complete OIDC configuration")
 
-    storage = SQLiteEventStore(
-        settings.get("PREFETCHGUARD_DB", "prefetchguard-events.sqlite3")
+    storage_backend = (
+        settings.get("PREFETCHGUARD_STORAGE_BACKEND", "sqlite").strip().lower()
     )
+    if storage_backend == "sqlite":
+        if settings.get("PREFETCHGUARD_POSTGRES_DSN"):
+            raise RuntimeError(
+                "PREFETCHGUARD_POSTGRES_DSN requires "
+                "PREFETCHGUARD_STORAGE_BACKEND=postgres"
+            )
+        storage = SQLiteEventStore(
+            settings.get("PREFETCHGUARD_DB", "prefetchguard-events.sqlite3")
+        )
+    elif storage_backend == "postgres":
+        postgres_dsn = settings.get("PREFETCHGUARD_POSTGRES_DSN", "").strip()
+        if not postgres_dsn:
+            raise RuntimeError(
+                "PostgreSQL storage backend requires PREFETCHGUARD_POSTGRES_DSN"
+            )
+        try:
+            pool_size = int(settings.get("PREFETCHGUARD_POSTGRES_POOL_SIZE", "4"))
+            pool_timeout = float(
+                settings.get("PREFETCHGUARD_POSTGRES_POOL_TIMEOUT_SECONDS", "1")
+            )
+            statement_timeout_ms = int(
+                settings.get("PREFETCHGUARD_POSTGRES_STATEMENT_TIMEOUT_MS", "5000")
+            )
+        except ValueError as exc:
+            raise RuntimeError("invalid PostgreSQL storage pool settings") from exc
+        storage = PostgresEventStore(
+            postgres_dsn,
+            pool_size=pool_size,
+            pool_timeout=pool_timeout,
+            statement_timeout_ms=statement_timeout_ms,
+            initialize_schema=False,
+        )
+    else:
+        raise RuntimeError(
+            "PREFETCHGUARD_STORAGE_BACKEND must be sqlite or postgres"
+        )
     if not configured_oidc:
         if admin_enabled:
             storage.close()
