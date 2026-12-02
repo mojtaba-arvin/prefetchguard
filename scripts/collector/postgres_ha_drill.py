@@ -542,26 +542,32 @@ def main() -> int:
             runtime_primary_dsn, pool_size=2, pool_timeout=1, initialize_schema=False
         )
         stores = [first, second]
+        storage_latencies = report["metrics"]["storage_operation_latency_ms"]
+        capture_database_snapshot(report, "before_fault_injection", ADMIN_DSN, stores)
         tenant_a = "tenant-" + uuid4().hex[:12]
         tenant_b = "tenant-" + uuid4().hex[:12]
         event_a = "event-" + uuid4().hex[:12]
         event_b = "event-" + uuid4().hex[:12]
         record = json.loads(FIXTURE.read_text(encoding="utf-8"))
-        first.put(tenant_a, event_a, record)
-        second.put(tenant_b, event_b, record)
-        tenant_a_rows, tenant_a_total = first.query(
-            tenant_a, limit=10, offset=0
+        timed_call(storage_latencies, first.put, tenant_a, event_a, record)
+        timed_call(storage_latencies, second.put, tenant_b, event_b, record)
+        tenant_a_rows, tenant_a_total = timed_call(
+            storage_latencies, first.query, tenant_a, limit=10, offset=0
         )
-        tenant_b_rows, tenant_b_total = first.query(
-            tenant_b, limit=10, offset=0
+        tenant_b_rows, tenant_b_total = timed_call(
+            storage_latencies, first.query, tenant_b, limit=10, offset=0
         )
         if tenant_a_total != 1 or [row["eventId"] for row in tenant_a_rows] != [event_a]:
             raise AssertionError("tenant A query returned an unexpected event set")
         if tenant_b_total != 1 or [row["eventId"] for row in tenant_b_rows] != [event_b]:
             raise AssertionError("tenant B query returned an unexpected event set")
-        if second.query(tenant_b, limit=10, offset=0)[1] != 1:
+        if timed_call(storage_latencies, second.query, tenant_b, limit=10, offset=0)[1] != 1:
             raise AssertionError("second storage client could not read tenant B event")
+        replication_started = time.monotonic()
         wait_for_replica()
+        report["metrics"]["replication_catchup_seconds"] = round(
+            time.monotonic() - replication_started, 3
+        )
         report["cases"].append(
             {
                 "case": "independent_storage_clients_and_tenant_isolation",
@@ -571,8 +577,8 @@ def main() -> int:
         )
 
         ambiguous_event = "event-" + uuid4().hex[:12]
-        first.put(tenant_a, ambiguous_event, record)
-        if second.put(tenant_a, ambiguous_event, record) is not False:
+        timed_call(storage_latencies, first.put, tenant_a, ambiguous_event, record)
+        if timed_call(storage_latencies, second.put, tenant_a, ambiguous_event, record) is not False:
             raise AssertionError("retry after simulated lost acknowledgement was not idempotent")
         report["cases"].append(
             {
@@ -640,13 +646,14 @@ def main() -> int:
             }
         )
 
+        capture_database_snapshot(report, "before_standby_partition", ADMIN_DSN, stores)
         standby_id = compose("ps", "-q", "standby")
         inspect = json.loads(docker("inspect", standby_id))[0]
         network = next(iter(inspect["NetworkSettings"]["Networks"]))
         docker("network", "disconnect", network, standby_id)
         partition_event = "event-" + uuid4().hex[:12]
         try:
-            if not first.put(tenant_a, partition_event, record):
+            if not timed_call(storage_latencies, first.put, tenant_a, partition_event, record):
                 raise AssertionError("partition test event unexpectedly existed")
             report["cases"].append(
                 {
@@ -657,8 +664,12 @@ def main() -> int:
             )
         finally:
             docker("network", "connect", "--alias", "standby", network, standby_id)
+        replication_started = time.monotonic()
         wait_for_replica()
-        if first.query(tenant_a, limit=20, offset=0)[1] != 3:
+        report["metrics"]["replication_catchup_seconds"] = round(
+            time.monotonic() - replication_started, 3
+        )
+        if timed_call(storage_latencies, first.query, tenant_a, limit=20, offset=0)[1] != 3:
             raise AssertionError("primary did not retain both tenant A events")
         with psycopg.connect(STANDBY_ADMIN_DSN) as standby:
             replayed = standby.execute(
@@ -675,9 +686,11 @@ def main() -> int:
             }
         )
 
+        capture_database_snapshot(report, "after_replica_catchup", ADMIN_DSN, stores)
         for store in stores:
             store.close()
         stores = []
+        failover_started = time.monotonic()
         primary_id = compose("ps", "-q", "primary")
         docker("network", "disconnect", network, primary_id)
         if docker("inspect", "-f", "{{.State.Running}}", primary_id) != "true":
@@ -723,11 +736,11 @@ def main() -> int:
             runtime_standby_dsn, pool_size=2, pool_timeout=1, initialize_schema=False
         )
         stores = [recovered_a, recovered_b]
-        if recovered_a.query(tenant_a, limit=20, offset=0)[1] != 3:
+        if timed_call(storage_latencies, recovered_a.query, tenant_a, limit=20, offset=0)[1] != 3:
             raise AssertionError("promoted standby lost a replay-confirmed tenant A event")
-        if recovered_b.query(tenant_b, limit=20, offset=0)[1] != 1:
+        if timed_call(storage_latencies, recovered_b.query, tenant_b, limit=20, offset=0)[1] != 1:
             raise AssertionError("promoted standby lost tenant B event")
-        if recovered_a.put(tenant_a, event_a, record) is not False:
+        if timed_call(storage_latencies, recovered_a.put, tenant_a, event_a, record) is not False:
             raise AssertionError("duplicate event was not idempotent after promotion")
         conflicting = copy.deepcopy(record)
         conflicting["occurredAt"] = "2026-01-02T00:00:00Z"
@@ -737,6 +750,12 @@ def main() -> int:
             pass
         else:
             raise AssertionError("conflicting retry under the same tenant/event ID was accepted")
+        report["metrics"]["failover_recovery_seconds"] = round(
+            time.monotonic() - failover_started, 3
+        )
+        capture_database_snapshot(
+            report, "after_promotion", STANDBY_ADMIN_DSN, stores
+        )
         report["cases"].append(
             {
                 "case": "post_promotion_recovery_idempotency_and_conflict_rejection",
