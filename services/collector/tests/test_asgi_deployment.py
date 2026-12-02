@@ -138,6 +138,8 @@ class AsgiDeploymentTests(unittest.TestCase):
 
     def test_postgres_event_storage_is_explicit_and_uses_runtime_role(self):
         class FakePostgresStore:
+            tenant_scoped = True
+
             def __init__(self, conninfo, **kwargs):
                 self.conninfo = conninfo
                 self.kwargs = kwargs
