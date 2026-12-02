@@ -888,7 +888,13 @@ def main() -> int:
             }
         )
 
-        capture_database_snapshot(report, "after_replica_catchup", ADMIN_DSN, stores)
+        outage_event = "event-" + uuid4().hex[:12]
+        outage_store = PostgresEventStore(
+            runtime_primary_dsn, pool_size=1, pool_timeout=1, initialize_schema=False
+        )
+        capture_database_snapshot(
+            report, "after_replica_catchup", ADMIN_DSN, [*stores, outage_store]
+        )
         for store in stores:
             store.close()
         stores = []
@@ -907,6 +913,29 @@ def main() -> int:
         compose("kill", "-s", "SIGKILL", "primary")
         if docker("inspect", "-f", "{{.State.Running}}", primary_id) != "false":
             raise AssertionError("old primary was not fenced before standby promotion")
+        outage_error = None
+        outage_started = time.perf_counter()
+        try:
+            outage_store.put(tenant_a, outage_event, record)
+        except RuntimeError as exc:
+            outage_error = type(exc).__name__
+        else:
+            raise AssertionError("write unexpectedly succeeded while the primary was stopped")
+        finally:
+            report["metrics"]["fault_injection_latency_ms"].append(
+                round((time.perf_counter() - outage_started) * 1000, 3)
+            )
+            outage_store.close()
+        if outage_error is None:
+            raise AssertionError("primary outage did not return a bounded storage error")
+        report["cases"].append(
+            {
+                "case": "primary_storage_outage_bounded_error",
+                "result": "passed",
+                "client_observed_error": outage_error,
+                "retry_event_id": outage_event,
+            }
+        )
         report["cases"].append(
             {
                 "case": "old_primary_fenced_before_standby_promotion",
@@ -938,7 +967,7 @@ def main() -> int:
             runtime_standby_dsn, pool_size=2, pool_timeout=1, initialize_schema=False
         )
         stores = [recovered_a, recovered_b]
-        if timed_call(storage_latencies, recovered_a.query, tenant_a, limit=20, offset=0)[1] != 3:
+        if timed_call(storage_latencies, recovered_a.query, tenant_a, limit=20, offset=0)[1] != 4:
             raise AssertionError("promoted standby lost a replay-confirmed tenant A event")
         if timed_call(storage_latencies, recovered_b.query, tenant_b, limit=20, offset=0)[1] != 1:
             raise AssertionError("promoted standby lost tenant B event")
@@ -952,6 +981,19 @@ def main() -> int:
             pass
         else:
             raise AssertionError("conflicting retry under the same tenant/event ID was accepted")
+        outage_retry = timed_call(
+            storage_latencies, recovered_a.put, tenant_a, outage_event, record
+        )
+        if outage_retry is not True:
+            raise AssertionError("retry after primary outage did not commit on the promoted standby")
+        outage_rows, outage_total = timed_call(
+            storage_latencies, recovered_a.query, tenant_a, limit=20, offset=0
+        )
+        if (
+            outage_total != 5
+            or sum(row["eventId"] == outage_event for row in outage_rows) != 1
+        ):
+            raise AssertionError("post-promotion outage retry did not persist exactly once")
         report["metrics"]["failover_recovery_seconds"] = round(
             time.monotonic() - failover_started, 3
         )
@@ -961,6 +1003,17 @@ def main() -> int:
                 "case": "post_promotion_recovery_idempotency_and_conflict_rejection",
                 "result": "passed",
                 "recovered_acknowledged_events": 4,
+                "ambiguous_committed_events": 1,
+                "post_promotion_outage_retry_events": 1,
+            }
+        )
+        report["cases"].append(
+            {
+                "case": "primary_outage_retry_after_promotion",
+                "result": "passed",
+                "client_observed_error_before_promotion": outage_error,
+                "retry_committed_after_promotion": True,
+                "logical_rows_for_event_id": 1,
             }
         )
 
