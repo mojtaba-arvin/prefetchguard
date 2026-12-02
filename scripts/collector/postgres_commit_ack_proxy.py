@@ -81,9 +81,7 @@ class DropCommitAckProxy:
                 continue
             except OSError:
                 return
-            handler = threading.Thread(
-                target=self._handle, args=(client,), daemon=True
-            )
+            handler = threading.Thread(target=self._handle, args=(client,), daemon=True)
             self._threads.append(handler)
             handler.start()
 
@@ -168,11 +166,7 @@ class DropCommitAckProxy:
                             break
                         frame = bytes(buffer[:total_length])
                         del buffer[:total_length]
-                        if (
-                            frame[:1] == b"Z"
-                            and frame[5:6] == b"I"
-                            and insert_executed.is_set()
-                        ):
+                        if frame[:1] == b"Z" and frame[5:6] == b"I" and insert_executed.is_set():
                             if outgoing:
                                 client.sendall(outgoing)
                             self._dropped.set()
