@@ -40,7 +40,8 @@ services:
           mkdir -p "$$PGDATA"
           pg_basebackup -d "host=primary user=replicator password=replicator" -D "$$PGDATA" -Fp -Xs -P -R
           printf 'primary:5432:*:replicator:replicator\n' > "$$PGDATA/.pgpass"
-          chmod 0600 "$$PGDATA/.pgpass"
+          chmod 0600 "$PGDATA/.pgpass"
+          chmod 0700 "$PGDATA"
         fi
         exec postgres -c hot_standby=on
     environment:
