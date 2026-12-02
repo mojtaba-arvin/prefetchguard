@@ -1,8 +1,8 @@
 """Offline tests for the optional OIDC/JWKS collector principal provider."""
 
 import asyncio
-import time
 import threading
+import time
 import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
