@@ -12,11 +12,14 @@ class MigrateEventsTests(unittest.TestCase):
             self.assertEqual(migrate_events.main(), 2)
 
     def test_migration_uses_the_migration_role_and_closes_the_store(self):
+        instances = []
+
         class FakePostgresEventStore:
             def __init__(self, conninfo, **kwargs):
                 self.conninfo = conninfo
                 self.kwargs = kwargs
                 self.closed = False
+                instances.append(self)
 
             def close(self):
                 self.closed = True
@@ -35,7 +38,10 @@ class MigrateEventsTests(unittest.TestCase):
         ):
             self.assertEqual(migrate_events.main(), 0)
 
-        self.assertEqual(FakePostgresEventStore.__init__.__name__, "__init__")
+        self.assertEqual(len(instances), 1)
+        self.assertEqual(instances[0].conninfo, dsn)
+        self.assertEqual(instances[0].kwargs, {"pool_size": 1, "initialize_schema": True})
+        self.assertTrue(instances[0].closed)
 
 
 if __name__ == "__main__":
