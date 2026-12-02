@@ -71,6 +71,7 @@ jobs:
         run: |
           docker pull postgres:16
           image_ref="$(docker image inspect postgres:16 --format '{{index .RepoDigests 0}}')"
+          test -n "$image_ref"
           test "$image_ref" != "<no value>"
           printf '%s\n' "$image_ref" | tee postgres-image-digest.txt
           echo "PREFETCHGUARD_POSTGRES_IMAGE=$image_ref" >> "$GITHUB_ENV"
