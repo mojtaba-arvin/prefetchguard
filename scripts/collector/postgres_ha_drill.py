@@ -20,6 +20,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -736,6 +737,41 @@ def main() -> int:
                 "proxy_dropped_post_commit_ready_for_query": True,
                 "client_observed_error": ambiguous_error,
                 "retry_created_duplicate": False,
+                "logical_rows_for_event_id": 1,
+            }
+        )
+
+        concurrent_event = "event-" + uuid4().hex[:12]
+        concurrent_writers = (first, second, first, second)
+
+        def concurrent_put(store: PostgresEventStore) -> bool:
+            return timed_call(
+                storage_latencies, store.put, tenant_a, concurrent_event, record
+            )
+
+        with ThreadPoolExecutor(max_workers=4) as executor:
+            concurrent_results = list(
+                executor.map(concurrent_put, concurrent_writers)
+            )
+        concurrent_rows, concurrent_total = timed_call(
+            storage_latencies, first.query, tenant_a, limit=20, offset=0
+        )
+        if (
+            sum(result is True for result in concurrent_results) != 1
+            or sum(result is False for result in concurrent_results) != 3
+            or concurrent_total != 3
+            or sum(row["eventId"] == concurrent_event for row in concurrent_rows) != 1
+        ):
+            raise AssertionError(
+                "concurrent duplicate writes did not converge to one logical event"
+            )
+        report["cases"].append(
+            {
+                "case": "concurrent_duplicate_event_writes_exactly_once",
+                "result": "passed",
+                "concurrent_writers": len(concurrent_writers),
+                "successful_inserts": sum(result is True for result in concurrent_results),
+                "idempotent_duplicates": sum(result is False for result in concurrent_results),
                 "logical_rows_for_event_id": 1,
             }
         )
