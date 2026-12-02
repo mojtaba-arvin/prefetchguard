@@ -708,10 +708,10 @@ def main() -> int:
                 finally:
                     lock_connection.rollback()
         finally:
+            report["metrics"]["event_store_pool_samples"].append(
+                {"phase": "slow_query_timeout", "stores": [locked_store.pool_stats()]}
+            )
             locked_store.close()
-        report["metrics"]["event_store_pool_samples"].append(
-            {"phase": "slow_query_timeout", "stores": [locked_store.pool_stats()]}
-        )
         capture_database_snapshot(report, "after_pool_faults", ADMIN_DSN, stores)
         report["cases"].append(
             {
