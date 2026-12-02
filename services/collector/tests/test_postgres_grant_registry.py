@@ -134,20 +134,21 @@ class PostgresGrantRegistryTests(unittest.TestCase):
             tenant_id="control-plane",
             permissions=frozenset({"identity:admin"}),
         )
+        self.subject = "operator-" + uuid4().hex
 
     def test_grants_revocation_and_principal_status_are_shared(self):
         self.assertTrue(
             self.registry.grant_role(
-                self.admin, ISSUER, SUBJECT, "tenant-a", "collector-reader"
+                self.admin, ISSUER, self.subject, "tenant-a", "collector-reader"
             )
         )
         self.assertTrue(
             self.registry.grant_role(
-                self.admin, ISSUER, SUBJECT, "tenant-b", "collector-writer"
+                self.admin, ISSUER, self.subject, "tenant-b", "collector-writer"
             )
         )
         self.assertEqual(
-            self.registry.resolve_grants(ISSUER, SUBJECT, TOKEN_ID),
+            self.registry.resolve_grants(ISSUER, self.subject, TOKEN_ID),
             [
                 TenantGrant("tenant-a", frozenset({"collector-reader"})),
                 TenantGrant("tenant-b", frozenset({"collector-writer"})),
@@ -155,32 +156,32 @@ class PostgresGrantRegistryTests(unittest.TestCase):
         )
         self.assertTrue(
             self.registry.revoke_role(
-                self.admin, ISSUER, SUBJECT, "tenant-b", "collector-writer"
+                self.admin, ISSUER, self.subject, "tenant-b", "collector-writer"
             )
         )
-        self.assertTrue(self.registry.disable_principal(self.admin, ISSUER, SUBJECT))
-        self.assertEqual(self.registry.resolve_grants(ISSUER, SUBJECT, TOKEN_ID), [])
-        self.assertTrue(self.registry.enable_principal(self.admin, ISSUER, SUBJECT))
+        self.assertTrue(self.registry.disable_principal(self.admin, ISSUER, self.subject))
+        self.assertEqual(self.registry.resolve_grants(ISSUER, self.subject, TOKEN_ID), [])
+        self.assertTrue(self.registry.enable_principal(self.admin, ISSUER, self.subject))
         self.assertEqual(
-            self.registry.resolve_grants(ISSUER, SUBJECT, TOKEN_ID),
+            self.registry.resolve_grants(ISSUER, self.subject, TOKEN_ID),
             [TenantGrant("tenant-a", frozenset({"collector-reader"}))],
         )
 
     def test_token_revocation_takes_effect_on_next_resolution(self):
         self.registry.grant_role(
-            self.admin, ISSUER, SUBJECT, "tenant-a", "collector-reader"
+            self.admin, ISSUER, self.subject, "tenant-a", "collector-reader"
         )
         self.assertEqual(
-            len(self.registry.resolve_grants(ISSUER, SUBJECT, TOKEN_ID)), 1
+            len(self.registry.resolve_grants(ISSUER, self.subject, TOKEN_ID)), 1
         )
         self.assertTrue(self.registry.revoke_token(self.admin, ISSUER, TOKEN_ID))
-        self.assertEqual(self.registry.resolve_grants(ISSUER, SUBJECT, TOKEN_ID), [])
+        self.assertEqual(self.registry.resolve_grants(ISSUER, self.subject, TOKEN_ID), [])
         self.assertFalse(self.registry.revoke_token(self.admin, ISSUER, TOKEN_ID))
 
     def test_concurrent_duplicate_grants_are_idempotent_and_audited_once(self):
         def grant():
             return self.registry.grant_role(
-                self.admin, ISSUER, SUBJECT, "tenant-race", "collector-reader"
+                self.admin, ISSUER, self.subject, "tenant-race", "collector-reader"
             )
 
         with ThreadPoolExecutor(max_workers=4) as executor:
@@ -197,14 +198,14 @@ class PostgresGrantRegistryTests(unittest.TestCase):
 
     def test_rls_context_does_not_leak_between_pooled_transactions(self):
         self.registry.grant_role(
-            self.admin, ISSUER, SUBJECT, "tenant-a", "collector-reader"
+            self.admin, ISSUER, self.subject, "tenant-a", "collector-reader"
         )
         single_connection = PostgresGrantRegistry(
             self.app_dsn, pool_size=1, initialize_schema=False
         )
         try:
             self.assertEqual(
-                len(single_connection.resolve_grants(ISSUER, SUBJECT, TOKEN_ID)), 1
+                len(single_connection.resolve_grants(ISSUER, self.subject, TOKEN_ID)), 1
             )
             with single_connection._pool.connection(timeout=1) as connection:
                 with connection.transaction():
@@ -227,17 +228,17 @@ class PostgresGrantRegistryTests(unittest.TestCase):
                 token, ISSUER, "second-admin", "control-plane", "collector-admin"
             )
         self.registry.grant_role(
-            self.admin, ISSUER, SUBJECT, "tenant-a", "collector-reader"
+            self.admin, ISSUER, self.subject, "tenant-a", "collector-reader"
         )
         self.registry.revoke_token(self.admin, ISSUER, TOKEN_ID)
         serialized = repr(self.registry.audit_entries(limit=1001))
-        self.assertNotIn(SUBJECT, serialized)
+        self.assertNotIn(self.subject, serialized)
         self.assertNotIn(TOKEN_ID, serialized)
 
     def test_self_grant_and_non_admin_mutation_are_rejected(self):
         subject = "self-admin"
         principal_id = "oidc-" + hashlib.sha256(
-            f"{ISSUER}\\0{subject}".encode("utf-8")
+            f"{ISSUER}\0{subject}".encode("utf-8")
         ).hexdigest()
         self_admin = Principal(
             principal_id=principal_id,
