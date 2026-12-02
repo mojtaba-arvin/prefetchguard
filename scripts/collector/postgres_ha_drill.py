@@ -246,8 +246,9 @@ def run_two_asgi_replicas(runtime_dsn: str, event_id: str, record: dict) -> None
 
 
 def main() -> int:
-    from prefetchguard_collector import PostgresEventStore
     import copy
+
+    from prefetchguard_collector import PostgresEventStore
 
     report: dict = {
         "schema_version": 1,
@@ -510,12 +511,32 @@ def main() -> int:
         )
         report["result"] = "passed"
         report["limitations"] = [
-            "The two PostgreSQL nodes and both ASGI processes run on one GitHub-hosted VM; this is not multi-host qualification.",
-            "The partition isolates the standby from the primary; it does not inject client-to-primary partitions or prove an automated fencing controller.",
-            "Ambiguous commit is simulated by discarding a successful store return value; it does not cut a TCP response after server commit.",
-            "The two ASGI replicas use the local fixed-tenant token path; shared PostgreSQL grant-registry process conformance runs in the companion PostgreSQL conformance job.",
-            "Only acknowledged writes replayed before promotion are asserted; asynchronous replication can lose writes not yet replayed.",
-            "No managed database, storage-zone failure, long-duration soak, measured RPO/RTO, SLA, or production host qualification is performed.",
+            (
+                "The two PostgreSQL nodes and both ASGI processes run on one "
+                "GitHub-hosted VM; this is not multi-host qualification."
+            ),
+            (
+                "The partition isolates the standby from the primary; it does not "
+                "inject client-to-primary partitions or prove an automated fencing "
+                "controller."
+            ),
+            (
+                "Ambiguous commit is simulated by discarding a successful store "
+                "return value; it does not cut a TCP response after server commit."
+            ),
+            (
+                "The two ASGI replicas use the local fixed-tenant token path; shared "
+                "PostgreSQL grant-registry process conformance runs in the companion "
+                "PostgreSQL conformance job."
+            ),
+            (
+                "Only acknowledged writes replayed before promotion are asserted; "
+                "asynchronous replication can lose writes not yet replayed."
+            ),
+            (
+                "No managed database, storage-zone failure, long-duration soak, "
+                "measured RPO/RTO, SLA, or production host qualification is performed."
+            ),
         ]
         return 0
     except Exception as exc:
