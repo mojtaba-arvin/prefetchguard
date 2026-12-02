@@ -484,6 +484,11 @@ def main() -> int:
             "No managed database, storage-zone failure, long-duration soak, measured RPO/RTO, SLA, or production host qualification is performed.",
         ]
         return 0
+    except Exception as exc:
+        report["result"] = "failed"
+        report["error_class"] = type(exc).__name__
+        report["error"] = str(exc)[:1000]
+        raise
     finally:
         for store in stores:
             store.close()
