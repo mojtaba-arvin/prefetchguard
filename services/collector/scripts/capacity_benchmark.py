@@ -255,7 +255,11 @@ def run_benchmark(
                 "python": sys.version,
                 "platform": platform.platform(),
                 "sqlite": __import__("sqlite3").sqlite_version,
-                "commit": os.environ.get("GITHUB_SHA", "not-provided"),
+                "commit": os.environ.get(
+                    "PREFETCHGUARD_BENCHMARK_HEAD_SHA",
+                    os.environ.get("GITHUB_SHA", "not-provided"),
+                ),
+                "workflowCommit": os.environ.get("GITHUB_SHA", "not-provided"),
                 "runner": os.environ.get("RUNNER_OS", "local"),
             },
             "workload": {
