@@ -74,8 +74,8 @@ def wait_until(description: str, predicate, timeout: float = 90.0) -> None:
 
 def create_roles() -> tuple[str, str]:
     suffix = uuid4().hex[:12]
-    migrator = f"pg_migrator_{suffix}"
-    runtime = f"pg_runtime_{suffix}"
+    migrator = f"prefetchguard_migrator_{suffix}"
+    runtime = f"prefetchguard_runtime_{suffix}"
     with psycopg.connect(ADMIN_DSN, autocommit=True) as conn:
         conn.execute(
             sql.SQL("CREATE ROLE {} LOGIN PASSWORD {}").format(
