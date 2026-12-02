@@ -571,8 +571,8 @@ def main() -> int:
             "postgres_connection_samples": [],
             "event_store_pool_samples": [],
             "postgres_container_resource_samples": [],
-            "asgi_process_resource_samples": [],
-        "cpu_clock_ticks_per_second": os.sysconf("SC_CLK_TCK"),
+                "asgi_process_resource_samples": [],
+            "cpu_clock_ticks_per_second": os.sysconf("SC_CLK_TCK"),
         },
         "cases": [],
     }
@@ -658,13 +658,20 @@ def main() -> int:
         )
         try:
             with limited_pool._pool.connection(timeout=1):
+                pool_fault_started = time.perf_counter()
                 try:
                     limited_pool.query(tenant_a, limit=1, offset=0)
                 except RuntimeError as exc:
+                    storage_latencies.append(
+                        round((time.perf_counter() - pool_fault_started) * 1000, 3)
+                    )
                     if "unavailable" not in str(exc):
                         raise
                 else:
                     raise AssertionError("pool exhaustion did not fail within its configured bound")
+            report["metrics"]["event_store_pool_samples"].append(
+                {"phase": "bounded_pool_exhaustion", "stores": [limited_pool.pool_stats()]}
+            )
         finally:
             limited_pool.close()
         report["cases"].append(
@@ -687,9 +694,13 @@ def main() -> int:
             with psycopg.connect(ADMIN_DSN) as lock_connection:
                 lock_connection.execute("LOCK TABLE events IN ACCESS EXCLUSIVE MODE")
                 try:
+                    lock_fault_started = time.perf_counter()
                     try:
                         locked_store.query(tenant_a, limit=1, offset=0)
                     except RuntimeError as exc:
+                        storage_latencies.append(
+                            round((time.perf_counter() - lock_fault_started) * 1000, 3)
+                        )
                         if "unavailable" not in str(exc):
                             raise
                     else:
@@ -698,6 +709,10 @@ def main() -> int:
                     lock_connection.rollback()
         finally:
             locked_store.close()
+        report["metrics"]["event_store_pool_samples"].append(
+            {"phase": "slow_query_timeout", "stores": [locked_store.pool_stats()]}
+        )
+        capture_database_snapshot(report, "after_pool_faults", ADMIN_DSN, stores)
         report["cases"].append(
             {
                 "case": "slow_storage_lock_contention_statement_timeout",
