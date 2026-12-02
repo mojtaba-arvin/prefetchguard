@@ -457,7 +457,7 @@ PREFETCHGUARD_POSTGRES_STATEMENT_TIMEOUT_MS=5000
 Run the one-off schema migration separately with the dedicated migration role before starting the service:
 
 ```sh
-PREFETCHGUARD_POSTGRES_MIGRATION_DSN=postgresql://<migration-role>@<database-host>/<database> \\
+PREFETCHGUARD_POSTGRES_MIGRATION_DSN=postgresql://<migration-role>@<database-host>/<database> \
   python -m prefetchguard_collector.migrate_events
 ```
 
