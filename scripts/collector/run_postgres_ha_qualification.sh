@@ -31,6 +31,11 @@ for attempt in 1 2 3; do
     drill_status=$?
     if [ "$drill_status" -ne 0 ]; then
       overall_status=1
+      {
+        echo "PostgreSQL HA drill failed for attempt $attempt"
+        "${compose[@]}" ps -a || true
+        "${compose[@]}" logs --no-color || true
+      } > "$artifact_dir/topology-drill-failure.log" 2>&1
     fi
   fi
 
