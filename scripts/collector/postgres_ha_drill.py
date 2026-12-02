@@ -386,14 +386,14 @@ def main() -> int:
         finally:
             docker("network", "connect", "--alias", "standby", network, standby_id)
         wait_for_replica()
-        if first.query(tenant_a, limit=20, offset=0)[1] != 2:
+        if first.query(tenant_a, limit=20, offset=0)[1] != 3:
             raise AssertionError("primary did not retain both tenant A events")
         with psycopg.connect(STANDBY_ADMIN_DSN) as standby:
             replayed = standby.execute(
                 "SELECT COUNT(*) FROM events WHERE tenant_id = %s",
                 (tenant_a,),
             ).fetchone()[0]
-        if replayed != 2:
+        if replayed != 3:
             raise AssertionError("standby did not replay the acknowledged event after reconnect")
         report["cases"].append(
             {
@@ -433,7 +433,7 @@ def main() -> int:
             runtime_standby_dsn, pool_size=2, pool_timeout=1, initialize_schema=False
         )
         stores = [recovered_a, recovered_b]
-        if recovered_a.query(tenant_a, limit=20, offset=0)[1] != 2:
+        if recovered_a.query(tenant_a, limit=20, offset=0)[1] != 3:
             raise AssertionError("promoted standby lost a replay-confirmed tenant A event")
         if recovered_b.query(tenant_b, limit=20, offset=0)[1] != 1:
             raise AssertionError("promoted standby lost tenant B event")
@@ -451,7 +451,7 @@ def main() -> int:
             {
                 "case": "post_promotion_recovery_idempotency_and_conflict_rejection",
                 "result": "passed",
-                "recovered_acknowledged_events": 3,
+                "recovered_acknowledged_events": 4,
             }
         )
 
