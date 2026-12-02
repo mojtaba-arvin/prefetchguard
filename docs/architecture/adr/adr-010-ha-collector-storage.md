@@ -74,7 +74,13 @@ The first repository-owned prototype is implemented in `services/collector/src/p
 
 The new `.github/workflows/collector-postgres-conformance.yml` runs the PostgreSQL 16 conformance suite using distinct migration and runtime roles. The tests cover RLS across pooled-connection reuse, no-context denial, cross-tenant API isolation, idempotency/conflicting event reuse, and bounded pool configuration. This is a single PostgreSQL service in CI, not a primary/standby or multi-node failover environment.
 
-**Unresolved before this ADR can be accepted as an HA deployment:** the OIDC grant/revocation registry is still SQLite-backed; primary failover, network partition, ambiguous commit retry, pool exhaustion under load, API replica restart, PITR/restore, migration rollback, and representative resource measurements remain unqualified. The prototype must not be used to claim HA, an SLA, RPO/RTO, or production readiness. See follow-up issues #261 and #262 for shared authorization state and managed failover qualification.
+## Prototype implementation status — updated 2026-12-02
+
+The initial PostgreSQL event-store adapter and shared PostgreSQL grant/revocation registry are now merged (#261 and #263). PR #268, tracked by #267, adds explicit opt-in ASGI selection for PostgreSQL event storage and a dedicated migration-role command. SQLite remains the default; PostgreSQL startup requires an explicit backend and runtime DSN, and the ASGI runtime does not initialize schema. Event-store and grant-registry pool/statement settings remain bounded by their respective storage contracts.
+
+The PostgreSQL conformance workflow still exercises a single PostgreSQL service with distinct migration and runtime roles. The merged deployment wiring proves backend selection and lifecycle integration; it is not primary/standby failover or multi-replica recovery evidence.
+
+**Unresolved before this ADR can be accepted as an HA deployment:** primary promotion/failover, network partition, ambiguous commit retry across replicas, pool exhaustion under representative load, API replica restart/drain, PITR/restore, migration rollback, and representative multi-node resource measurements remain unqualified. The prototype must not be used to claim HA, an SLA, RPO/RTO, or production readiness. #262 owns primary failover and multi-replica recovery qualification.
 
 ## Consequences
 
