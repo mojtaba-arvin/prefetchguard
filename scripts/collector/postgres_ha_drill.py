@@ -78,12 +78,14 @@ def create_roles() -> tuple[str, str]:
     runtime = f"pg_runtime_{suffix}"
     with psycopg.connect(ADMIN_DSN, autocommit=True) as conn:
         conn.execute(
-            sql.SQL("CREATE ROLE {} LOGIN PASSWORD %s").format(sql.Identifier(migrator)),
-            ("migration-secret",),
+            sql.SQL("CREATE ROLE {} LOGIN PASSWORD {}").format(
+                sql.Identifier(migrator), sql.Literal("migration-secret")
+            )
         )
         conn.execute(
-            sql.SQL("CREATE ROLE {} LOGIN PASSWORD %s").format(sql.Identifier(runtime)),
-            ("runtime-secret",),
+            sql.SQL("CREATE ROLE {} LOGIN PASSWORD {}").format(
+                sql.Identifier(runtime), sql.Literal("runtime-secret")
+            )
         )
         for role in (migrator, runtime):
             conn.execute(
