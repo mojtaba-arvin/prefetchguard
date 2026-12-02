@@ -712,7 +712,10 @@ def main() -> int:
                 "case": "two_independent_asgi_replicas_share_promoted_storage",
                 "result": "passed",
                 "replicas": 2,
+                "oidc_authentication": "passed",
+                "shared_postgres_grant_registry": "passed",
                 "cross_replica_write_read": "passed",
+                "cross_replica_token_revocation": "passed",
             }
         )
         report["cases"].append(
