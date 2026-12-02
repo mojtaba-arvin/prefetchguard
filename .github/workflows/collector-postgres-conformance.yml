@@ -9,7 +9,7 @@ on:
       - ".github/workflows/collector-postgres-conformance.yml"
       - ".github/workflows/collector-postgres-ha.yml"
   push:
-    branches: [main]
+    branches: ["**"]
     paths:
       - "services/collector/**"
       - "deploy/collector/postgres-ha/**"
