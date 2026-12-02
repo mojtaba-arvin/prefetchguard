@@ -464,12 +464,18 @@ def main() -> int:
         record = json.loads(FIXTURE.read_text(encoding="utf-8"))
         first.put(tenant_a, event_a, record)
         second.put(tenant_b, event_b, record)
-        if first.query(tenant_a, limit=10, offset=0)[1] != 1:
-            raise AssertionError("tenant A event missing on primary")
-        if first.query(tenant_b, limit=10, offset=0)[1] != 0:
-            raise AssertionError("tenant B event leaked into tenant A")
+        tenant_a_rows, tenant_a_total = first.query(
+            tenant_a, limit=10, offset=0
+        )
+        tenant_b_rows, tenant_b_total = first.query(
+            tenant_b, limit=10, offset=0
+        )
+        if tenant_a_total != 1 or [row["eventId"] for row in tenant_a_rows] != [event_a]:
+            raise AssertionError("tenant A query returned an unexpected event set")
+        if tenant_b_total != 1 or [row["eventId"] for row in tenant_b_rows] != [event_b]:
+            raise AssertionError("tenant B query returned an unexpected event set")
         if second.query(tenant_b, limit=10, offset=0)[1] != 1:
-            raise AssertionError("tenant B event missing on primary")
+            raise AssertionError("second storage client could not read tenant B event")
         wait_for_replica()
         report["cases"].append(
             {
