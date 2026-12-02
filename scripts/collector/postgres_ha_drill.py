@@ -571,7 +571,7 @@ def main() -> int:
             "postgres_connection_samples": [],
             "event_store_pool_samples": [],
             "postgres_container_resource_samples": [],
-                "asgi_process_resource_samples": [],
+            "asgi_process_resource_samples": [],
             "cpu_clock_ticks_per_second": os.sysconf("SC_CLK_TCK"),
         },
         "cases": [],
