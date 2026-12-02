@@ -435,7 +435,27 @@ def main() -> int:
         for store in stores:
             store.close()
         stores = []
+        primary_id = compose("ps", "-q", "primary")
+        docker("network", "disconnect", network, primary_id)
+        if docker("inspect", "-f", "{{.State.Running}}", primary_id) != "true":
+            raise AssertionError("old primary stopped before the partition/fencing case")
+        report["cases"].append(
+            {
+                "case": "old_primary_network_partition_before_manual_fencing",
+                "result": "passed",
+                "old_primary_still_running_while_isolated": True,
+            }
+        )
         compose("kill", "-s", "SIGKILL", "primary")
+        if docker("inspect", "-f", "{{.State.Running}}", primary_id) != "false":
+            raise AssertionError("old primary was not fenced before standby promotion")
+        report["cases"].append(
+            {
+                "case": "old_primary_fenced_before_standby_promotion",
+                "result": "passed",
+                "old_primary_running_at_promotion": False,
+            }
+        )
         compose(
             "exec", "-T", "standby", "bash", "-ec", 'pg_ctl -D "$PGDATA" promote -w'
         )
