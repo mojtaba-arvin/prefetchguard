@@ -1,6 +1,7 @@
 """PostgreSQL grant-registry conformance tests; skipped without an admin DSN."""
 
 import hashlib
+import multiprocessing
 import os
 import secrets
 import unittest
@@ -12,6 +13,20 @@ from prefetchguard_collector import PostgresGrantRegistry, Principal, TenantGran
 ISSUER = "https://issuer.example.test"
 SUBJECT = "private-operator-subject"
 TOKEN_ID = "private-token-id"
+
+
+
+def _resolve_grants_in_child_process(conninfo, issuer, subject, token_id, output):
+    registry = PostgresGrantRegistry(
+        conninfo, pool_size=1, initialize_schema=False
+    )
+    try:
+        grants = registry.resolve_grants(issuer, subject, token_id)
+        output.put(
+            [(grant.tenant_id, sorted(grant.roles)) for grant in grants]
+        )
+    finally:
+        registry.close()
 
 
 class PostgresGrantRegistryTests(unittest.TestCase):
@@ -269,6 +284,81 @@ class PostgresGrantRegistryTests(unittest.TestCase):
         self.assertLessEqual(stats["pool_size"], 4)
         self.assertLessEqual(stats["requests_waiting"], 4)
         self.assertTrue(self.registry.health())
+
+
+    def test_independent_process_observes_grants_and_revocation(self):
+        self.registry.grant_role(
+            self.admin, ISSUER, self.subject, "tenant-process", "collector-reader"
+        )
+        context = multiprocessing.get_context("spawn")
+
+        def read_in_child():
+            output = context.Queue()
+            process = context.Process(
+                target=_resolve_grants_in_child_process,
+                args=(self.app_dsn, ISSUER, self.subject, self.token_id, output),
+            )
+            process.start()
+            process.join(timeout=10)
+            if process.is_alive():
+                process.terminate()
+                process.join(timeout=5)
+                self.fail("grant-registry child process did not finish")
+            self.assertEqual(process.exitcode, 0)
+            return output.get(timeout=2)
+
+        self.assertEqual(
+            read_in_child(), [("tenant-process", ["collector-reader"])]
+        )
+        self.assertTrue(
+            self.registry.revoke_token(self.admin, ISSUER, self.token_id)
+        )
+        self.assertEqual(read_in_child(), [])
+
+    def test_registry_privilege_outage_fails_closed(self):
+        self.admin_connection.execute(
+            self._sql.SQL(
+                "REVOKE SELECT ON TABLE grant_principal_status, "
+                "grant_tenant_role_grants, grant_revoked_tokens FROM {}"
+            ).format(self._sql.Identifier(self.app_role))
+        )
+        try:
+            with self.assertRaisesRegex(
+                RuntimeError, "PostgreSQL grant registry unavailable"
+            ):
+                self.registry.resolve_grants(ISSUER, self.subject, self.token_id)
+            self.assertFalse(self.registry.health())
+        finally:
+            self.admin_connection.execute(
+                self._sql.SQL(
+                    "GRANT SELECT ON TABLE grant_principal_status, "
+                    "grant_tenant_role_grants, grant_revoked_tokens TO {}"
+                ).format(self._sql.Identifier(self.app_role))
+            )
+
+    def test_schema_migration_is_idempotent_and_rejects_unknown_version(self):
+        migrator = PostgresGrantRegistry(
+            self.migrator_dsn, pool_size=1, initialize_schema=True
+        )
+        migrator.close()
+        self.admin_connection.execute(
+            "UPDATE grant_registry_schema_version SET version = 99 "
+            "WHERE component = 'grants'"
+        )
+        try:
+            with self.assertRaisesRegex(
+                RuntimeError, "unsupported PostgreSQL grant schema version: 99"
+            ):
+                PostgresGrantRegistry(
+                    self.migrator_dsn, pool_size=1, initialize_schema=True
+                )
+        finally:
+            self.admin_connection.execute(
+                "UPDATE grant_registry_schema_version SET version = 1 "
+                "WHERE component = 'grants'"
+            )
+        self.assertTrue(self.registry.health())
+
 
 
 if __name__ == "__main__":
