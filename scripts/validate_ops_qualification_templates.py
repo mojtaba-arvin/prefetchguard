@@ -35,9 +35,7 @@ def validate_template(filename: str, expected_kind: str) -> None:
         assert len(record["repetitions"]) >= 3, filename
         assert all(case["outcome"] == "not_run" for case in record["fault_matrix"]), filename
     elif expected_kind == "sqlite-filesystem":
-        assert all(
-            value["outcome"] == "not_run" for value in record["faults"].values()
-        ), filename
+        assert all(value["outcome"] == "not_run" for value in record["faults"].values()), filename
         assert record["recovery"]["restored_integrity_check"] == "not_run", filename
     else:
         assert all(
