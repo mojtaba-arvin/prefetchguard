@@ -1,0 +1,80 @@
+# Deployment-owned SQLite target-filesystem qualification record for #272.
+# Template only: do not access a target until its owner has approved the test in writing.
+# Never include credentials, customer data, or sensitive payloads.
+
+schema_version: 1
+qualification:
+  issue: "https://github.com/mojtaba-arvin/prefetchguard/issues/272"
+  status: not_authorized
+  decision: not_run # go | no_go | inconclusive | not_run
+  source_commit: TBD
+authorization:
+  operator_approval_recorded: false
+  approval_reference: TBD
+  target_fingerprint: TBD
+  approved_test_window_utc: TBD
+  rollback_owner_role: TBD
+target:
+  host_or_platform_fingerprint: TBD
+  container_image_digest: TBD
+  filesystem_type: TBD
+  mount_options: TBD
+  volume_driver_or_storage_class: TBD
+  capacity_bytes: TBD
+  free_space_policy: TBD
+  runtime_and_sqlite_versions: TBD
+  collector_configuration_fingerprint: TBD
+workload:
+  synthetic_only: true
+  tenant_count: TBD
+  event_count: TBD
+  concurrent_writers: TBD
+  dataset_manifest_sha256: TBD
+recovery:
+  source_database_reference: TBD
+  backup_reference: TBD
+  restored_database_reference: TBD
+  source_integrity_check: not_run
+  backup_integrity_check: not_run
+  restored_integrity_check: not_run
+  tenant_counts_match: false
+  deterministic_samples_match: false
+  restart_reopen_verified: false
+faults:
+  physical_enospc:
+    outcome: not_run
+    evidence: []
+  read_only_remount:
+    outcome: not_run
+    evidence: []
+  slow_storage:
+    outcome: not_run
+    evidence: []
+  interrupted_backup:
+    outcome: not_run
+    evidence: []
+  missing_or_corrupt_backup:
+    outcome: not_run
+    evidence: []
+  destination_collision:
+    outcome: not_run
+    evidence: []
+measurements:
+  backup_size_bytes: TBD
+  backup_duration_ms: TBD
+  restore_duration_ms: TBD
+  ingestion_duration_ms: TBD
+  acknowledged_write_boundary: TBD
+  in_flight_loss_or_uncertainty: TBD
+  raw_artifact_references: []
+  artifact_checksums_file: TBD
+rollback:
+  executed: false
+  evidence: TBD
+cleanup:
+  synthetic_data_deletion_verified: false
+  backup_retention_and_deletion_owner: TBD
+claims:
+  physical_enospc_claimed_from_rlimit_or_dev_full: false
+  sla_or_rpo_rto_claimed: false
+  production_readiness_claimed: false

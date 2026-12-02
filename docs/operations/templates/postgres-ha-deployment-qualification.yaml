@@ -1,0 +1,177 @@
+# Operator-owned PostgreSQL HA deployment qualification record.
+# Copy this file for an approved test run; do not commit secrets, credentials,
+# DSNs, private endpoints, customer data, or sensitive payloads.
+# This template is not authorization to provision or access any environment.
+
+schema_version: 1
+qualification:
+  issue: "https://github.com/mojtaba-arvin/prefetchguard/issues/283"
+  status: not_authorized
+  decision: not_run # go | no_go | inconclusive | not_run
+  captured_at_utc: TBD
+  source_commit: TBD
+  report_revision: TBD
+
+authorization:
+  operator_approval_recorded: false
+  approval_issue_comment_url: TBD
+  approved_target_fingerprint: TBD
+  approved_test_window_utc: TBD
+  approved_faults: []
+  synthetic_data_only: true
+  rollback_owner_role: TBD
+  stop_contact_role: TBD
+  approval_expiry_utc: TBD
+
+deployment:
+  provider_or_platform: TBD
+  region_and_failure_domains: TBD
+  postgres:
+    version: TBD
+    service_or_plan: TBD
+    primary_topology: TBD
+    standby_topology: TBD
+    replication_mode: TBD
+    promotion_controller_and_version: TBD
+    backup_and_pitr_configuration: TBD
+    storage_durability_mode: TBD
+  collector:
+    image_digest: TBD
+    replica_count: TBD
+    runtime_version: TBD
+    configuration_fingerprint: TBD
+  network:
+    api_to_database_path_fingerprint: TBD
+    partition_injection_method: TBD
+  resources:
+    cpu_limits: TBD
+    memory_cgroup_limits: TBD
+    storage_class_and_limits: TBD
+    event_pool_per_replica: TBD
+    grants_pool_per_replica: TBD
+    database_connection_budget: TBD
+
+security:
+  runtime_role_is_non_superuser: false
+  runtime_role_is_not_table_owner: false
+  runtime_role_has_no_bypassrls: false
+  migration_role_separate: false
+  tls_certificate_verification: false
+  secrets_excluded_from_record: true
+  tenant_isolation_test_reference: TBD
+
+workload:
+  dataset_reference: TBD
+  dataset_is_synthetic: true
+  tenant_count: TBD
+  event_count: TBD
+  batch_size: TBD
+  request_rate: TBD
+  concurrency: TBD
+  event_id_seed_fingerprint: TBD
+  workload_manifest_sha256: TBD
+
+fault_matrix:
+  - case: primary_failover
+    outcome: not_run
+    repetitions: 0
+    evidence: []
+    notes: TBD
+  - case: old_primary_fencing
+    outcome: not_run
+    repetitions: 0
+    evidence: []
+    notes: TBD
+  - case: old_primary_rewind_and_rejoin_or_replacement
+    outcome: not_run
+    repetitions: 0
+    evidence: []
+    notes: TBD
+  - case: client_database_partition
+    outcome: not_run
+    repetitions: 0
+    evidence: []
+    notes: TBD
+  - case: ambiguous_commit_same_id_retry
+    outcome: not_run
+    repetitions: 0
+    evidence: []
+    notes: TBD
+  - case: concurrent_duplicate_and_conflicting_id
+    outcome: not_run
+    repetitions: 0
+    evidence: []
+    notes: TBD
+  - case: replica_loss_and_restart
+    outcome: not_run
+    repetitions: 0
+    evidence: []
+    notes: TBD
+  - case: pool_exhaustion_and_slow_query
+    outcome: not_run
+    repetitions: 0
+    evidence: []
+    notes: TBD
+  - case: pitr_restore_and_reconciliation
+    outcome: not_run
+    repetitions: 0
+    evidence: []
+    notes: TBD
+  - case: grant_and_revocation_recovery
+    outcome: not_run
+    repetitions: 0
+    evidence: []
+    notes: TBD
+
+measurements:
+  failover_duration_ms: TBD
+  recovery_duration_ms: TBD
+  acknowledged_write_loss_count: TBD
+  uncertain_acknowledged_write_count: TBD
+  duplicate_logical_event_count: TBD
+  conflicting_event_id_acceptance_count: TBD
+  p50_latency_ms: TBD
+  p95_latency_ms: TBD
+  p99_latency_ms: TBD
+  cpu_and_cgroup_memory_artifact: TBD
+  database_connections_and_pool_artifact: TBD
+  storage_and_replication_artifact: TBD
+  operator_interventions: []
+
+repetitions:
+  # Preserve every attempt, including failed and inconclusive runs.
+  - attempt: 1
+    started_at_utc: TBD
+    finished_at_utc: TBD
+    result: not_run
+    raw_report_sha256: TBD
+  - attempt: 2
+    started_at_utc: TBD
+    finished_at_utc: TBD
+    result: not_run
+    raw_report_sha256: TBD
+  - attempt: 3
+    started_at_utc: TBD
+    finished_at_utc: TBD
+    result: not_run
+    raw_report_sha256: TBD
+
+recovery_and_cleanup:
+  backup_restore_verified: false
+  tenant_counts_and_samples_reconciled: false
+  test_data_deletion_verified: false
+  rollback_executed: false
+  rollback_evidence: TBD
+
+evidence:
+  sanitized_artifact_references: []
+  artifact_checksums_file: TBD
+  deviations: []
+  failed_or_inconclusive_runs: []
+  unresolved_risks: []
+
+claims:
+  sla_claimed: false
+  rpo_or_rto_claimed: false
+  zero_data_loss_claimed: false
+  production_readiness_claimed: false
