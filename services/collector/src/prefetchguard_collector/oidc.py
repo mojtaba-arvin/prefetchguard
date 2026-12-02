@@ -82,7 +82,8 @@ class OidcPrincipalProvider:
             or not 1 <= max_concurrent_grant_resolvers <= 256
         ):
             raise ValueError(
-                "OIDC timing settings and resolver concurrency must be positive and bounded"
+                "OIDC timing settings and resolver concurrency must be "
+                "positive and bounded"
             )
         if not callable(grant_resolver):
             raise ValueError("grant_resolver must be callable")
