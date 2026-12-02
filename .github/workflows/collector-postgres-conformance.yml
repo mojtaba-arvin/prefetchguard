@@ -101,6 +101,11 @@ jobs:
           path: artifacts/postgres-ha/
           if-no-files-found: warn
           retention-days: 30
+      - name: Capture PostgreSQL topology diagnostics
+        if: failure()
+        run: |
+          docker compose -f deploy/collector/postgres-ha/compose.yaml ps -a || true
+          docker compose -f deploy/collector/postgres-ha/compose.yaml logs --no-color || true
       - name: Stop disposable PostgreSQL topology
         if: always()
         run: docker compose -f deploy/collector/postgres-ha/compose.yaml down -v
