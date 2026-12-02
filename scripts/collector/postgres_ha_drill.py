@@ -879,7 +879,9 @@ def main() -> int:
                 (tenant_a,),
             ).fetchone()[0]
         if replayed != 4:
-            raise AssertionError("standby did not replay the committed tenant A event set after reconnect")
+            raise AssertionError(
+                "standby did not replay the committed tenant A event set after reconnect"
+            )
         report["cases"].append(
             {
                 "case": "standby_reconnect_and_wal_catchup",
@@ -985,7 +987,9 @@ def main() -> int:
             storage_latencies, recovered_a.put, tenant_a, outage_event, record
         )
         if outage_retry is not True:
-            raise AssertionError("retry after primary outage did not commit on the promoted standby")
+            raise AssertionError(
+                "retry after primary outage did not commit on the promoted standby"
+            )
         outage_rows, outage_total = timed_call(
             storage_latencies, recovered_a.query, tenant_a, limit=20, offset=0
         )
