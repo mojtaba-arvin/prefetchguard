@@ -224,7 +224,9 @@ def capture_database_snapshot(
         )
 
 
-def run_two_asgi_replicas(runtime_dsn: str, event_id: str, record: dict) -> None:
+def run_two_asgi_replicas(
+    runtime_dsn: str, event_id: str, record: dict, report: dict
+) -> dict[str, list]:
     import jwt
     from cryptography import x509
     from cryptography.hazmat.primitives import hashes, serialization
@@ -465,6 +467,9 @@ def run_two_asgi_replicas(runtime_dsn: str, event_id: str, record: dict) -> None
                     raise AssertionError("replica B failed during repeated read sampling")
 
             sample_process_rss("repeated_reads")
+            capture_database_snapshot(
+                report, "during_asgi_replicas", runtime_dsn, []
+            )
             processes[ports[0]].terminate()
             processes[ports[0]].wait(timeout=10)
             surviving_status, surviving_body = request_json(
@@ -551,7 +556,7 @@ def main() -> int:
         "metrics": {
             "storage_operation_latency_ms": [],
             "api_request_latency_ms": [],
-            "replication_catchup_seconds": None,
+            "replication_catchup_seconds": [],
             "failover_recovery_seconds": None,
             "postgres_connection_samples": [],
             "event_store_pool_samples": [],
@@ -606,8 +611,8 @@ def main() -> int:
             raise AssertionError("second storage client could not read tenant B event")
         replication_started = time.monotonic()
         wait_for_replica()
-        report["metrics"]["replication_catchup_seconds"] = round(
-            time.monotonic() - replication_started, 3
+        report["metrics"]["replication_catchup_seconds"].append(
+            round(time.monotonic() - replication_started, 3)
         )
         report["cases"].append(
             {
@@ -807,7 +812,7 @@ def main() -> int:
 
         multi_replica_event = "event-" + uuid4().hex[:12]
         replica_metrics = run_two_asgi_replicas(
-            runtime_standby_dsn, multi_replica_event, record
+            runtime_standby_dsn, multi_replica_event, record, report
         )
         report["metrics"].update(replica_metrics)
         report["cases"].append(
@@ -870,6 +875,18 @@ def main() -> int:
             store.close()
         report["finished_at"] = datetime.now(timezone.utc).isoformat()
         report["elapsed_seconds"] = round(time.monotonic() - started, 3)
+        report["metrics"]["storage_latency_summary_ms"] = latency_summary(
+            report["metrics"]["storage_operation_latency_ms"]
+        )
+        report["metrics"]["api_latency_summary_ms"] = latency_summary(
+            report["metrics"]["api_request_latency_ms"]
+        )
+        usage = resource.getrusage(resource.RUSAGE_SELF)
+        report["metrics"]["collector_process_usage"] = {
+            "user_cpu_seconds": round(usage.ru_utime, 3),
+            "system_cpu_seconds": round(usage.ru_stime, 3),
+            "max_rss_kib": int(usage.ru_maxrss),
+        }
         ARTIFACT_DIR.mkdir(parents=True, exist_ok=True)
         (ARTIFACT_DIR / "postgres-ha-drill.json").write_text(
             json.dumps(report, indent=2) + "\n", encoding="utf-8"
