@@ -706,9 +706,7 @@ def main() -> int:
                 raise AssertionError(
                     "commit acknowledgement proxy did not interrupt the client write"
                 )
-            storage_latencies.append(
-                round((time.perf_counter() - ambiguous_started) * 1000, 3)
-            )
+            storage_latencies.append(round((time.perf_counter() - ambiguous_started) * 1000, 3))
             if not ack_proxy.wait_for_drop(timeout=5):
                 raise AssertionError("proxy did not drop the post-commit ReadyForQuery")
         finally:
