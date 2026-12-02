@@ -72,7 +72,7 @@ Do not silently rewrite an accepted decision. Supersede it with a new ADR that l
 **Status:** Proposed  
 **Decision:** Use PostgreSQL as the first HA-capable storage target for stateless collector API replicas, with a single-region/single-writer consistency boundary; retain SQLite as the local-first default. The proposal requires tenant isolation/RLS, bounded pools/admission, idempotent writes, explicit failover/retry semantics, and measured multi-node qualification before acceptance.  
 **Rationale:** PostgreSQL offers mature transactional and tenant-isolation primitives with lower adapter/operational complexity than distributed SQL as a first HA target. Shared SQLite is not a supported multi-host strategy.  
-**Consequences:** #241 owns the prototype and failure qualification; no HA, SLA, RPO/RTO, or production-readiness claim is made until measured. See [ADR-010](adr/adr-010-ha-collector-storage.md).
+**Consequences:** PR #279 now provides a merged three-attempt synthetic primary/standby and two-ASGI-replica prototype, but automated fencing, real TCP ambiguous-commit injection, old-primary rejoin, multi-host failover, PITR, and deployment-owned resource qualification remain open under #241/#262/#272/#276. ADR-010 remains Proposed; no HA, SLA, RPO/RTO, or production-readiness claim is made. See [ADR-010](adr/adr-010-ha-collector-storage.md).
 
 ### ADR-009: Separate production collector operating profile
 **Status:** Proposed  
