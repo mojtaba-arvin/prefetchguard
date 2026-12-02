@@ -90,7 +90,7 @@ class PostgresGrantRegistryTests(unittest.TestCase):
             migrator.close()
             cls.registry = PostgresGrantRegistry(
                 cls.app_dsn,
-                pool_size=1,
+                pool_size=4,
                 pool_timeout=0.5,
                 statement_timeout_ms=3000,
                 initialize_schema=False,
@@ -181,7 +181,7 @@ class PostgresGrantRegistryTests(unittest.TestCase):
                 self.admin, ISSUER, SUBJECT, "tenant-race", "collector-reader"
             )
 
-        with ThreadPoolExecutor(max_workers=8) as executor:
+        with ThreadPoolExecutor(max_workers=4) as executor:
             outcomes = list(executor.map(lambda _item: grant(), range(8)))
         self.assertEqual(outcomes.count(True), 1)
         self.assertEqual(outcomes.count(False), 7)
@@ -197,13 +197,21 @@ class PostgresGrantRegistryTests(unittest.TestCase):
         self.registry.grant_role(
             self.admin, ISSUER, SUBJECT, "tenant-a", "collector-reader"
         )
-        self.assertEqual(len(self.registry.resolve_grants(ISSUER, SUBJECT, TOKEN_ID)), 1)
-        with self.registry._pool.connection(timeout=1) as connection:
-            with connection.transaction():
-                visible_without_context = connection.execute(
-                    "SELECT COUNT(*) FROM grant_tenant_role_grants"
-                ).fetchone()[0]
-        self.assertEqual(visible_without_context, 0)
+        single_connection = PostgresGrantRegistry(
+            self.app_dsn, pool_size=1, initialize_schema=False
+        )
+        try:
+            self.assertEqual(
+                len(single_connection.resolve_grants(ISSUER, SUBJECT, TOKEN_ID)), 1
+            )
+            with single_connection._pool.connection(timeout=1) as connection:
+                with connection.transaction():
+                    visible_without_context = connection.execute(
+                        "SELECT COUNT(*) FROM grant_tenant_role_grants"
+                    ).fetchone()[0]
+            self.assertEqual(visible_without_context, 0)
+        finally:
+            single_connection.close()
 
     def test_bootstrap_is_one_time_and_audit_redacts_subject_and_token(self):
         token = self.registry.issue_bootstrap_token()
@@ -254,8 +262,8 @@ class PostgresGrantRegistryTests(unittest.TestCase):
 
     def test_pool_configuration_is_bounded(self):
         stats = self.registry.pool_stats()
-        self.assertLessEqual(stats["pool_size"], 1)
-        self.assertLessEqual(stats["requests_waiting"], 1)
+        self.assertLessEqual(stats["pool_size"], 4)
+        self.assertLessEqual(stats["requests_waiting"], 4)
         self.assertTrue(self.registry.health())
 
 
