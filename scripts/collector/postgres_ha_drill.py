@@ -38,9 +38,7 @@ STANDBY_ADMIN_DSN = os.environ.get(
     "PREFETCHGUARD_HA_STANDBY_DSN",
     "postgresql://postgres:postgres@127.0.0.1:55433/prefetchguard_ha",
 )
-ARTIFACT_DIR = Path(
-    os.environ.get("PREFETCHGUARD_HA_ARTIFACT_DIR", "artifacts/postgres-ha")
-)
+ARTIFACT_DIR = Path(os.environ.get("PREFETCHGUARD_HA_ARTIFACT_DIR", "artifacts/postgres-ha"))
 FIXTURE = ROOT / "schemas/decision/fixtures/valid/allow.json"
 API_TOKEN = "synthetic-ha-drill-token"
 
@@ -438,18 +436,12 @@ def main() -> int:
     stores: list[PostgresEventStore] = []
     try:
         migrator, runtime = create_roles()
-        migrator_dsn = make_conninfo(
-            ADMIN_DSN, user=migrator, password="migration-secret"
-        )
-        runtime_primary_dsn = make_conninfo(
-            ADMIN_DSN, user=runtime, password="runtime-secret"
-        )
+        migrator_dsn = make_conninfo(ADMIN_DSN, user=migrator, password="migration-secret")
+        runtime_primary_dsn = make_conninfo(ADMIN_DSN, user=runtime, password="runtime-secret")
         runtime_standby_dsn = make_conninfo(
             STANDBY_ADMIN_DSN, user=runtime, password="runtime-secret"
         )
-        migration_store = PostgresEventStore(
-            migrator_dsn, pool_size=1, initialize_schema=True
-        )
+        migration_store = PostgresEventStore(migrator_dsn, pool_size=1, initialize_schema=True)
         migration_store.close()
         grant_migration_store = PostgresGrantRegistry(
             migrator_dsn, pool_size=1, initialize_schema=True
