@@ -264,3 +264,43 @@ bash scripts/ops/cleanup-stale-branches.sh
 It rechecks zero open PRs, the complete 91-ref inventory, all 71 exact target SHAs, and both release tags before asking for the literal confirmation `DELETE`. It rechecks each target SHA immediately before deletion, then verifies exactly 19 preserved refs + `main` remain and that main and release tags are unchanged. GitHub does not provide atomic compare-and-delete; the script minimizes but cannot eliminate the race between its final read and ref deletion.
 
 Expected post-cleanup inventory: exactly 20 refs. Do not close #142 until the owner runs the command and confirms the postconditions. This is repository maintenance only and does not authorize or establish external pilot readiness.
+
+
+## Second-wave legacy branch reclassification — 2026-12-03
+
+The owner-run cleanup from #142 removed its 71 exact-SHA targets and left the 19 legacy refs that the original manifest explicitly preserved, plus the later superseded #283 PR #288 branch. A fresh audit found that all 20 non-main refs can now be retired:
+
+- Every W0/W1/W4 branch belongs to an issue that is closed as completed.
+- Where a branch had an unmerged PR, a later replacement PR merged the implementation: #11 → #52; #12 → #71; #13 → #65; #14 → #75; #15 → #72; #30 → #113; #283 → #289/#290.
+- Other completed issue branches are backed by merged PRs #38, #39, #42, and #105.
+- The two #33 release branches are obsolete: the tag-only workflow branch was explicitly superseded in the #33 handoff, and the RC verification-only branch contains stale text. The immutable RC tag, successful exact-tag run #46449989234, and release evidence in #33 remain preserved; no tag is targeted.
+- No active PR is associated with these 20 refs. The separate #291 implementation branch was merged in PR #292 as `b05abbdab56e9610ea01aea20c1e91b04b10c299` and auto-deleted.
+
+### Exact ref inventory and disposition
+
+| Branch | Captured tip | Evidence / disposition |
+|---|---|---|
+| `build/issue-11-monorepo-bootstrap` | `30d7df8301e3f3908ecc6eb9dae37d23b48fc458` | Merged PR #52 |
+| `build/issue-11-monorepo-bootstrap-v2` | `3478576633bad383008ec1fa672d1a2dfa0c10d7` | Closed PR #45 superseded by #52 |
+| `build/issue-11-monorepo-bootstrap-v3` | `26e090ae11eb1e8de93af8c1218ea7de95b13b29` | Closed PR #47 superseded by #52 |
+| `build/issue-33-release-readiness-final` | `6a98f232d5a38f0aa9a3ae86461094d73ba9ceb7` | Closed unmerged PR #122; superseded tag-only workflow |
+| `build/issue-33-release-v1.0.0-rc.1` | `83d5ce574033d0ace2764c854ef95fc9ac2e854d` | Verification-only branch; exact RC release evidence retained in #33 |
+| `docs/issue-6-architecture-rfc` | `40859a003fc1a508675185e25375b3ffe4b298b3` | Merged PR #38 |
+| `docs/issue-7-threat-model-privacy` | `8e869e67869c5a0e95653ecf93149239c3779d9a` | Merged PR #39 |
+| `docs/issue-31-operator-troubleshooting` | `accb0d44059f4ba228a2a854dfc66fbceefb92d9` | Merged PR #105 |
+| `docs/issue-283-postgres-deployment-evidence` | `3ec7e0df3ac36e9b8a2e6fc18c6fb3faa7047038` | Closed unmerged PR #288 superseded by #289/#290 |
+| `feat/issue-8-decision-schema` | `e3ae8ba833aa5fac27bc3171875e01712ff36355` | Merged PR #42 |
+| `feat/issue-12-python-sdk` | `88d264e17c7873cb3b6bdcc195dbb8dceacddf37` | Merged PR #71 |
+| `feat/issue-12-python-sdk-clean` | `3016cf27315751f3250c7243c350c77378cd09d1` | Closed PR #70 superseded by #71 |
+| `feat/issue-12-python-sdk-ready` | `6b5e0699c10a2850408fd52497d9e881a043fb65` | Closed PR #53 superseded by #71 |
+| `feat/issue-12-python-sdk-rebased` | `5d3fc1172371cfa45ca5ac6f0c3f1e0955f14ffb` | Closed PR #64 superseded by #71 |
+| `feat/issue-13-typescript-sdk` | `03654deb0098a81a0c1ca10af7a464b43da3d1a6` | Merged PR #65 |
+| `feat/issue-14-deterministic-policy-evaluator` | `1a892c354536d6cf648b7eb7cec0eb72ebaaad3d` | Closed PR #62 superseded by #75 |
+| `feat/issue-14-deterministic-policy-evaluator-rebased` | `2c5b807f72512eca9bf82fc2f0c8fafa7c957a1d` | Closed PR #67 superseded by #75 |
+| `feat/issue-14-policy-evaluator-v2` | `000274e348181b7aa27ca60f3ae474b7037e5be1` | Closed PR #73 superseded by #75 |
+| `feat/issue-15-provenance-builder-validator` | `db93e5c419311390c95366ae98cd7d5542684a0a` | Closed PR #66 superseded by #72 |
+| `test/issue-30-synthetic-erp-adapter-flow` | `ba11a95e56797876182ade3855bed2e84300ab8b` | Closed PR #104 superseded by #113 |
+
+The refreshed manifest now classifies 19 refs as exact-SHA cleanup candidates and one (#283/#288) as a superseded closed-PR ref. The preserve list is intentionally empty. The guarded script was updated to compute the preserve count dynamically and to verify the post-cleanup inventory as exactly `main`.
+
+**No branch has been deleted by this PR.** After this PR merges and its temporary branch is automatically removed, run `bash scripts/ops/cleanup-stale-branches.sh` from an authenticated repository checkout. It will refuse to proceed if any PR is open, the live branch set differs, any exact SHA moved, or either release tag changed; it asks for the literal `DELETE` confirmation and verifies that only `main` remains. The GitHub integration used here exposes no branch-ref deletion action.
