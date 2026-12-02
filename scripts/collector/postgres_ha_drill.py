@@ -6,14 +6,20 @@ zero-data-loss claim, or production-readiness certification.
 """
 from __future__ import annotations
 
+import hashlib
+import ipaddress
 import json
 import os
+import ssl
 import subprocess
 import sys
+import tempfile
+import threading
 import time
 import urllib.error
 import urllib.request
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from uuid import uuid4
 
@@ -130,16 +136,27 @@ def wait_for_replica() -> None:
     wait_until("standby replay to catch up with primary flush LSN", caught_up)
 
 
-def request_json(port: int, path: str, *, method: str = "GET", payload=None):
+def request_json(
+    port: int,
+    path: str,
+    *,
+    method: str = "GET",
+    payload=None,
+    token: str = API_TOKEN,
+    tenant_id: str | None = None,
+):
     data = None if payload is None else json.dumps(payload).encode("utf-8")
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "Content-Type": "application/json",
+    }
+    if tenant_id is not None:
+        headers["X-PrefetchGuard-Tenant"] = tenant_id
     request = urllib.request.Request(
         f"http://127.0.0.1:{port}{path}",
         data=data,
         method=method,
-        headers={
-            "Authorization": f"Bearer {API_TOKEN}",
-            "Content-Type": "application/json",
-        },
+        headers=headers,
     )
     try:
         with urllib.request.urlopen(request, timeout=5) as response:
@@ -148,107 +165,278 @@ def request_json(port: int, path: str, *, method: str = "GET", payload=None):
         return exc.code, json.loads(exc.read().decode("utf-8"))
 
 
-def run_two_asgi_replicas(runtime_dsn: str, event_id: str, record: dict) -> None:
-    processes: dict[int, subprocess.Popen] = {}
-    ports = (58081, 58082)
+def run_two_asgi_replicas(
+    runtime_dsn: str, event_id: str, record: dict
+) -> None:
+    import jwt
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import rsa
+    from cryptography.x509.oid import NameOID
+    from prefetchguard_collector import PostgresGrantRegistry, Principal
 
-    def launch(port: int) -> subprocess.Popen:
-        environment = os.environ.copy()
-        environment.update(
-            {
-                "PYTHONPATH": str(ROOT / "services/collector/src"),
-                "PREFETCHGUARD_STORAGE_BACKEND": "postgres",
-                "PREFETCHGUARD_POSTGRES_DSN": runtime_dsn,
-                "PREFETCHGUARD_POSTGRES_POOL_SIZE": "2",
-                "PREFETCHGUARD_API_TOKEN": API_TOKEN,
-                "PREFETCHGUARD_DB": "/tmp/prefetchguard-unused.sqlite3",
+    issuer = "https://identity.example.test/"
+    audience = "prefetchguard-collector"
+    admin_subject = "ha-drill-admin"
+    subject = "ha-drill-writer"
+    tenant_id = "tenant-ha-drill"
+    key_id = "prefetchguard-ha-drill"
+    registry = PostgresGrantRegistry(
+        runtime_dsn, pool_size=2, initialize_schema=False
+    )
+    bootstrap_token = registry.issue_bootstrap_token()
+    registry.bootstrap_admin(
+        bootstrap_token, issuer, admin_subject, "control-plane", "collector-admin"
+    )
+    admin_principal = Principal(
+        principal_id="oidc-"
+        + hashlib.sha256(f"{issuer}\\0{admin_subject}".encode("utf-8")).hexdigest(),
+        tenant_id="control-plane",
+        permissions=frozenset({"identity:admin"}),
+    )
+    registry.grant_role(
+        admin_principal, issuer, subject, tenant_id, "collector-writer"
+    )
+
+    private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    public_jwk = json.loads(jwt.algorithms.RSAAlgorithm.to_jwk(private_key.public_key()))
+    public_jwk.update({"kid": key_id, "use": "sig", "alg": "RS256"})
+    jwks_payload = json.dumps({"keys": [public_jwk]}).encode("utf-8")
+
+    class JwksHandler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            if self.path != "/jwks.json":
+                self.send_error(404)
+                return
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(jwks_payload)))
+            self.end_headers()
+            self.wfile.write(jwks_payload)
+
+        def log_message(self, _format, *_args):
+            return
+
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    certificate = (
+        x509.CertificateBuilder()
+        .subject_name(
+            x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "127.0.0.1")])
+        )
+        .issuer_name(
+            x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "127.0.0.1")])
+        )
+        .public_key(private_key.public_key())
+        .serial_number(x509.random_serial_number())
+        .not_valid_before(now - timedelta(minutes=1))
+        .not_valid_after(now + timedelta(hours=1))
+        .add_extension(
+            x509.SubjectAlternativeName(
+                [x509.IPAddress(ipaddress.ip_address("127.0.0.1"))]
+            ),
+            critical=False,
+        )
+        .sign(private_key, hashes.SHA256())
+    )
+
+    with tempfile.TemporaryDirectory(prefix="prefetchguard-jwks-") as temp_dir:
+        cert_path = Path(temp_dir) / "jwks-cert.pem"
+        key_path = Path(temp_dir) / "jwks-key.pem"
+        cert_path.write_bytes(certificate.public_bytes(serialization.Encoding.PEM))
+        key_path.write_bytes(
+            private_key.private_bytes(
+                serialization.Encoding.PEM,
+                serialization.PrivateFormat.PKCS8,
+                serialization.NoEncryption(),
+            )
+        )
+        server = ThreadingHTTPServer(("127.0.0.1", 0), JwksHandler)
+        tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        tls.load_cert_chain(str(cert_path), str(key_path))
+        server.socket = tls.wrap_socket(server.socket, server_side=True)
+        server_thread = threading.Thread(target=server.serve_forever, daemon=True)
+        server_thread.start()
+        jwks_url = f"https://127.0.0.1:{server.server_port}/jwks.json"
+
+        def issue_token() -> tuple[str, str]:
+            token_id = uuid4().hex
+            claims = {
+                "iss": issuer,
+                "aud": audience,
+                "sub": subject,
+                "exp": int(time.time()) + 600,
+                "iat": int(time.time()),
+                "jti": token_id,
             }
-        )
-        return subprocess.Popen(
-            [
-                sys.executable,
-                "-m",
-                "uvicorn",
-                "prefetchguard_collector.asgi:app",
-                "--host",
-                "127.0.0.1",
-                "--port",
-                str(port),
-                "--log-level",
-                "warning",
-            ],
-            cwd=ROOT,
-            env=environment,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.STDOUT,
-        )
+            token = jwt.encode(
+                claims,
+                private_key,
+                algorithm="RS256",
+                headers={"kid": key_id},
+            )
+            return token, token_id
 
-    try:
-        for port in ports:
-            processes[port] = launch(port)
+        processes: dict[int, subprocess.Popen] = {}
+        ports = (58081, 58082)
+
+        def launch(port: int) -> subprocess.Popen:
+            environment = os.environ.copy()
+            environment.update(
+                {
+                    "PYTHONPATH": str(ROOT / "services/collector/src"),
+                    "PREFETCHGUARD_STORAGE_BACKEND": "postgres",
+                    "PREFETCHGUARD_POSTGRES_DSN": runtime_dsn,
+                    "PREFETCHGUARD_POSTGRES_POOL_SIZE": "2",
+                    "PREFETCHGUARD_GRANTS_BACKEND": "postgres",
+                    "PREFETCHGUARD_GRANTS_POSTGRES_DSN": runtime_dsn,
+                    "PREFETCHGUARD_GRANTS_POSTGRES_POOL_SIZE": "2",
+                    "PREFETCHGUARD_ADMIN_ENABLED": "false",
+                    "PREFETCHGUARD_OIDC_ISSUER": issuer,
+                    "PREFETCHGUARD_OIDC_AUDIENCE": audience,
+                    "PREFETCHGUARD_OIDC_JWKS_URL": jwks_url,
+                    "PREFETCHGUARD_OIDC_ROLE_PERMISSIONS": json.dumps(
+                        {
+                            "collector-reader": ["events:read"],
+                            "collector-writer": ["events:read", "events:ingest"],
+                            "collector-admin": ["identity:admin"],
+                        }
+                    ),
+                    "PREFETCHGUARD_OIDC_JWKS_TIMEOUT_SECONDS": "5",
+                    "PREFETCHGUARD_OIDC_JWKS_CACHE_SECONDS": "30",
+                    "PREFETCHGUARD_OIDC_GRANT_TIMEOUT_SECONDS": "2",
+                    "PREFETCHGUARD_DB": "/tmp/prefetchguard-unused.sqlite3",
+                    "SSL_CERT_FILE": str(cert_path),
+                }
+            )
+            return subprocess.Popen(
+                [
+                    sys.executable,
+                    "-m",
+                    "uvicorn",
+                    "prefetchguard_collector.asgi:app",
+                    "--host",
+                    "127.0.0.1",
+                    "--port",
+                    str(port),
+                    "--log-level",
+                    "warning",
+                ],
+                cwd=ROOT,
+                env=environment,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.STDOUT,
+            )
+
+        try:
+            token, token_id = issue_token()
+            for port in ports:
+                processes[port] = launch(port)
+                wait_until(
+                    f"OIDC/PostgreSQL ASGI replica on port {port} readiness",
+                    lambda p=port: (
+                        processes[p].poll() is None
+                        and request_json(p, "/readyz")[0] == 200
+                    ),
+                    timeout=60,
+                )
+
+            envelope = {
+                "schemaVersion": "1.0.0",
+                "events": [{"eventId": event_id, "decisionRecord": record}],
+            }
+            write_status, write_body = request_json(
+                ports[0],
+                "/v1/events:batch",
+                method="POST",
+                payload=envelope,
+                token=token,
+                tenant_id=tenant_id,
+            )
+            if write_status != 200 or event_id not in write_body.get("accepted", []):
+                raise AssertionError(
+                    f"replica A failed to ingest: {write_status} {write_body}"
+                )
+            read_status, read_body = request_json(
+                ports[1], "/v1/events", token=token, tenant_id=tenant_id
+            )
+            if read_status != 200 or read_body.get("total") != 1:
+                raise AssertionError(
+                    f"replica B did not observe replica A write: {read_status} {read_body}"
+                )
+
+            if not registry.revoke_token(admin_principal, issuer, token_id):
+                raise AssertionError("grant registry did not revoke the active OIDC token")
+            revoked_status, _ = request_json(
+                ports[1], "/v1/events", token=token, tenant_id=tenant_id
+            )
+            if revoked_status != 401:
+                raise AssertionError(
+                    "second replica accepted a token revoked through the shared registry"
+                )
+            refreshed_token, _ = issue_token()
+            refreshed_status, refreshed_body = request_json(
+                ports[1],
+                "/v1/events",
+                token=refreshed_token,
+                tenant_id=tenant_id,
+            )
+            if refreshed_status != 200 or refreshed_body.get("total") != 1:
+                raise AssertionError(
+                    "fresh token with the shared tenant grant did not recover access"
+                )
+
+            processes[ports[0]].terminate()
+            processes[ports[0]].wait(timeout=10)
+            surviving_status, surviving_body = request_json(
+                ports[1],
+                "/v1/events",
+                token=refreshed_token,
+                tenant_id=tenant_id,
+            )
+            if surviving_status != 200 or surviving_body.get("total") != 1:
+                raise AssertionError(
+                    "surviving replica did not remain available after peer drain"
+                )
+
+            processes[ports[0]] = launch(ports[0])
             wait_until(
-                f"ASGI replica on port {port} readiness",
-                lambda p=port: (
-                    processes[p].poll() is None and request_json(p, "/readyz")[0] == 200
+                "restarted OIDC/PostgreSQL ASGI replica readiness",
+                lambda: (
+                    processes[ports[0]].poll() is None
+                    and request_json(ports[0], "/readyz")[0] == 200
                 ),
                 timeout=60,
             )
-
-        envelope = {
-            "schemaVersion": "1.0.0",
-            "events": [{"eventId": event_id, "decisionRecord": record}],
-        }
-        write_status, write_body = request_json(
-            ports[0], "/v1/events:batch", method="POST", payload=envelope
-        )
-        if write_status != 200 or event_id not in write_body.get("accepted", []):
-            raise AssertionError(
-                f"replica A failed to ingest: {write_status} {write_body}"
+            restarted_status, restarted_body = request_json(
+                ports[0],
+                "/v1/events",
+                token=refreshed_token,
+                tenant_id=tenant_id,
             )
-        read_status, read_body = request_json(ports[1], "/v1/events")
-        if read_status != 200 or read_body.get("total") != 1:
-            raise AssertionError(
-                f"replica B did not observe replica A write: {read_status} {read_body}"
-            )
-
-        processes[ports[0]].terminate()
-        processes[ports[0]].wait(timeout=10)
-        read_status, read_body = request_json(ports[1], "/v1/events")
-        if read_status != 200 or read_body.get("total") != 1:
-            raise AssertionError(
-                "surviving replica did not remain available after peer drain"
-            )
-
-        processes[ports[0]] = launch(ports[0])
-        wait_until(
-            "restarted ASGI replica readiness",
-            lambda: (
-                processes[ports[0]].poll() is None
-                and request_json(ports[0], "/readyz")[0] == 200
-            ),
-            timeout=60,
-        )
-        read_status, read_body = request_json(ports[0], "/v1/events")
-        if read_status != 200 or read_body.get("total") != 1:
-            raise AssertionError(
-                "restarted replica did not recover shared persisted state"
-            )
-    finally:
-        for process in processes.values():
-            if process.poll() is None:
-                process.terminate()
-        for process in processes.values():
-            try:
-                process.wait(timeout=10)
-            except subprocess.TimeoutExpired:
-                process.kill()
-                process.wait(timeout=5)
+            if restarted_status != 200 or restarted_body.get("total") != 1:
+                raise AssertionError(
+                    "restarted replica did not recover shared grants and persisted state"
+                )
+        finally:
+            for process in processes.values():
+                if process.poll() is None:
+                    process.terminate()
+            for process in processes.values():
+                try:
+                    process.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    process.wait(timeout=5)
+            server.shutdown()
+            server.server_close()
+            server_thread.join(timeout=5)
+            registry.close()
 
 
 def main() -> int:
     import copy
 
-    from prefetchguard_collector import PostgresEventStore
+    from prefetchguard_collector import PostgresEventStore, PostgresGrantRegistry
 
     report: dict = {
         "schema_version": 1,
@@ -293,6 +481,10 @@ def main() -> int:
             migrator_dsn, pool_size=1, initialize_schema=True
         )
         migration_store.close()
+        grant_migration_store = PostgresGrantRegistry(
+            migrator_dsn, pool_size=1, initialize_schema=True
+        )
+        grant_migration_store.close()
 
         first = PostgresEventStore(
             runtime_primary_dsn, pool_size=2, pool_timeout=1, initialize_schema=False
