@@ -20,6 +20,7 @@ for attempt in 1 2 3; do
       "${compose[@]}" ps -a || true
       "${compose[@]}" logs --no-color || true
     } > "$artifact_dir/topology-startup.log" 2>&1
+    cat "$artifact_dir/topology-startup.log"
     printf '{"schema_version":1,"kind":"synthetic_postgres_ha_drill","source_sha":"%s","qualification_attempt":%s,"result":"failed","failure_phase":"topology_startup"}\n' \
       "$source_sha" "$attempt" > "$artifact_dir/postgres-ha-drill.json"
   else
@@ -36,6 +37,7 @@ for attempt in 1 2 3; do
         "${compose[@]}" ps -a || true
         "${compose[@]}" logs --no-color || true
       } > "$artifact_dir/topology-drill-failure.log" 2>&1
+      cat "$artifact_dir/topology-drill-failure.log"
     fi
   fi
 
