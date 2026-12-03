@@ -7,11 +7,11 @@ services:
     init: true
     restart: unless-stopped
     environment:
-      PREFETCHGUARD_API_TOKEN: \${PREFETCHGUARD_API_TOKEN:?Set PREFETCHGUARD_API_TOKEN in deploy/compose/.env}
+      PREFETCHGUARD_API_TOKEN: ${PREFETCHGUARD_API_TOKEN:?Set PREFETCHGUARD_API_TOKEN in deploy/compose/.env}
       PREFETCHGUARD_DB: /data/events.sqlite3
-      PREFETCHGUARD_MAX_CONCURRENT_REQUESTS: \${PREFETCHGUARD_MAX_CONCURRENT_REQUESTS:-16}
+      PREFETCHGUARD_MAX_CONCURRENT_REQUESTS: ${PREFETCHGUARD_MAX_CONCURRENT_REQUESTS:-16}
     ports:
-      - "127.0.0.1:\${PREFETCHGUARD_PORT:-8000}:8000"
+      - "127.0.0.1:${PREFETCHGUARD_PORT:-8000}:8000"
     volumes:
       - collector-data:/data
     read_only: true
@@ -35,4 +35,4 @@ services:
 
 volumes:
   collector-data:
-    name: \${COMPOSE_PROJECT_NAME:-prefetchguard}-collector-data
+    name: ${COMPOSE_PROJECT_NAME:-prefetchguard}-collector-data
