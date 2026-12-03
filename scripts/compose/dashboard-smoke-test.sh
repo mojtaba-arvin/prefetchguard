@@ -48,4 +48,8 @@ denied_method="$(curl --silent --output /dev/null --write-out "%{http_code}" -X 
 denied_path="$(curl --silent --output /dev/null --write-out "%{http_code}" "$BASE/v1/events:batch")"
 [[ "$denied_path" == "404" ]]
 
+"${COMPOSE[@]}" stop collector >/dev/null
+upstream_failure="$(curl --silent --max-time 10 --output /dev/null --write-out "%{http_code}" -H "Authorization: Bearer $TOKEN" "$BASE/v1/events")"
+[[ "$upstream_failure" == "502" ]]
+
 echo "Dashboard container smoke test passed."
