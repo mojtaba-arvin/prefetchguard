@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - "services/collector/**"
+      - "deploy/compose/**"
+      - "scripts/compose/**"
       - "schemas/decision/**"
       - "deploy/collector/postgres-ha/**"
       - "scripts/collector/postgres_ha_drill.py"
@@ -36,3 +38,7 @@ jobs:
         run: python -m pip install -e "services/collector[test]"
       - name: Run offline API and storage tests
         run: python -m unittest discover -s services/collector/tests -v
+      - name: Run hardened Docker Compose deployment smoke test
+        env:
+          PREFETCHGUARD_API_TOKEN: compose-smoke-test-token-for-ci-only
+        run: bash scripts/compose/smoke-test.sh
