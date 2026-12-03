@@ -1,14 +1,14 @@
 # Collector tenant-administration control-plane contract
 
-**Status:** Proposed implementation contract  
+**Status:** Implemented API and bootstrap contract (optional; disabled by default)  
 **Issue:** #240  
 **Related:** #189, #195, #196, #201, ADR-009
 
-## Current boundary
+## Implemented boundary
 
-The collector currently exposes only liveness, readiness, event ingestion, and tenant-scoped event query routes. The Principal permission vocabulary includes identity:admin, and SQLiteGrantRegistry implements trusted grant/revoke, principal disable/enable, token revocation, one-time bootstrap, and minimized audit primitives. The registry explicitly is not an HTTP router: callers must authenticate the administrator before invoking its methods.
+The collector exposes liveness/readiness, tenant-scoped event ingestion/query, and an optional administrative router under `/v1/admin`. The routes are implemented in `services/collector/src/prefetchguard_collector/app.py` and covered by `services/collector/tests/test_admin_api.py`. The environment-configured ASGI entrypoint wires the OIDC/JWKS verifier and SQLite or PostgreSQL grant registry when explicitly enabled. The API contract is published in `services/collector/openapi.yaml`.
 
-This document defines the missing service/API boundary. It does not imply that the routes exist or that the local SQLite grant registry is an HA control plane.
+The administrative API remains disabled by default. It requires a verified Principal with the distinct global `identity:admin` permission and an injected grant registry. Bootstrap and break-glass recovery remain local, out-of-band operations; there is no unauthenticated HTTP bootstrap or recovery route. The SQLite grant registry is single-node only; selecting PostgreSQL does not qualify HA or production operations.
 
 ## Security model
 
@@ -16,13 +16,13 @@ This document defines the missing service/API boundary. It does not imply that t
 - A deployment explicitly enables administration and injects both a trusted principal verifier and a grant-registry service. Missing configuration, registry outage, or verifier failure denies the operation.
 - Every request requires a server-verified Principal with the distinct global identity:admin permission. events:read and events:ingest never imply administration.
 - identity:admin is a control-plane privilege, not a tenant role. It is intentionally capable of managing grants across tenants; it must only be mapped from an explicitly configured, separately governed administrator role. Tenant identifiers in request bodies identify the target of an authorized grant mutation; they do not establish the actor's authority.
-- The API must not accept caller-supplied actor IDs, permissions, principal IDs, or tenant scope for the authenticated actor.
+- The API does not accept caller-supplied actor IDs, permissions, principal IDs, or tenant scope for the authenticated actor.
 - Self-grant remains prohibited. Bootstrap is one-time and out-of-band; there is no unauthenticated HTTP bootstrap route.
 - Audit stores only stable actor identifiers, hashed target/token identifiers, target tenant, role, action, and timestamp. Never log raw subjects, token IDs, credentials, bootstrap tokens, or request bodies.
 
-## Proposed route contract
+## Implemented route contract
 
-All routes are under /v1/admin. When administration is disabled (the default), each route returns a stable 404 not-enabled response before authentication or registry access. A deployment must explicitly enable the feature and inject a trusted verifier and registry.
+All routes are under /v1/admin. When administration is disabled (the default), each route returns a stable 404 not-enabled response before authentication or registry access. The ASGI entrypoint explicitly requires complete OIDC configuration and an identity:admin role mapping before enabling the feature.
 
 | Method and route | Required permission | Request fields | Behavior |
 |---|---|---|---|
@@ -33,7 +33,7 @@ All routes are under /v1/admin. When administration is disabled (the default), e
 | POST /v1/admin/tokens:revoke | identity:admin | issuer, tokenId | Revoke the token identifier; persist only a keyed/hash representation |
 | GET /v1/admin/audit | identity:admin | bounded limit and opaque cursor | Read minimized administrative audit metadata; never return raw subject or token identifiers |
 
-The implementation must define stable error codes for unauthenticated, forbidden, registry unavailable, invalid target, self-grant, conflict, and invalid pagination. Authentication failures return 401; authenticated principals without identity:admin return 403. Registry failures fail closed and must not return success.
+The implemented API returns stable error codes for unauthenticated, forbidden, registry unavailable, invalid request, self-grant, and invalid pagination. Authentication failures return 401; authenticated principals without identity:admin return 403. Disabled administration returns 404 before authentication or registry access. Registry failures fail closed and never return success.
 
 ## Bootstrap and recovery
 
@@ -54,7 +54,7 @@ The initial implementation may use the existing SQLite grant registry for a sing
 - Audit pagination is bounded and deterministic; access is restricted to administrators and every read is observable without recursively logging sensitive audit content.
 - The service must not expose raw issuer subjects or token IDs through error messages, metrics, traces, or structured logs.
 
-## Required negative and failure tests
+## Security and failure-test coverage
 
 - Feature disabled: every /v1/admin route is absent or returns a stable not-enabled response without opening the registry.
 - Missing/invalid credential: 401 and zero registry calls.
