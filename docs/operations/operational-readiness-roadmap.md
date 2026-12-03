@@ -17,25 +17,26 @@ A green CI run does not convert class 1 or 2 into class 3. Do not claim producti
 - The SDKs remain usable as embedded libraries; the Collector and dashboard are optional operator-controlled components.
 - The Collector has tenant-aware storage and principal contracts, optional OIDC/JWKS verification, a grant/revocation registry, retention and archive primitives, bounded per-process admission, readiness/liveness, and SQLite backup/restore functionality. Those capabilities do not by themselves establish that a production identity/control plane or a production operating envelope has been qualified.
 - The supported local-first storage profile remains one process, one host, and local SQLite. The optional PostgreSQL implementation and repository-owned failover tests do not certify a real HA deployment.
-- The dashboard is read-only and dependency-free in the browser, but its documented Python proxy is a development server, not a production reverse proxy.
-- A first-party single-node Compose deployment is being added under [#302](https://github.com/mojtaba-arvin/prefetchguard/issues/302) and [PR #303](https://github.com/mojtaba-arvin/prefetchguard/pull/303). It is not yet merged or runtime-qualified at the time this roadmap was authored.
+- The dashboard is read-only and dependency-free in the browser. Its Python proxy remains development-only; the optional production-serving implementation is under review in [PR #307](https://github.com/mojtaba-arvin/prefetchguard/pull/307).
+- The first-party single-node Collector Compose deployment [PR #303](https://github.com/mojtaba-arvin/prefetchguard/pull/303) is merged and [#302](https://github.com/mojtaba-arvin/prefetchguard/issues/302) is closed. This is a local single-node install path, not production-host qualification.
 
 ## Repository-owned work that can proceed without external authorization
 
 These are eligible for implementation by repository contributors using code, fixtures, and CI only. They must still pass the repository's existing exact-head checks.
 
-### R1 — Finish the single-node Collector install path
+### R1 — Single-node Collector install path
+
+**Completed**
 
 **Tracking:** [#302](https://github.com/mojtaba-arvin/prefetchguard/issues/302), [PR #303](https://github.com/mojtaba-arvin/prefetchguard/pull/303).
 
-- Complete the Compose smoke test for startup, readiness, unauthenticated denial, authenticated synthetic ingestion, and persistence across container recreation.
-- Verify loopback-only publication, required token configuration, non-root execution, read-only root filesystem, dropped capabilities, no-new-privileges, bounded writable paths, and persistent named-volume behavior.
-- Keep backup/restore instructions explicit about offline copies and the fact that a local same-disk backup is not disaster recovery.
-- Acceptance: exact-head Collector API workflow and all required repository gates pass; a clean Docker/Compose run succeeds. CI is synthetic qualification only.
+- Merged first-party Compose deployment with loopback-only publication, required bearer-token configuration, persistent SQLite volume, non-root/read-only container hardening, readiness health, online backup/restore guidance, and synthetic persistence/authentication smoke coverage.
+- The PR's exact-head Branch Naming, commit policy, Collector API Tests, and CI workflows passed before merge.
+- Remaining boundary: a clean local Compose run and CI do not qualify a real deployment host, disaster recovery, HA, SLA, or RPO/RTO.
 
 ### R2 — Provide a production-serving option for the read-only dashboard
 
-**Tracking:** [#306](https://github.com/mojtaba-arvin/prefetchguard/issues/306).
+**Tracking:** [#306](https://github.com/mojtaba-arvin/prefetchguard/issues/306), [PR #307](https://github.com/mojtaba-arvin/prefetchguard/pull/307). Status: implementation submitted; exact-head CI is pending.
 
 Do not duplicate existing dashboard feature work.
 
@@ -58,7 +59,7 @@ Do not duplicate existing dashboard feature work.
 
 ### R4 — Close release and image-consumption gaps
 
-**Proposed work; build on the existing release metadata and offline bundle workflows.**
+**Tracking:** [#308](https://github.com/mojtaba-arvin/prefetchguard/issues/308), [PR #309](https://github.com/mojtaba-arvin/prefetchguard/pull/309). Status: implementation submitted; exact-head CI is pending.
 
 - Define how users consume a versioned Collector image: immutable version tags, provenance metadata, checksums/SBOM association, and a documented upgrade/rollback policy.
 - Add image build validation to CI without requiring registry credentials. Keep publication a separate protected release action.
@@ -68,7 +69,7 @@ Do not duplicate existing dashboard feature work.
 
 ### R5 — Operator security and data-lifecycle hardening
 
-**Proposed work; coordinate with #189 and existing storage/security contracts.**
+**Existing ownership:** [#189](https://github.com/mojtaba-arvin/prefetchguard/issues/189), its completed retention/archive work, and the Compose/dashboard increments. Do not create a duplicate umbrella. Create a new issue only when a concrete uncovered control is identified.
 
 - Review secret-file permissions and token rotation/replacement procedures for local Compose; avoid exposing secrets in process output or diagnostics.
 - Document and test retention defaults, backup ownership, archive/export authorization, deletion semantics, and restore-time deletion protection as one operator lifecycle.
@@ -76,9 +77,9 @@ Do not duplicate existing dashboard feature work.
 - Review container filesystem permissions, writable paths, health checks, graceful shutdown, and least-privilege settings against the actual image.
 - Acceptance: tests cover the security invariants; docs distinguish implemented controls from operator responsibilities.
 
-### R6 — Improve repository-owned failure and capacity evidence
+### R6 — Failure and capacity evidence
 
-**Related:** #189 and its synthetic qualification history; deployment-owned measurement remains #276.
+**Repository-owned baseline:** synthetic qualification increments #207 and #211 are complete at their stated boundaries. Deployment-owned measurement remains [#276](https://github.com/mojtaba-arvin/prefetchguard/issues/276). Do not duplicate completed synthetic work; add narrowly scoped tests only for a newly demonstrated actionable gap.
 
 - Extend deterministic fault injection for slow/read-only/full storage, dependency outages, process termination, and overload recovery where it reveals an actionable regression.
 - Add bounded, reproducible soak/concurrency tests with explicit workload, duration, runner class, and metric definitions.
@@ -102,12 +103,11 @@ The production Collector profile umbrella [#189](https://github.com/mojtaba-arvi
 
 ## Execution order
 
-1. **Finish R1** — fix and pass the existing Compose PR before building on top of it.
-2. **Start R2** — add production dashboard serving as a separate, optional deployment increment.
-3. **Advance R3 and R5** — operator lifecycle and security hardening, reusing existing admin/storage primitives.
-4. **Advance R4** — make the image/distribution path reproducible after the runtime contract stabilizes.
-5. **Advance R6** — add only failure tests that provide actionable regression protection; retain exact workload and runner boundaries.
-6. **Resume external qualification only when authorized** — #272/#276/#283 and the pilot issues remain independently gated.
+1. **Verify and merge R2** — require all exact-head checks and the Docker Compose dashboard smoke test for [PR #307](https://github.com/mojtaba-arvin/prefetchguard/pull/307).
+2. **Verify and merge R4** — require the credential-free OCI build/smoke workflow and all release metadata/CI checks for [PR #309](https://github.com/mojtaba-arvin/prefetchguard/pull/309).
+3. **Review R3/R5 only for concrete uncovered lifecycle/security gaps** — reuse the merged backup, archive, grant, and Compose controls rather than creating duplicate work.
+4. **Keep R6 bounded** — preserve the completed synthetic baseline; do not turn CI measurements into host-capacity promises.
+5. **Resume external qualification only when authorized** — #272/#276/#283 and the pilot issues remain independently gated.
 
 ## Change control
 

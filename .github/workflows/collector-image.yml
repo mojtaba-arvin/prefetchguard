@@ -1,0 +1,83 @@
+name: Collector OCI Image
+
+on:
+  pull_request:
+    paths:
+      - "services/collector/**"
+      - "deploy/compose/**"
+      - ".github/workflows/collector-image.yml"
+  push:
+    branches: [main]
+    paths:
+      - "services/collector/**"
+      - ".github/workflows/collector-image.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-smoke:
+    name: build-and-smoke
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build version-labelled Collector image
+        env:
+          SOURCE_SHA: ${{ github.sha }}
+        run: |
+          docker build \
+            --build-arg VERSION=ci \
+            --build-arg VCS_REF="$SOURCE_SHA" \
+            --tag prefetchguard-collector:ci \
+            services/collector
+      - name: Verify Compose local-build and published-image selection
+        env:
+          PREFETCHGUARD_API_TOKEN: compose-image-config-test-token
+          PREFETCHGUARD_COLLECTOR_IMAGE: ghcr.io/mojtaba-arvin/prefetchguard/collector:1.0.0
+        run: |
+          docker compose --env-file deploy/compose/.env.example -f deploy/compose/compose.yaml config --format json > /tmp/compose-published-image.json
+          python3 -c 'import json; d=json.load(open("/tmp/compose-published-image.json")); s=d["services"]["collector"]; assert s["image"] == "ghcr.io/mojtaba-arvin/prefetchguard/collector:1.0.0"; assert "build" in s'
+          env -u PREFETCHGUARD_COLLECTOR_IMAGE docker compose --env-file deploy/compose/.env.example -f deploy/compose/compose.yaml config --format json > /tmp/compose-local-image.json
+          python3 -c 'import json; d=json.load(open("/tmp/compose-local-image.json")); s=d["services"]["collector"]; assert s["image"] == "prefetchguard-collector:local"; assert "build" in s'
+      - name: Verify image metadata and hardened runtime
+        run: |
+          set -euo pipefail
+          test "$(docker image inspect prefetchguard-collector:ci --format '{{.Config.User}}')" = "10001:10001"
+          test "$(docker image inspect prefetchguard-collector:ci --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')" = "$GITHUB_SHA"
+          test "$(docker image inspect prefetchguard-collector:ci --format '{{index .Config.Labels "org.opencontainers.image.version"}}')" = "ci"
+          name="prefetchguard-image-ci-$GITHUB_RUN_ID"
+          volume="prefetchguard-image-data-$GITHUB_RUN_ID"
+          token="collector-image-ci-token"
+          cleanup() {
+            docker rm -f "$name" >/dev/null 2>&1 || true
+            docker volume rm "$volume" >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+          docker volume create "$volume" >/dev/null
+          docker run --detach --name "$name" \
+            --publish 127.0.0.1:18080:8000 \
+            --env PREFETCHGUARD_API_TOKEN="$token" \
+            --mount "type=volume,source=$volume,target=/data" \
+            --read-only \
+            --tmpfs /tmp:rw,noexec,nosuid,nodev,size=16m,uid=10001,gid=10001 \
+            --cap-drop ALL \
+            --security-opt no-new-privileges:true \
+            prefetchguard-collector:ci
+          ready=0
+          for attempt in $(seq 1 60); do
+            if curl --silent --fail http://127.0.0.1:18080/readyz >/dev/null; then
+              ready=1
+              break
+            fi
+            sleep 2
+          done
+          if [[ "$ready" != 1 ]]; then
+            docker logs "$name"
+            exit 1
+          fi
+          unauthenticated="$(curl --silent --output /dev/null --write-out "%{http_code}" http://127.0.0.1:18080/v1/events)"
+          authenticated="$(curl --silent --output /dev/null --write-out "%{http_code}" -H "Authorization: Bearer $token" http://127.0.0.1:18080/v1/events)"
+          test "$unauthenticated" = "401"
+          test "$authenticated" = "200"
+          test "$(docker inspect "$name" --format '{{.HostConfig.ReadonlyRootfs}}')" = "true"
+          echo "Collector OCI image smoke test passed."

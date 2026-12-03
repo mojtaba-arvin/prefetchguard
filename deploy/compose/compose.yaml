@@ -3,7 +3,7 @@ services:
     build:
       context: ../../services/collector
       dockerfile: Dockerfile
-    image: prefetchguard-collector:local
+    image: ${PREFETCHGUARD_COLLECTOR_IMAGE:-prefetchguard-collector:local}
     init: true
     restart: unless-stopped
     environment:

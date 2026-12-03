@@ -65,6 +65,8 @@ Verify restored records and retain the pre-restore copy until the operator accep
 
 ## Upgrade and lifecycle
 
+For a published, version-pinned Collector image and digest-based rollback, see [Collector OCI image usage](../../services/collector/IMAGE.md).
+
 Pull/rebuild and recreate the container after reviewing the release notes:
 
 ~~~sh
