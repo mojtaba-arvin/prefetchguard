@@ -151,7 +151,7 @@ jobs:
           run_dir = Path(os.environ["QUALIFICATION_RUN_DIR"])
           manifest = {
               "schemaVersion": "1.0.0",
-              "classification": "deployment-runner-observation",
+              "classification": "runner-local-observation",
               "qualificationMode": os.environ.get("QUALIFICATION_MODE", "unknown"),
               "runLabel": os.environ.get("QUALIFICATION_RUN_LABEL", "unknown"),
               "repository": os.environ.get("GITHUB_REPOSITORY"),
