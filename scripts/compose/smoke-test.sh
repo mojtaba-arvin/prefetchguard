@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "\${BASH_SOURCE[0]}")/../.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 COMPOSE_FILE="$ROOT/deploy/compose/compose.yaml"
 FIXTURE="$ROOT/schemas/decision/fixtures/valid/allow.json"
-: "\${PREFETCHGUARD_API_TOKEN:?Set a disposable PREFETCHGUARD_API_TOKEN for this smoke test}"
+: "${PREFETCHGUARD_API_TOKEN:?Set a disposable PREFETCHGUARD_API_TOKEN for this smoke test}"
 
-PROJECT="prefetchguard-smoke-\${GITHUB_RUN_ID:-local}-\${GITHUB_RUN_ATTEMPT:-1}-$$"
-PORT="\${PREFETCHGUARD_SMOKE_PORT:-18080}"
+PROJECT="prefetchguard-smoke-${GITHUB_RUN_ID:-local}-${GITHUB_RUN_ATTEMPT:-1}-$$"
+PORT="${PREFETCHGUARD_SMOKE_PORT:-18080}"
 BASE_URL="http://127.0.0.1:$PORT"
 export COMPOSE_PROJECT_NAME="$PROJECT"
 export PREFETCHGUARD_PORT="$PORT"
