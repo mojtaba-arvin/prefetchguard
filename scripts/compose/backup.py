@@ -107,7 +107,7 @@ def export_backup(
     )
     os.close(local_fd)
     temporary = Path(local_name)
-    temporary.unlink()
+    os.chmod(temporary, 0o600)
     base = compose_command(compose_file, env_file)
     remote_created = False
     try:
