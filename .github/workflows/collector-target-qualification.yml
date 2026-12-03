@@ -29,8 +29,9 @@ jobs:
     runs-on: [self-hosted, linux, prefetchguard-collector-qualification]
     timeout-minutes: 60
     env:
-      PREFETCHGUARD_QUALIFICATION_ROOT: ${{ vars.PREFETCHGUARD_QUALIFICATION_ROOT }}
       PYTHONUNBUFFERED: "1"
+      QUALIFICATION_MODE: ${{ inputs.mode }}
+      QUALIFICATION_RUN_LABEL: ${{ inputs.run_label }}
       QUALIFICATION_MODE: ${{ inputs.mode }}
       QUALIFICATION_RUN_LABEL: ${{ inputs.run_label }}
     steps:
@@ -46,7 +47,7 @@ jobs:
             echo "::error::Unexpected workflow ref."
             exit 1
           fi
-          if [[ ! "${{ inputs.run_label }}" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,47}$ ]]; then
+          if [[ ! "$QUALIFICATION_RUN_LABEL" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,47}$ ]]; then
             echo "::error::run_label must be 1-48 safe ASCII characters."
             exit 1
           fi
@@ -86,7 +87,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          run_dir="$PREFETCHGUARD_QUALIFICATION_ROOT/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${{ inputs.run_label }}"
+          run_dir="$PREFETCHGUARD_QUALIFICATION_ROOT/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-$QUALIFICATION_RUN_LABEL"
           mkdir -m 700 -p "$run_dir"
           mkdir -m 700 -p "$run_dir/tmp"
           echo "QUALIFICATION_RUN_DIR=$run_dir" >> "$GITHUB_ENV"
@@ -127,7 +128,6 @@ jobs:
           import json
           import os
           import platform
-          import subprocess
           import sys
           from datetime import datetime, timezone
           from pathlib import Path
@@ -158,7 +158,7 @@ jobs:
               "evidenceClass": "measured-on-this-runner-only",
           }
           (run_dir / "qualification-run.json").write_text(
-              json.dumps(manifest, indent=2, sort_keys=True) + "\\n",
+              json.dumps(manifest, indent=2, sort_keys=True) + chr(10),
               encoding="utf-8",
           )
           reports = sorted(
@@ -172,10 +172,16 @@ jobs:
                   f"{hashlib.sha256(path.read_bytes()).hexdigest()}  {path.relative_to(run_dir)}"
               )
           (run_dir / "SHA256SUMS").write_text(
-              "\\n".join(checksum_lines) + ("\\n" if checksum_lines else ""),
+              chr(10).join(checksum_lines) + (chr(10) if checksum_lines else ""),
               encoding="utf-8",
           )
           PY
+          artifact_dir="$GITHUB_WORKSPACE/qualification-artifacts"
+          mkdir -m 700 -p "$artifact_dir"
+          find "$QUALIFICATION_RUN_DIR" -type f -name '*.json' -exec cp --parents {} "$artifact_dir" \;
+          if [[ -f "$QUALIFICATION_RUN_DIR/SHA256SUMS" ]]; then
+            cp "$QUALIFICATION_RUN_DIR/SHA256SUMS" "$artifact_dir/"
+          fi
 
       - name: Upload sanitized reports only
         if: always()
@@ -183,7 +189,6 @@ jobs:
         with:
           name: collector-target-qualification-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
-            ${{ vars.PREFETCHGUARD_QUALIFICATION_ROOT }}/${{ github.run_id }}-${{ github.run_attempt }}-${{ inputs.run_label }}/**/*.json
-            ${{ vars.PREFETCHGUARD_QUALIFICATION_ROOT }}/${{ github.run_id }}-${{ github.run_attempt }}-${{ inputs.run_label }}/SHA256SUMS
+            qualification-artifacts/**
           if-no-files-found: warn
           retention-days: 7
