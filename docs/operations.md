@@ -4,7 +4,7 @@ PrefetchGuard's SDKs are embedded libraries. The collector, dashboard, audit exp
 
 ## Collector
 
-The optional collector stores validated decision metadata in local SQLite. See [Collector API](../services/collector/README.md) for installation, authentication, limits, readiness/liveness, query pagination and database behavior.
+The optional collector stores validated decision metadata in local SQLite. See [Collector API](../services/collector/README.md) for installation, authentication, limits, readiness/liveness, query pagination and database behavior. For an operator-approved isolated target run, use the [Collector target qualification workflow](operations/collector-target-qualification.md).
 
 For local development, bind to loopback. Do not expose the development server publicly. A production deployment needs TLS termination, a strong bearer token or an injected authentication hook, bounded ingress, access controls, encrypted storage, backups and a documented retention policy.
 
