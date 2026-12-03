@@ -30,7 +30,7 @@ Do not put hostnames, tenant identifiers, tickets containing sensitive informati
 
 ## Evidence and interpretation
 
-The workflow checks out `main`, installs the collector test extra, runs the selected existing harness, and uploads only JSON reports, a provenance manifest, and SHA-256 checksums. SQLite database, backup, and restored database files remain on the runner's scratch volume and are not uploaded. Artifacts expire after seven days; copy approved sanitized reports to the operator's controlled evidence store before expiry if longer retention is required.
+The workflow checks out the exact dispatch commit SHA from `main`, installs the collector test extra, runs the selected existing harness, and uploads only JSON reports, a provenance manifest, and SHA-256 checksums. SQLite database, backup, and restored database files remain on the runner's scratch volume and are not uploaded. Artifacts expire after seven days; copy approved sanitized reports to the operator's controlled evidence store before expiry if longer retention is required.
 
 The provenance manifest records the repository SHA, workflow run, runner identity/OS/architecture, Python/platform, mode and run label. It deliberately redacts the absolute scratch path. The recovery harness records filesystem type and disk capacity/free space where Linux exposes them. The capacity harness uses a temporary SQLite database and loopback HTTP; its result must not be interpreted as production throughput or a host-network measurement.
 
