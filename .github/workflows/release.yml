@@ -145,15 +145,27 @@ jobs:
           image="ghcr.io/${GITHUB_REPOSITORY,,}/collector"
           docker buildx create --use
           printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
-          if docker buildx imagetools inspect "$image:$PACKAGE_VERSION" >/dev/null 2>&1; then
+          version_tag_exists=false
+          sha_tag_exists=false
+          docker buildx imagetools inspect "$image:$PACKAGE_VERSION" >/dev/null 2>&1 && version_tag_exists=true
+          docker buildx imagetools inspect "$image:sha-$GITHUB_SHA" >/dev/null 2>&1 && sha_tag_exists=true
+          if [[ "$version_tag_exists" == true && "$sha_tag_exists" == true ]]; then
             docker pull "$image:$PACKAGE_VERSION"
-            existing_revision="$(docker image inspect "$image:$PACKAGE_VERSION" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')"
-            if [[ "$existing_revision" != "$GITHUB_SHA" ]]; then
-              echo "Refusing to overwrite existing image tag $image:$PACKAGE_VERSION at revision $existing_revision"
+            docker pull "$image:sha-$GITHUB_SHA"
+            version_revision="$(docker image inspect "$image:$PACKAGE_VERSION" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')"
+            sha_revision="$(docker image inspect "$image:sha-$GITHUB_SHA" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')"
+            version_digest_ref="$(docker image inspect "$image:$PACKAGE_VERSION" --format '{{index .RepoDigests 0}}')"
+            sha_digest_ref="$(docker image inspect "$image:sha-$GITHUB_SHA" --format '{{index .RepoDigests 0}}')"
+            version_digest="${version_digest_ref##*@}"
+            sha_digest="${sha_digest_ref##*@}"
+            if [[ "$version_revision" != "$GITHUB_SHA" || "$sha_revision" != "$GITHUB_SHA" || "$version_digest" != "$sha_digest" ]]; then
+              echo "Refusing to rewrite or reconcile mismatched existing Collector image tags."
               exit 1
             fi
-            digest_ref="$(docker image inspect "$image:$PACKAGE_VERSION" --format '{{index .RepoDigests 0}}')"
-            digest="${digest_ref##*@}"
+            digest="$version_digest"
+          elif [[ "$version_tag_exists" == true || "$sha_tag_exists" == true ]]; then
+            echo "Refusing to publish an incomplete or partially existing Collector image tag set."
+            exit 1
           else
             docker buildx build services/collector \
               --push \
