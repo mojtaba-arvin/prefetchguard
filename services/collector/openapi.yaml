@@ -117,6 +117,212 @@ paths:
           $ref: "#/components/responses/ClientError"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
+  /v1/admin/grants:
+    post:
+      operationId: grantTenantRole
+      summary: Grant a role to an identity
+      description: Requires a verified Principal with the global identity:admin permission. The request identifies the grant target; actor identity and authority always come from the verified Principal. Self-grant is prohibited. Administration is disabled by default and returns 404 until explicitly enabled by the deployment.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminGrantRequest"
+      responses:
+        "200":
+          description: Grant created or already present
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminMutationResult"
+        "400":
+          $ref: "#/components/responses/ClientError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/AdminNotEnabled"
+        "415":
+          $ref: "#/components/responses/ClientError"
+        "422":
+          $ref: "#/components/responses/ClientError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    delete:
+      operationId: revokeTenantRole
+      summary: Revoke a role from an identity
+      description: Requires a verified Principal with identity:admin. Repeated revocation is idempotent. Administration is disabled by default.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminGrantRequest"
+      responses:
+        "200":
+          description: Grant revoked or already absent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminMutationResult"
+        "400":
+          $ref: "#/components/responses/ClientError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/AdminNotEnabled"
+        "415":
+          $ref: "#/components/responses/ClientError"
+        "422":
+          $ref: "#/components/responses/ClientError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /v1/admin/principals:disable:
+    post:
+      operationId: disablePrincipal
+      summary: Disable an identity across its grants
+      description: Requires a verified Principal with identity:admin. Disabling a principal prevents its grants from resolving; it does not delete grant records.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminPrincipalRequest"
+      responses:
+        "200":
+          description: Principal disabled or already disabled
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminMutationResult"
+        "400":
+          $ref: "#/components/responses/ClientError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/AdminNotEnabled"
+        "415":
+          $ref: "#/components/responses/ClientError"
+        "422":
+          $ref: "#/components/responses/ClientError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /v1/admin/principals:enable:
+    post:
+      operationId: enablePrincipal
+      summary: Re-enable an identity
+      description: Requires a verified Principal with identity:admin. Re-enabling does not restore previously revoked grants.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminPrincipalRequest"
+      responses:
+        "200":
+          description: Principal enabled or already enabled
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminMutationResult"
+        "400":
+          $ref: "#/components/responses/ClientError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/AdminNotEnabled"
+        "415":
+          $ref: "#/components/responses/ClientError"
+        "422":
+          $ref: "#/components/responses/ClientError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /v1/admin/tokens:revoke:
+    post:
+      operationId: revokeToken
+      summary: Revoke an identity-provider token identifier
+      description: Requires a verified Principal with identity:admin. The raw token identifier is never persisted; the registry stores a keyed digest.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminTokenRevokeRequest"
+      responses:
+        "200":
+          description: Token revoked or already revoked
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminMutationResult"
+        "400":
+          $ref: "#/components/responses/ClientError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/AdminNotEnabled"
+        "415":
+          $ref: "#/components/responses/ClientError"
+        "422":
+          $ref: "#/components/responses/ClientError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /v1/admin/audit:
+    get:
+      operationId: queryAdminAudit
+      summary: Read minimized administrative audit metadata
+      description: Requires a verified Principal with identity:admin. Results contain hashed target/token identifiers, never raw subjects or token IDs. Reads are logged without recursively recording sensitive audit content. Administration is disabled by default.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 1000
+            default: 100
+        - in: query
+          name: cursor
+          description: Opaque URL-safe base64 cursor returned as nextCursor.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Bounded page of administrative audit metadata
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminAuditPage"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/AdminNotEnabled"
+        "422":
+          $ref: "#/components/responses/ClientError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
 components:
   securitySchemes:
     bearerAuth:
@@ -183,6 +389,58 @@ components:
         total: {type: integer, minimum: 0}
         limit: {type: integer, minimum: 1}
         offset: {type: integer, minimum: 0}
+    AdminGrantRequest:
+      type: object
+      additionalProperties: false
+      required: [issuer, subject, tenantId, role]
+      properties:
+        issuer: {type: string, minLength: 1}
+        subject: {type: string, minLength: 1}
+        tenantId: {type: string, minLength: 1}
+        role: {type: string, minLength: 1}
+    AdminPrincipalRequest:
+      type: object
+      additionalProperties: false
+      required: [issuer, subject]
+      properties:
+        issuer: {type: string, minLength: 1}
+        subject: {type: string, minLength: 1}
+    AdminTokenRevokeRequest:
+      type: object
+      additionalProperties: false
+      required: [issuer, tokenId]
+      properties:
+        issuer: {type: string, minLength: 1}
+        tokenId: {type: string, minLength: 1}
+    AdminMutationResult:
+      type: object
+      additionalProperties: false
+      required: [changed]
+      properties:
+        changed: {type: boolean}
+    AdminAuditEntry:
+      type: object
+      required: [audit_id, action, actor_principal_id, target_principal_key, tenant_id, role, token_key, occurred_at]
+      properties:
+        audit_id: {type: integer, minimum: 1}
+        action: {type: string}
+        actor_principal_id: {type: string}
+        target_principal_key: {type: string, nullable: true}
+        tenant_id: {type: string, nullable: true}
+        role: {type: string, nullable: true}
+        token_key: {type: string, nullable: true}
+        occurred_at: {type: string, format: date-time}
+    AdminAuditPage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: {$ref: "#/components/schemas/AdminAuditEntry"}
+        nextCursor:
+          type: string
+          nullable: true
     Error:
       type: object
       required: [detail]
@@ -208,8 +466,13 @@ components:
       content:
         application/json:
           schema: {$ref: "#/components/schemas/Error"}
+    AdminNotEnabled:
+      description: The optional administrative API is disabled by default and has not been explicitly enabled
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
     ServiceUnavailable:
-      description: Authentication or storage dependency is unavailable or invalid
+      description: Authentication, storage, or administrative registry dependency is unavailable or invalid
       content:
         application/json:
           schema: {$ref: "#/components/schemas/Error"}
