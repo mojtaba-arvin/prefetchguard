@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: write
+  packages: write
 
 jobs:
   release:
@@ -135,6 +136,48 @@ jobs:
           docker run --rm --network none -v "$GITHUB_WORKSPACE:/workspace" -w /workspace python:3.12 bash scripts/offline/install_and_test.sh python
           docker run --rm --network none -v "$GITHUB_WORKSPACE:/workspace" -w /workspace node:22 bash scripts/offline/install_and_test.sh node
           sha256sum deploy/offline/prefetchguard-offline-bundle.tar.gz deploy/offline/bundle/manifest.json release-artifacts/*.json > release-artifacts/SHA256SUMS
+      - name: Publish versioned Collector OCI image with attestations
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PACKAGE_VERSION: ${{ steps.version.outputs.package_version }}
+        run: |
+          set -euo pipefail
+          image="ghcr.io/${GITHUB_REPOSITORY,,}/collector"
+          docker buildx create --use
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker buildx build services/collector \
+            --push \
+            --sbom=true \
+            --provenance=mode=max \
+            --build-arg VERSION="$PACKAGE_VERSION" \
+            --build-arg VCS_REF="$GITHUB_SHA" \
+            --tag "$image:$PACKAGE_VERSION" \
+            --tag "$image:sha-$GITHUB_SHA" \
+            --metadata-file /tmp/prefetchguard-collector-image-metadata.json
+          python - "$image" "$PACKAGE_VERSION" "$GITHUB_SHA" <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+          image, version, revision = sys.argv[1:]
+          metadata = json.loads(Path("/tmp/prefetchguard-collector-image-metadata.json").read_text())
+          digest = metadata.get("containerimage.digest")
+          if not digest or not digest.startswith("sha256:"):
+              raise SystemExit("BuildKit did not return an OCI image digest")
+          record = {
+              "image": image,
+              "version": version,
+              "sourceRevision": revision,
+              "digest": digest,
+              "tags": [f"{image}:{version}", f"{image}:sha-{revision}"],
+              "sbom": "BuildKit OCI attestation",
+              "provenance": "BuildKit provenance attestation",
+          }
+          Path("release-artifacts/collector-image.json").write_text(
+              json.dumps(record, indent=2, sort_keys=True) + "\\n",
+              encoding="utf-8",
+          )
+          PY
+          sha256sum deploy/offline/prefetchguard-offline-bundle.tar.gz deploy/offline/bundle/manifest.json release-artifacts/*.json > release-artifacts/SHA256SUMS
       - name: Publish verified artifacts
         env:
           GH_TOKEN: ${{ github.token }}
@@ -145,6 +188,7 @@ jobs:
             deploy/offline/prefetchguard-offline-bundle.tar.gz
             deploy/offline/bundle/manifest.json
             release-artifacts/distribution-sbom.cdx.json
+            release-artifacts/collector-image.json
             release-artifacts/python-sbom.cdx.json
             release-artifacts/python-licenses.json
             release-artifacts/prefetchguard-core-sbom.cdx.json
