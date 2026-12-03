@@ -71,7 +71,9 @@ def validate_target_qualification_workflow() -> None:
         "protected environment approval is required"
     )
     assert set(job["runs-on"]) == {
-        "self-hosted", "linux", "prefetchguard-collector-qualification"
+        "self-hosted",
+        "linux",
+        "prefetchguard-collector-qualification",
     }, "dedicated Linux runner labels are required"
     assert job["env"]["QUALIFICATION_MODE"] == "${{ inputs.mode }}"
     assert job["env"]["QUALIFICATION_RUN_LABEL"] == "${{ inputs.run_label }}"
@@ -81,10 +83,9 @@ def validate_target_qualification_workflow() -> None:
     assert any("Run target-filesystem SQLite recovery drill" in name for name in step_names)
     assert any("Run bounded Collector capacity benchmark" in name for name in step_names)
     upload = next(step for step in steps if step.get("name") == "Upload sanitized reports only")
-    assert upload["with"]["path"] == "qualification-artifacts/**"
+    assert upload["with"]["path"].strip() == "qualification-artifacts/**"
     staging = next(
-        step for step in steps
-        if step.get("name") == "Write run provenance and report checksums"
+        step for step in steps if step.get("name") == "Write run provenance and report checksums"
     )
     assert "SHA256SUMS" in staging["run"] and "*.json" in staging["run"]
     assert ".sqlite" not in upload["with"]["path"].lower()
