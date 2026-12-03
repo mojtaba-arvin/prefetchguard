@@ -17,8 +17,9 @@ A green CI run does not convert class 1 or 2 into class 3. Do not claim producti
 - The SDKs remain usable as embedded libraries; the Collector and dashboard are optional operator-controlled components.
 - The Collector has tenant-aware storage and principal contracts, optional OIDC/JWKS verification, a grant/revocation registry, retention and archive primitives, bounded per-process admission, readiness/liveness, and SQLite backup/restore functionality. Those capabilities do not by themselves establish that a production identity/control plane or a production operating envelope has been qualified.
 - The supported local-first storage profile remains one process, one host, and local SQLite. The optional PostgreSQL implementation and repository-owned failover tests do not certify a real HA deployment.
-- The dashboard is read-only and dependency-free in the browser. Its Python proxy remains development-only; the optional production-serving implementation is under review in [PR #307](https://github.com/mojtaba-arvin/prefetchguard/pull/307).
+- The dashboard is read-only and dependency-free in the browser. Its Python proxy remains development-only; the optional unprivileged Node.js production container and bounded same-origin proxy are merged in [PR #307](https://github.com/mojtaba-arvin/prefetchguard/pull/307) and [#306](https://github.com/mojtaba-arvin/prefetchguard/issues/306) is closed.
 - The first-party single-node Collector Compose deployment [PR #303](https://github.com/mojtaba-arvin/prefetchguard/pull/303) is merged and [#302](https://github.com/mojtaba-arvin/prefetchguard/issues/302) is closed. This is a local single-node install path, not production-host qualification.
+- The versioned Collector OCI build, protected GHCR publication workflow, digest record, and Compose image selection are merged in [PR #309](https://github.com/mojtaba-arvin/prefetchguard/pull/309); [#308](https://github.com/mojtaba-arvin/prefetchguard/issues/308) is closed. The release workflow has not published an image until an approved release branch is run. GHCR package visibility is separately owner-controlled; set it to Public after first publication before advertising anonymous pulls.
 
 ## Repository-owned work that can proceed without external authorization
 
@@ -36,36 +37,30 @@ These are eligible for implementation by repository contributors using code, fix
 
 ### R2 — Provide a production-serving option for the read-only dashboard
 
-**Tracking:** [#306](https://github.com/mojtaba-arvin/prefetchguard/issues/306), [PR #307](https://github.com/mojtaba-arvin/prefetchguard/pull/307). Status: implementation submitted; exact-head CI is pending.
+**Completed:** [#306](https://github.com/mojtaba-arvin/prefetchguard/issues/306), [PR #307](https://github.com/mojtaba-arvin/prefetchguard/pull/307), merged as `a9627952`.
 
 Do not duplicate existing dashboard feature work.
 
 - Inspect the dashboard's actual browser/API contract and current development proxy before selecting the serving topology.
-- Add a reproducible containerized production serving path that serves static assets and proxies only the required read-only Collector endpoint over a private Compose network.
-- Preserve the bearer token boundary: never bake a token into an image, static asset, browser bundle, build argument, or logs. Do not introduce a public Collector listener as a shortcut.
-- Add automated tests for same-origin routing, allowed methods/paths, upstream failure behavior, header handling, and absence of write/admin routes.
-- Document the dashboard as optional and read-only; do not silently make it mandatory for Collector use.
-- Acceptance: clean Compose build/start, browser/API contract tests, security configuration tests, and exact-head CI. This does not constitute a penetration test.
+- The merged Node.js 22 container serves an explicit static-asset allowlist and proxies only `GET /v1/events`; other API paths and non-GET requests are denied.
+- The proxy forwards the runtime bearer token only to the Collector, caps upstream responses at 2 MiB, enforces a five-second timeout, and returns a generic 502 for unavailable/invalid upstream responses.
+- The Collector remains loopback-published and reachable by the dashboard on the internal Compose network; the dashboard is the only service published on its separate loopback port.
+- The dashboard remains optional, read-only, non-root, read-only-rootfs, capability-dropped, and no-new-privileges. Exact-head tests cover routing, auth, oversized/slow/unavailable upstreams, and Compose integration.
+- CI and these tests are not a penetration test or target-host qualification.
 
 ### R3 — Make operator lifecycle actions repeatable
 
-**Proposed work; inspect existing Collector admin/recovery commands first and extend rather than duplicate them.**
-
-- Define a small operator workflow for status/readiness, backup, restore validation, upgrade preflight, and safe shutdown.
-- Ensure destructive actions require explicit paths/confirmation and never overwrite an existing backup or restore target silently.
-- Provide machine-readable success/failure output with non-secret diagnostics; never print tokens, event payloads, or sensitive metadata.
-- Add tests for interrupted operations, invalid paths, corrupt backups, and preservation of the original database.
-- Acceptance: all lifecycle paths are executable from the documented container/local profile and covered by deterministic tests.
+**Gap review only; no separate implementation issue is currently justified.** The merged Compose runbook already covers readiness, logs, backup, restore, upgrade, and safe shutdown; existing Collector admin/recovery commands cover the underlying operations. Open a focused issue only if review finds a specific uncovered destructive-action guard, machine-readable result, or failure-recovery path.
 
 ### R4 — Close release and image-consumption gaps
 
-**Tracking:** [#308](https://github.com/mojtaba-arvin/prefetchguard/issues/308), [PR #309](https://github.com/mojtaba-arvin/prefetchguard/pull/309). Status: implementation submitted; exact-head CI is pending.
+**Completed:** [#308](https://github.com/mojtaba-arvin/prefetchguard/issues/308), [PR #309](https://github.com/mojtaba-arvin/prefetchguard/pull/309), merged as `ee07ec76`.
 
-- Define how users consume a versioned Collector image: immutable version tags, provenance metadata, checksums/SBOM association, and a documented upgrade/rollback policy.
-- Add image build validation to CI without requiring registry credentials. Keep publication a separate protected release action.
-- Ensure Compose can use a released image by immutable version while retaining a documented local-build option.
-- Add a clean-environment install smoke test for the published/offline distribution contract when an artifact exists.
-- Acceptance: exact-tag build metadata and artifact checks pass; no mutable `latest` tag is presented as a reproducible deployment pin.
+- The merged release workflow builds and validates the Collector image without registry credentials in PR CI, and publishes version/source-SHA tags only after the existing protected release gates.
+- BuildKit SBOM and provenance attestations are attached to the OCI image; the GitHub Release receives a JSON record with source revision and immutable digest.
+- Existing version and source-SHA tags are checked for matching revision and digest before reuse; partial or mismatched tag sets fail closed.
+- Compose supports an explicit prebuilt image pin while preserving the local-build default. Upgrade, rollback, and digest verification are documented.
+- A release must still be run on an approved release branch before an image exists. GHCR package visibility must be set to Public by an authorized package owner before anonymous pulls are advertised; until then, package access is required.
 
 ### R5 — Operator security and data-lifecycle hardening
 
@@ -103,11 +98,9 @@ The production Collector profile umbrella [#189](https://github.com/mojtaba-arvi
 
 ## Execution order
 
-1. **Verify and merge R2** — require all exact-head checks and the Docker Compose dashboard smoke test for [PR #307](https://github.com/mojtaba-arvin/prefetchguard/pull/307).
-2. **Verify and merge R4** — require the credential-free OCI build/smoke workflow and all release metadata/CI checks for [PR #309](https://github.com/mojtaba-arvin/prefetchguard/pull/309).
-3. **Review R3/R5 only for concrete uncovered lifecycle/security gaps** — reuse the merged backup, archive, grant, and Compose controls rather than creating duplicate work.
-4. **Keep R6 bounded** — preserve the completed synthetic baseline; do not turn CI measurements into host-capacity promises.
-5. **Resume external qualification only when authorized** — #272/#276/#283 and the pilot issues remain independently gated.
+1. **Review R3/R5 only for concrete uncovered lifecycle/security gaps** — reuse the merged backup, archive, grant, Compose, dashboard, and OCI controls rather than creating duplicate work.
+2. **Keep R6 bounded** — preserve the completed synthetic baseline and CI evidence; do not turn benchmark results into host-capacity promises.
+3. **Resume external qualification only when authorized** — #272/#276/#283 and the pilot issues remain independently gated. An approved release owner must also set GHCR package visibility appropriately after the first image publication.
 
 ## Change control
 
