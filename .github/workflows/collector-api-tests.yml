@@ -15,6 +15,8 @@ on:
     branches: [main]
     paths:
       - "services/collector/**"
+      - "deploy/compose/**"
+      - "scripts/compose/**"
       - "schemas/decision/**"
       - ".github/workflows/collector-api-tests.yml"
 
