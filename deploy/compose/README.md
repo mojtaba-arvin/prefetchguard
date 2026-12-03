@@ -86,7 +86,7 @@ To permanently remove the named data volume, use down -v only after exporting an
 - The root filesystem is read-only, the process runs as the image's non-root UID, all Linux capabilities are dropped, privilege escalation is disabled, and only the data volume and bounded temporary filesystem are writable.
 - SQLite is a single-node storage choice. Do not share this volume across hosts or replicas. For an HA-capable deployment, follow the PostgreSQL architecture and target-qualification documentation; synthetic conformance tests do not qualify a real deployment.
 - The Collector stores decision metadata only. Do not send prompts, documents, embeddings, tool arguments, customer payloads, or secrets as event metadata.
-- This deployment does not include the read-only dashboard. The dashboard's Python development proxy is not a production reverse proxy.
+- The dashboard remains optional; enable its production-serving profile only when needed. The Python development proxy is not used by the production container.
 
 ## Smoke test
 
@@ -97,3 +97,23 @@ PREFETCHGUARD_API_TOKEN='compose-smoke-test-token' bash scripts/compose/smoke-te
 ~~~
 
 The script creates a uniquely named temporary Compose project, submits only the repository's synthetic valid decision fixture, recreates the container to check persistence, and removes its temporary volume on exit. It does not use or modify your normal Compose project or data volume.
+
+## Optional production dashboard
+
+The read-only dashboard can be enabled without changing the default Collector-only installation. From the repository root, build and start both services:
+
+~~~sh
+docker compose --profile dashboard --env-file deploy/compose/.env -f deploy/compose/compose.yaml up -d --build
+~~~
+
+Open `http://127.0.0.1:8080`, enter the same local bearer token in the dashboard, and connect. To use another host port, set `PREFETCHGUARD_DASHBOARD_PORT`. The dashboard is published only on loopback. Its Nginx container serves the static browser assets and proxies only `GET /v1/events` over a private, internal Compose network. Other `/v1/` paths are denied, and non-GET requests to the events route receive 405. The Collector remains separately published only on loopback; the dashboard does not widen its listener.
+
+The browser supplies the bearer token at request time. The image, static files, build arguments, and Nginx configuration contain no credential. Nginx forwards the Authorization header only to the Collector and does not include request headers in its access log. The dashboard container runs as an unprivileged user with a read-only root filesystem, dropped capabilities, no-new-privileges, and bounded temporary filesystems. It has bounded upstream connect/read/write timeouts and emits a generic 502 if the Collector is unavailable.
+
+The dashboard is an optional read-only convenience for a single-trust-domain local deployment. It does not provide TLS, user identity, RBAC, public ingress, a production identity provider, or a penetration-test result. Keep both host ports loopback-only unless you independently design and secure a remote access boundary. Collector-only startup remains unchanged when the dashboard profile is not enabled.
+
+Stop both services without deleting the data volume:
+
+~~~sh
+docker compose --profile dashboard --env-file deploy/compose/.env -f deploy/compose/compose.yaml down
+~~~
