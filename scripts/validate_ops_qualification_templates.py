@@ -91,8 +91,8 @@ def validate_target_qualification_workflow() -> None:
     assert ".sqlite" not in upload["with"]["path"].lower()
     rendered = workflow_path.read_text(encoding="utf-8").lower()
     assert "secrets." not in rendered, "qualification workflow must not consume secrets"
-    assert "PREFETCHGUARD_QUALIFICATION_ROOT" in rendered
-    assert "findmnt" in rendered and "QUALIFICATION_FS_TYPE" in rendered
+    assert "prefetchguard_qualification_root" in rendered
+    assert "findmnt" in rendered and "qualification_fs_type" in rendered
     assert "persist-credentials: false" in rendered
     assert "collector-target-qualification.md" in (
         ROOT / "docs" / "operations" / "collector-target-qualification.md"
