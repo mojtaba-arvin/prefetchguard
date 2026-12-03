@@ -36,7 +36,7 @@ jobs:
 
               const lines = message.split(/\r?\n/);
               const subject = lines[0];
-              const match = /^(feat|fix|docs|test|refactor|perf|style|ci|build|chore|revert)(?:\(([a-z0-9][a-z0-9-]*)\))?(!)?: ([a-z][a-z0-9 -]*)$/.exec(subject);
+              const match = /^(feat|fix|docs|test|refactor|perf|style|ci|build|chore|revert)(?:\(([a-z0-9][a-z0-9-]*)\))?(!)?: ([A-Za-z][A-Za-z0-9 -]*)$/.exec(subject);
 
               if (!match) {
                 throw new Error(`${label}: invalid Conventional Commit header: ${JSON.stringify(subject)}`);
@@ -86,6 +86,8 @@ jobs:
             // Exercise the same validator and list loop used for real PR data.
             validate("feat(core): add request prefetch", "valid commit fixture", true);
             validate("style(core): format decision helpers", "valid style commit fixture", true);
+            validate("fix(ops): restrict synthetic PostgreSQL fixture ports to loopback", "valid uppercase description fixture", true);
+            validate("fix(ci): pin target qualification checkout to dispatch SHA", "valid acronym description fixture", true);
             expectFailure("invalid PR title", () => validate("quick fix", "invalid PR title", true));
             expectFailure("invalid non-head commit", () => validateCommitList([
               { sha: "fixture-head", commit: { message: "feat(core): add request prefetch" } },
