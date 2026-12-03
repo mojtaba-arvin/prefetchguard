@@ -1,16 +1,20 @@
 from __future__ import annotations
 
-import sys
+import importlib.util
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "scripts" / "collector"))
+VALIDATOR_PATH = ROOT / "scripts" / "collector" / "validate_postgres_compose.py"
+SPEC = importlib.util.spec_from_file_location("validate_postgres_compose", VALIDATOR_PATH)
+VALIDATOR = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(VALIDATOR)
+validate = VALIDATOR.validate
 
-from validate_postgres_compose import validate
 
-
-def compose_config(primary_host: str = "127.0.0.1", standby_host: str = "127.0.0.1"):
+def compose_config(
+    primary_host: str = "127.0.0.1", standby_host: str = "127.0.0.1"
+):
     return {
         "services": {
             "primary": {
