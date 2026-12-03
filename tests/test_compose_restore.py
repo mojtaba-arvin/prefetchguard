@@ -3,12 +3,13 @@ from __future__ import annotations
 import json
 import sqlite3
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import call, patch
 
-from scripts.compose.restore import compose_command, restore_backup
+from scripts.compose.restore import REMOTE_RESTORE, compose_command, restore_backup
 
 
 class ComposeRestoreTests(unittest.TestCase):
@@ -103,6 +104,67 @@ class ComposeRestoreTests(unittest.TestCase):
                 restore_backup(backup, compose_file, env_file)
 
             run.assert_not_called()
+
+    def test_restore_container_script_preserves_previous_database_snapshot(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            backup = root / "backup.sqlite3"
+            connection = sqlite3.connect(backup)
+            connection.execute("CREATE TABLE sample (value TEXT NOT NULL)")
+            connection.execute("INSERT INTO sample VALUES ('new data')")
+            connection.commit()
+            connection.close()
+
+            database = root / "events.sqlite3"
+            connection = sqlite3.connect(database)
+            connection.execute("CREATE TABLE sample (value TEXT NOT NULL)")
+            connection.execute("INSERT INTO sample VALUES ('old data')")
+            connection.commit()
+            connection.close()
+
+            result = subprocess.run(
+                [sys.executable, "-c", REMOTE_RESTORE, str(backup), "test-token", str(database)],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            report = json.loads(result.stdout)
+            self.assertEqual(report["status"], "restored")
+            self.assertEqual(report["integrity"], "ok")
+            rollback = Path(report["rollback_snapshot"])
+            self.assertTrue(rollback.is_file())
+            self.assertEqual(report["rollback_snapshot_integrity"], "ok")
+
+            restored = sqlite3.connect(database)
+            self.assertEqual(restored.execute("SELECT value FROM sample").fetchone()[0], "new data")
+            restored.close()
+            previous = sqlite3.connect(rollback)
+            self.assertEqual(previous.execute("SELECT value FROM sample").fetchone()[0], "old data")
+            previous.close()
+
+    def test_restore_container_script_rejects_corrupt_input_without_replacing_database(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            backup = root / "corrupt.sqlite3"
+            backup.write_bytes(b"not sqlite")
+            database = root / "events.sqlite3"
+            connection = sqlite3.connect(database)
+            connection.execute("CREATE TABLE sample (value TEXT NOT NULL)")
+            connection.execute("INSERT INTO sample VALUES ('keep me')")
+            connection.commit()
+            connection.close()
+
+            result = subprocess.run(
+                [sys.executable, "-c", REMOTE_RESTORE, str(backup), "test-token", str(database)],
+                capture_output=True,
+                text=True,
+            )
+            self.assertNotEqual(result.returncode, 0)
+            restored = sqlite3.connect(database)
+            self.assertEqual(restored.execute("SELECT value FROM sample").fetchone()[0], "keep me")
+            restored.close()
 
     @patch("scripts.compose.restore.subprocess.run")
     def test_missing_compose_configuration_fails_before_collector_stops(
