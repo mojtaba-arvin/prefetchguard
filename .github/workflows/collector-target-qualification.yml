@@ -176,7 +176,7 @@ jobs:
           PY
           artifact_dir="$GITHUB_WORKSPACE/qualification-artifacts"
           mkdir -m 700 -p "$artifact_dir"
-          find "$QUALIFICATION_RUN_DIR" -type f -name '*.json' -exec cp --parents {} "$artifact_dir" \;
+          (cd "$QUALIFICATION_RUN_DIR" && find . -type f -name '*.json' -exec cp --parents {} "$artifact_dir" \;)
           if [[ -f "$QUALIFICATION_RUN_DIR/SHA256SUMS" ]]; then
             cp "$QUALIFICATION_RUN_DIR/SHA256SUMS" "$artifact_dir/"
           fi
