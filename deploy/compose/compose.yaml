@@ -1,0 +1,38 @@
+services:
+  collector:
+    build:
+      context: ../../services/collector
+      dockerfile: Dockerfile
+    image: prefetchguard-collector:local
+    init: true
+    restart: unless-stopped
+    environment:
+      PREFETCHGUARD_API_TOKEN: ${PREFETCHGUARD_API_TOKEN:?Set PREFETCHGUARD_API_TOKEN in deploy/compose/.env}
+      PREFETCHGUARD_DB: /data/events.sqlite3
+      PREFETCHGUARD_MAX_CONCURRENT_REQUESTS: ${PREFETCHGUARD_MAX_CONCURRENT_REQUESTS:-16}
+    ports:
+      - "127.0.0.1:${PREFETCHGUARD_PORT:-8000}:8000"
+    volumes:
+      - collector-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=16m,uid=10001,gid=10001
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 30s
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/readyz', timeout=2)"
+      interval: 15s
+      timeout: 3s
+      start_period: 10s
+      retries: 5
+
+volumes:
+  collector-data:
+    name: ${COMPOSE_PROJECT_NAME:-prefetchguard}-collector-data

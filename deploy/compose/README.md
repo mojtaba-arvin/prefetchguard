@@ -1,0 +1,99 @@
+# Single-node Docker Compose deployment
+
+This is the simplest supported container deployment for the optional PrefetchGuard Collector. It is intended for a single host and one trust domain. It does not provide production OIDC identity administration, multi-host high availability, TLS termination, or a public reverse proxy.
+
+## Requirements
+
+- Docker Engine with the Docker Compose v2 plugin.
+- A host able to build the Collector image (the first build downloads Python build/runtime dependencies).
+- No host Python, Node.js, npm, or editable package installation is required to run the service.
+- The optional smoke-test script additionally uses host Python 3 and curl to assemble and verify its synthetic request.
+
+## Configure and start
+
+From the repository root:
+
+~~~sh
+cp deploy/compose/.env.example deploy/compose/.env
+~~~
+
+Replace PREFETCHGUARD_API_TOKEN in that file with a unique, high-entropy secret. Keep the file private; it is ignored by Git. Do not reuse a production identity-provider credential.
+
+Start the service:
+
+~~~sh
+docker compose --env-file deploy/compose/.env -f deploy/compose/compose.yaml up -d --build
+docker compose --env-file deploy/compose/.env -f deploy/compose/compose.yaml ps
+~~~
+
+The API is published only on 127.0.0.1 by default. It is not reachable from other machines. To change the host port, edit PREFETCHGUARD_PORT; do not change the loopback bind unless you have separately designed and secured the network boundary.
+
+Check readiness and logs:
+
+~~~sh
+curl --fail http://127.0.0.1:8000/readyz
+docker compose --env-file deploy/compose/.env -f deploy/compose/compose.yaml logs --tail=100 collector
+~~~
+
+The Compose health check uses /readyz, which checks storage readiness. The image's own Docker health check is only a liveness check; Compose intentionally overrides it.
+
+## Data and backup
+
+The named volume stores /data/events.sqlite3. Recreating the container does not remove this volume.
+
+Create a consistent SQLite online backup while the collector is running:
+
+~~~sh
+docker compose --env-file deploy/compose/.env -f deploy/compose/compose.yaml exec -T collector python -c 'import sqlite3; source=sqlite3.connect("/data/events.sqlite3"); target=sqlite3.connect("/data/backup.sqlite3"); source.backup(target); target.close(); source.close()'
+docker compose --env-file deploy/compose/.env -f deploy/compose/compose.yaml cp collector:/data/backup.sqlite3 ./prefetchguard-backup.sqlite3
+docker compose --env-file deploy/compose/.env -f deploy/compose/compose.yaml exec -T collector rm -f /data/backup.sqlite3
+shasum -a 256 ./prefetchguard-backup.sqlite3
+~~~
+
+Store backups outside the host running the collector and apply the data classification, encryption, access-control, and retention requirements of your deployment. A local backup on the same disk is not disaster recovery.
+
+To restore, stop the collector first and keep a separate copy of the current data volume. The following command replaces the database using SQLite's backup API; it removes stale WAL/SHM sidecars only while the service is stopped:
+
+~~~sh
+docker compose --env-file deploy/compose/.env -f deploy/compose/compose.yaml stop collector
+docker compose --env-file deploy/compose/.env -f deploy/compose/compose.yaml run --rm --no-deps --entrypoint python -v "$PWD/prefetchguard-backup.sqlite3:/tmp/restore.sqlite3:ro" collector -c 'import pathlib, sqlite3; root=pathlib.Path("/data"); [(root / name).unlink(missing_ok=True) for name in ("events.sqlite3-wal", "events.sqlite3-shm")]; source=sqlite3.connect("file:/tmp/restore.sqlite3?mode=ro", uri=True); target=sqlite3.connect("/data/events.sqlite3"); source.backup(target); target.close(); source.close()'
+docker compose --env-file deploy/compose/.env -f deploy/compose/compose.yaml up -d
+curl --fail http://127.0.0.1:8000/readyz
+~~~
+
+Verify restored records and retain the pre-restore copy until the operator accepts the recovery. This procedure is a documented local restore path, not evidence of a tested production RPO/RTO or disaster-recovery plan.
+
+## Upgrade and lifecycle
+
+Pull/rebuild and recreate the container after reviewing the release notes:
+
+~~~sh
+docker compose --env-file deploy/compose/.env -f deploy/compose/compose.yaml up -d --build
+~~~
+
+Stop the service without deleting data:
+
+~~~sh
+docker compose --env-file deploy/compose/.env -f deploy/compose/compose.yaml down
+~~~
+
+To permanently remove the named data volume, use down -v only after exporting and verifying all required data. This permanently deletes the local collector database.
+
+## Security and product boundaries
+
+- The shared environment bearer token maps all requests to the fixed local tenant. It is suitable only for a single-trust-domain local deployment; it is not per-user identity, multi-tenant RBAC, or an account system.
+- The API has no public listener in this Compose file. If remote access is needed, configure a separately managed TLS/authentication/network boundary and review the threat model first.
+- The root filesystem is read-only, the process runs as the image's non-root UID, all Linux capabilities are dropped, privilege escalation is disabled, and only the data volume and bounded temporary filesystem are writable.
+- SQLite is a single-node storage choice. Do not share this volume across hosts or replicas. For an HA-capable deployment, follow the PostgreSQL architecture and target-qualification documentation; synthetic conformance tests do not qualify a real deployment.
+- The Collector stores decision metadata only. Do not send prompts, documents, embeddings, tool arguments, customer payloads, or secrets as event metadata.
+- This deployment does not include the read-only dashboard. The dashboard's Python development proxy is not a production reverse proxy.
+
+## Smoke test
+
+With Docker Compose and curl installed, set a disposable test token and run:
+
+~~~sh
+PREFETCHGUARD_API_TOKEN='compose-smoke-test-token' bash scripts/compose/smoke-test.sh
+~~~
+
+The script creates a uniquely named temporary Compose project, submits only the repository's synthetic valid decision fixture, recreates the container to check persistence, and removes its temporary volume on exit. It does not use or modify your normal Compose project or data volume.
