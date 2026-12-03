@@ -21,8 +21,8 @@ if str(ROOT) not in sys.path:
 
 from scripts.compose.backup import DEFAULT_COMPOSE, DEFAULT_ENV, compose_command, verify_backup
 REMOTE_RESTORE = """import json, os, pathlib, sqlite3, sys
-backup_path, token = sys.argv[1], sys.argv[2]
-database = pathlib.Path('/data/events.sqlite3')
+backup_path, token, database_path = sys.argv[1], sys.argv[2], sys.argv[3]
+database = pathlib.Path(database_path)
 rollback = pathlib.Path(f'/data/events.sqlite3.pre-restore-{token}.sqlite3')
 staged = pathlib.Path(f'/data/.events.sqlite3.restore-{token}.tmp')
 
@@ -145,6 +145,7 @@ def restore_backup(
                 REMOTE_RESTORE,
                 remote_source,
                 token,
+                "/data/events.sqlite3",
             ],
             cwd=ROOT,
             check=True,
