@@ -18,7 +18,7 @@ services:
       POSTGRES_PASSWORD: postgres
       POSTGRES_DB: prefetchguard_ha
     ports:
-      - "55432:5432"
+      - "127.0.0.1:55432:5432"
     volumes:
       - primary_data:/var/lib/postgresql/data
       - ./primary-init.sql:/docker-entrypoint-initdb.d/10-replication.sql:ro
@@ -48,7 +48,7 @@ services:
       PGDATA: /var/lib/postgresql/data/pgdata
       POSTGRES_PASSWORD: postgres
     ports:
-      - "55433:5432"
+      - "127.0.0.1:55433:5432"
     volumes:
       - standby_data:/var/lib/postgresql/data
     depends_on:
