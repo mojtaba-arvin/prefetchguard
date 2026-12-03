@@ -183,7 +183,7 @@ jobs:
               "provenance": "BuildKit provenance attestation",
           }
           Path("release-artifacts/collector-image.json").write_text(
-              json.dumps(record, indent=2, sort_keys=True) + "\\n",
+              json.dumps(record, indent=2, sort_keys=True),
               encoding="utf-8",
           )
           PY
