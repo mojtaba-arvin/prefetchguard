@@ -89,6 +89,10 @@ jobs:
           python-version: "3.12"
       - name: Check repository-local documentation links
         run: python scripts/check_doc_links.py
+      - name: Validate guarded branch-cleanup inputs and script syntax
+        run: |
+          python -m json.tool docs/operations/branch-cleanup-manifest-2026-12-01.json > /dev/null
+          bash -n scripts/ops/cleanup-stale-branches.sh
 
   security:
     name: security
