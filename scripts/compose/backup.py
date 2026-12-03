@@ -87,6 +87,8 @@ def export_backup(
     env_file: Path = DEFAULT_ENV,
 ) -> dict:
     destination = destination.expanduser().absolute()
+    compose_file = compose_file.expanduser().resolve()
+    env_file = env_file.expanduser().resolve()
     if destination.exists():
         raise FileExistsError(f"Refusing to overwrite existing backup: {destination}")
     if not compose_file.is_file():
@@ -109,12 +111,12 @@ def export_backup(
     base = compose_command(compose_file, env_file)
     remote_created = False
     try:
+        remote_created = True
         subprocess.run(
             [*base, "exec", "-T", "collector", "python", "-c", REMOTE_BACKUP, remote_path],
             cwd=ROOT,
             check=True,
         )
-        remote_created = True
         subprocess.run(
             [*base, "cp", f"collector:{remote_path}", str(temporary)],
             cwd=ROOT,
