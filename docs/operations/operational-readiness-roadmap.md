@@ -35,13 +35,10 @@ These are eligible for implementation by repository contributors using code, fix
 - The PR's exact-head Branch Naming, commit policy, Collector API Tests, and CI workflows passed before merge.
 - Remaining boundary: a clean local Compose run and CI do not qualify a real deployment host, disaster recovery, HA, SLA, or RPO/RTO.
 
-### R2 — Provide a production-serving option for the read-only dashboard
+### R2 — Production-serving option for the read-only dashboard
 
 **Completed:** [#306](https://github.com/mojtaba-arvin/prefetchguard/issues/306), [PR #307](https://github.com/mojtaba-arvin/prefetchguard/pull/307), merged as `a9627952`.
 
-Do not duplicate existing dashboard feature work.
-
-- Inspect the dashboard's actual browser/API contract and current development proxy before selecting the serving topology.
 - The merged Node.js 22 container serves an explicit static-asset allowlist and proxies only `GET /v1/events`; other API paths and non-GET requests are denied.
 - The proxy forwards the runtime bearer token only to the Collector, caps upstream responses at 2 MiB, enforces a five-second timeout, and returns a generic 502 for unavailable/invalid upstream responses.
 - The Collector remains loopback-published and reachable by the dashboard on the internal Compose network; the dashboard is the only service published on its separate loopback port.
@@ -64,22 +61,15 @@ Do not duplicate existing dashboard feature work.
 
 ### R5 — Operator security and data-lifecycle hardening
 
-**Existing ownership:** [#189](https://github.com/mojtaba-arvin/prefetchguard/issues/189), its completed retention/archive work, and the Compose/dashboard increments. Do not create a duplicate umbrella. Create a new issue only when a concrete uncovered control is identified.
+**Existing ownership:** [#189](https://github.com/mojtaba-arvin/prefetchguard/issues/189), its completed retention/archive increments, and the merged Compose/dashboard controls. No separate implementation issue is justified by the current evidence. Reopen this area only for a specific uncovered control with an independently testable acceptance criterion; do not duplicate token, archive, retention, or container-hardening work.
 
-- Review secret-file permissions and token rotation/replacement procedures for local Compose; avoid exposing secrets in process output or diagnostics.
-- Document and test retention defaults, backup ownership, archive/export authorization, deletion semantics, and restore-time deletion protection as one operator lifecycle.
-- Add negative tests for accidental payload/credential logging and ensure diagnostics remain metadata-only.
-- Review container filesystem permissions, writable paths, health checks, graceful shutdown, and least-privilege settings against the actual image.
-- Acceptance: tests cover the security invariants; docs distinguish implemented controls from operator responsibilities.
+The remaining external responsibilities are documented in the relevant operator runbooks. They are not claims of a deployed identity provider, host-level secret management, or compliance certification.
 
 ### R6 — Failure and capacity evidence
 
-**Repository-owned baseline:** synthetic qualification increments #207 and #211 are complete at their stated boundaries. Deployment-owned measurement remains [#276](https://github.com/mojtaba-arvin/prefetchguard/issues/276). Do not duplicate completed synthetic work; add narrowly scoped tests only for a newly demonstrated actionable gap.
+**Repository-owned baseline completed:** #207 and #211 synthetic reliability increments, the merged Compose persistence/restore checks, and the exact-head OCI PR's capacity and disposable PostgreSQL fault-injection CI all provide bounded repository-owned evidence. These tests are not deployment-owner qualification.
 
-- Extend deterministic fault injection for slow/read-only/full storage, dependency outages, process termination, and overload recovery where it reveals an actionable regression.
-- Add bounded, reproducible soak/concurrency tests with explicit workload, duration, runner class, and metric definitions.
-- Preserve raw machine-readable artifacts and report percentiles, errors, resource use, and data-integrity checks.
-- Acceptance: repeatable CI evidence with exact commit SHA and stated limits. Never convert hosted-runner numbers into deployment capacity promises.
+No additional synthetic workstream is opened without a demonstrated actionable regression. Deployment-owned measurements remain [#272](https://github.com/mojtaba-arvin/prefetchguard/issues/272), [#276](https://github.com/mojtaba-arvin/prefetchguard/issues/276), and [#283](https://github.com/mojtaba-arvin/prefetchguard/issues/283). Do not convert hosted-runner measurements into target-host capacity, SLA, HA, or RPO/RTO promises.
 
 ## Work that is not unblocked by repository access alone
 
