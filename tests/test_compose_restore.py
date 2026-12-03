@@ -7,7 +7,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import call, patch
+from unittest.mock import Mock, patch
 
 from scripts.compose.restore import REMOTE_RESTORE, compose_command, restore_backup
 
@@ -35,7 +35,7 @@ class ComposeRestoreTests(unittest.TestCase):
         )
 
     @patch("scripts.compose.restore.subprocess.run")
-    def test_success_stops_restores_and_restarts_collector(self, run: unittest.mock.Mock) -> None:
+    def test_success_stops_restores_and_restarts_collector(self, run: Mock) -> None:
         with tempfile.TemporaryDirectory() as directory:
             backup, compose_file, env_file = self.make_inputs(directory)
             run.side_effect = [
