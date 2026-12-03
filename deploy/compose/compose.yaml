@@ -16,6 +16,7 @@ services:
       - collector-data:/data
     networks:
       - collector-internal
+      - collector-edge
     read_only: true
     tmpfs:
       - /tmp:rw,noexec,nosuid,nodev,size=16m,uid=10001,gid=10001
@@ -72,4 +73,5 @@ volumes:
 networks:
   collector-internal:
     internal: true
+  collector-edge:
   dashboard-edge:
