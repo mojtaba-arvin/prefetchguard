@@ -59,10 +59,14 @@ def validate_target_qualification_workflow() -> None:
         "workflow permissions must stay read-only"
     )
 
+    assert workflow["concurrency"]["group"] == "collector-target-qualification"
+    assert workflow["concurrency"]["cancel-in-progress"] == "false"
+
     preflight = workflow["jobs"]["preflight"]
     assert preflight["runs-on"] == "ubuntu-latest"
     assert any(step.get("name") == "Reject non-main dispatches" for step in preflight["steps"])
     job = workflow["jobs"]["qualify"]
+    assert job["timeout-minutes"] == "60", "target qualification must have a bounded runtime"
     assert job["needs"] == "preflight"
     assert job["if"] == "github.ref == 'refs/heads/main' && needs.preflight.result == 'success'", (
         "target workflow must be main-only"
