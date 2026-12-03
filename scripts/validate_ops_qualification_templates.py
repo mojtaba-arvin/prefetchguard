@@ -45,10 +45,50 @@ def validate_template(filename: str, expected_kind: str) -> None:
         assert record["runs"][0]["result"] == "not_run", filename
 
 
+def validate_target_qualification_workflow() -> None:
+    workflow_path = ROOT / ".github" / "workflows" / "collector-target-qualification.yml"
+    workflow = yaml.load(workflow_path.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
+
+    assert set(workflow["on"]) == {"workflow_dispatch"}, "target workflow must be manual-only"
+    dispatch = workflow["on"]["workflow_dispatch"]
+    assert set(dispatch["inputs"]) == {"mode", "run_label"}, "unexpected dispatch inputs"
+    assert dispatch["inputs"]["mode"]["options"] == ["sqlite-recovery", "capacity"]
+    assert dispatch["inputs"]["mode"]["required"] == "true"
+    assert dispatch["inputs"]["run_label"]["required"] == "true"
+    assert workflow["permissions"] == {"contents": "read"}, "workflow permissions must stay read-only"
+
+    job = workflow["jobs"]["qualify"]
+    assert job["if"] == "github.ref == 'refs/heads/main'", "target workflow must be main-only"
+    assert job["environment"] == "collector-qualification", "protected environment approval is required"
+    assert set(job["runs-on"]) == {
+        "self-hosted", "linux", "prefetchguard-collector-qualification"
+    }, "dedicated Linux runner labels are required"
+    assert job["env"]["PREFETCHGUARD_QUALIFICATION_ROOT"] == (
+        "${{ vars.PREFETCHGUARD_QUALIFICATION_ROOT }}"
+    )
+    steps = job["steps"]
+    step_names = [step.get("name", "") for step in steps]
+    assert any("validate scratch volume" in name for name in step_names)
+    assert any("Run target-filesystem SQLite recovery drill" in name for name in step_names)
+    assert any("Run bounded Collector capacity benchmark" in name for name in step_names)
+    upload = next(step for step in steps if step.get("name") == "Upload sanitized reports only")
+    upload_text = str(upload).lower()
+    assert ".json" in upload_text and "sha256sums" in upload_text
+    assert ".sqlite" not in upload_text and ".db" not in upload_text
+    rendered = workflow_path.read_text(encoding="utf-8").lower()
+    assert "secrets." not in rendered, "qualification workflow must not consume secrets"
+    assert "persist-credentials: false" in rendered
+    assert "collector-target-qualification.md" in (
+        ROOT / "docs" / "operations" / "collector-target-qualification.md"
+    ).read_text(encoding="utf-8"), "workflow documentation is missing its self-reference"
+
+
 def main() -> None:
     for filename, expected_kind in TEMPLATES.items():
         validate_template(filename, expected_kind)
         print(f"validated fail-closed qualification template: {filename}")
+    validate_target_qualification_workflow()
+    print("validated operator-gated collector target qualification workflow")
 
 
 if __name__ == "__main__":
