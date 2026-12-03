@@ -29,21 +29,15 @@ def validate(config: dict[str, Any]) -> None:
             and str(port.get("target")) == target_port
         ]
         if len(matches) != 1:
-            raise ValueError(
-                f"{service_name} must publish exactly {published_port}:{target_port}"
-            )
+            raise ValueError(f"{service_name} must publish exactly {published_port}:{target_port}")
         if matches[0].get("host_ip") != "127.0.0.1":
-            raise ValueError(
-                f"{service_name} published port must bind to 127.0.0.1"
-            )
+            raise ValueError(f"{service_name} published port must bind to 127.0.0.1")
 
     for service_name, service in services.items():
         for port in service.get("ports", []):
             host_ip = port.get("host_ip")
             if host_ip not in ("127.0.0.1", "::1"):
-                raise ValueError(
-                    f"{service_name} publishes a port outside loopback: {host_ip!r}"
-                )
+                raise ValueError(f"{service_name} publishes a port outside loopback: {host_ip!r}")
 
 
 def main() -> None:
