@@ -32,8 +32,6 @@ jobs:
       PYTHONUNBUFFERED: "1"
       QUALIFICATION_MODE: ${{ inputs.mode }}
       QUALIFICATION_RUN_LABEL: ${{ inputs.run_label }}
-      QUALIFICATION_MODE: ${{ inputs.mode }}
-      QUALIFICATION_RUN_LABEL: ${{ inputs.run_label }}
     steps:
       - name: Reject unsafe dispatch context and validate scratch volume
         shell: bash
