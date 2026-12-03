@@ -12,6 +12,8 @@ docker pull "$PREFETCHGUARD_COLLECTOR_IMAGE"
 docker image inspect "$PREFETCHGUARD_COLLECTOR_IMAGE" --format '{{json .RepoDigests}}'
 ~~~
 
+GHCR package visibility is controlled separately from repository visibility. Before advertising anonymous pulls, set the published package to **Public** in the GitHub package settings. Until that is done, pulls require an account authorized for the package; a public source repository does not by itself prove anonymous image access.
+
 To use the image with the single-node Compose deployment, first configure `deploy/compose/.env` as described in its README, then run from the repository root:
 
 ~~~sh
