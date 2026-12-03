@@ -94,9 +94,11 @@ def validate_target_qualification_workflow() -> None:
     assert "prefetchguard_qualification_root" in rendered
     assert "findmnt" in rendered and "qualification_fs_type" in rendered
     assert "persist-credentials: false" in rendered
-    assert "collector-target-qualification.md" in (
+    documentation = (
         ROOT / "docs" / "operations" / "collector-target-qualification.md"
-    ).read_text(encoding="utf-8"), "workflow documentation is missing its self-reference"
+    ).read_text(encoding="utf-8")
+    assert "Collector target qualification through GitHub Actions" in documentation
+    assert ".github/workflows/collector-target-qualification.yml" in documentation
 
 
 def main() -> None:
