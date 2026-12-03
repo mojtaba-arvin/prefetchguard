@@ -57,8 +57,12 @@ def validate_target_qualification_workflow() -> None:
     assert dispatch["inputs"]["run_label"]["required"] == "true"
     assert workflow["permissions"] == {"contents": "read"}, "workflow permissions must stay read-only"
 
+    preflight = workflow["jobs"]["preflight"]
+    assert preflight["runs-on"] == "ubuntu-latest"
+    assert any(step.get("name") == "Reject non-main dispatches" for step in preflight["steps"])
     job = workflow["jobs"]["qualify"]
-    assert job["if"] == "github.ref == 'refs/heads/main'", "target workflow must be main-only"
+    assert job["needs"] == "preflight"
+    assert job["if"] == "github.ref == 'refs/heads/main' && needs.preflight.result == 'success'", "target workflow must be main-only"
     assert job["environment"] == "collector-qualification", "protected environment approval is required"
     assert set(job["runs-on"]) == {
         "self-hosted", "linux", "prefetchguard-collector-qualification"
