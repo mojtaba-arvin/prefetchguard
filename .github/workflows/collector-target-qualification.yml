@@ -23,8 +23,20 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Reject non-main dispatches
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF" != "refs/heads/main" ]]; then
+            echo "::error::Dispatch this workflow from main; target qualification is main-only."
+            exit 1
+          fi
+
   qualify:
-    if: github.ref == 'refs/heads/main'
+    needs: preflight
+    if: github.ref == 'refs/heads/main' && needs.preflight.result == 'success'
     environment: collector-qualification
     runs-on: [self-hosted, linux, prefetchguard-collector-qualification]
     timeout-minutes: 60
@@ -140,7 +152,7 @@ jobs:
               "sourceSha": os.environ.get("GITHUB_SHA"),
               "workflowRunId": os.environ.get("GITHUB_RUN_ID"),
               "workflowRunAttempt": os.environ.get("GITHUB_RUN_ATTEMPT"),
-              "startedOrFinalizedAt": datetime.now(timezone.utc).isoformat(),
+              "finalizedAt": datetime.now(timezone.utc).isoformat(),
               "runner": {
                   "name": os.environ.get("RUNNER_NAME"),
                   "os": os.environ.get("RUNNER_OS"),
