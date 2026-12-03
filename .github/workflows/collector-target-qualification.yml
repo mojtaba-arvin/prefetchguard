@@ -31,6 +31,8 @@ jobs:
     env:
       PREFETCHGUARD_QUALIFICATION_ROOT: ${{ vars.PREFETCHGUARD_QUALIFICATION_ROOT }}
       PYTHONUNBUFFERED: "1"
+      QUALIFICATION_MODE: ${{ inputs.mode }}
+      QUALIFICATION_RUN_LABEL: ${{ inputs.run_label }}
     steps:
       - name: Reject unsafe dispatch context and validate scratch volume
         shell: bash
@@ -134,8 +136,8 @@ jobs:
           manifest = {
               "schemaVersion": "1.0.0",
               "classification": "deployment-runner-observation",
-              "qualificationMode": os.environ.get("INPUT_MODE", "unknown"),
-              "runLabel": os.environ.get("INPUT_RUN_LABEL", "unknown"),
+              "qualificationMode": os.environ.get("QUALIFICATION_MODE", "unknown"),
+              "runLabel": os.environ.get("QUALIFICATION_RUN_LABEL", "unknown"),
               "repository": os.environ.get("GITHUB_REPOSITORY"),
               "sourceSha": os.environ.get("GITHUB_SHA"),
               "workflowRunId": os.environ.get("GITHUB_RUN_ID"),
@@ -181,7 +183,7 @@ jobs:
         with:
           name: collector-target-qualification-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
-            ${{ env.QUALIFICATION_RUN_DIR }}/**/*.json
-            ${{ env.QUALIFICATION_RUN_DIR }}/SHA256SUMS
+            ${{ vars.PREFETCHGUARD_QUALIFICATION_ROOT }}/${{ github.run_id }}-${{ github.run_attempt }}-${{ inputs.run_label }}/**/*.json
+            ${{ vars.PREFETCHGUARD_QUALIFICATION_ROOT }}/${{ github.run_id }}-${{ github.run_attempt }}-${{ inputs.run_label }}/SHA256SUMS
           if-no-files-found: warn
           retention-days: 7
