@@ -23,8 +23,8 @@ from scripts.compose.backup import DEFAULT_COMPOSE, DEFAULT_ENV, compose_command
 REMOTE_RESTORE = """import json, os, pathlib, sqlite3, sys
 backup_path, token, database_path = sys.argv[1], sys.argv[2], sys.argv[3]
 database = pathlib.Path(database_path)
-rollback = pathlib.Path(f'/data/events.sqlite3.pre-restore-{token}.sqlite3')
-staged = pathlib.Path(f'/data/.events.sqlite3.restore-{token}.tmp')
+rollback = database.parent / f'{database.name}.pre-restore-{token}.sqlite3'
+staged = database.parent / f'.{database.name}.restore-{token}.tmp'
 
 def check(path):
     connection = sqlite3.connect(path)
@@ -71,7 +71,7 @@ try:
         # The independent snapshot is the recovery source if publication or
         # post-publication verification fails at any point.
         if had_database and rollback.exists():
-            recovery = pathlib.Path(f'/data/.events.sqlite3.rollback-{token}.tmp')
+            recovery = database.parent / f'.{database.name}.rollback-{token}.tmp'
             try:
                 old = sqlite3.connect(rollback)
                 restored = sqlite3.connect(recovery)
