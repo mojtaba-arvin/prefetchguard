@@ -50,6 +50,7 @@ services:
       - "127.0.0.1:${PREFETCHGUARD_DASHBOARD_PORT:-8080}:8080"
     networks:
       - collector-internal
+      - dashboard-edge
     read_only: true
     tmpfs:
       - /tmp:rw,noexec,nosuid,nodev,size=8m,uid=101,gid=101
@@ -73,3 +74,4 @@ volumes:
 networks:
   collector-internal:
     internal: true
+  dashboard-edge:
