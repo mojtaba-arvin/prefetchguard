@@ -95,9 +95,9 @@ def validate_target_qualification_workflow() -> None:
     assert "findmnt" in rendered and "qualification_fs_type" in rendered
     assert "persist-credentials: false" in rendered
     assert "ref: ${{ github.sha }}" in rendered
-    documentation = (
-        ROOT / "docs" / "operations" / "collector-target-qualification.md"
-    ).read_text(encoding="utf-8")
+    documentation = (ROOT / "docs" / "operations" / "collector-target-qualification.md").read_text(
+        encoding="utf-8"
+    )
     assert "Collector target qualification through GitHub Actions" in documentation
     assert ".github/workflows/collector-target-qualification.yml" in documentation
 
