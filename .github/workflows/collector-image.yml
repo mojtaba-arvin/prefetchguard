@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - "services/collector/**"
+      - "deploy/compose/**"
       - ".github/workflows/collector-image.yml"
   push:
     branches: [main]
@@ -29,6 +30,15 @@ jobs:
             --build-arg VCS_REF="$SOURCE_SHA" \
             --tag prefetchguard-collector:ci \
             services/collector
+      - name: Verify Compose local-build and published-image selection
+        env:
+          PREFETCHGUARD_API_TOKEN: compose-image-config-test-token
+          PREFETCHGUARD_COLLECTOR_IMAGE: ghcr.io/mojtaba-arvin/prefetchguard/collector:1.0.0
+        run: |
+          docker compose --env-file deploy/compose/.env.example -f deploy/compose/compose.yaml config --format json > /tmp/compose-published-image.json
+          python3 -c 'import json; d=json.load(open("/tmp/compose-published-image.json")); s=d["services"]["collector"]; assert s["image"] == "ghcr.io/mojtaba-arvin/prefetchguard/collector:1.0.0"; assert "build" in s'
+          env -u PREFETCHGUARD_COLLECTOR_IMAGE docker compose --env-file deploy/compose/.env.example -f deploy/compose/compose.yaml config --format json > /tmp/compose-local-image.json
+          python3 -c 'import json; d=json.load(open("/tmp/compose-local-image.json")); s=d["services"]["collector"]; assert s["image"] == "prefetchguard-collector:local"; assert "build" in s'
       - name: Verify image metadata and hardened runtime
         run: |
           set -euo pipefail
