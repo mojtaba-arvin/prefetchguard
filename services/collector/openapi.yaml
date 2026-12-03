@@ -425,10 +425,10 @@ components:
         audit_id: {type: integer, minimum: 1}
         action: {type: string}
         actor_principal_id: {type: string}
-        target_principal_key: {type: string, nullable: true}
-        tenant_id: {type: string, nullable: true}
-        role: {type: string, nullable: true}
-        token_key: {type: string, nullable: true}
+        target_principal_key: {type: [string, 'null']}
+        tenant_id: {type: [string, 'null']}
+        role: {type: [string, 'null']}
+        token_key: {type: [string, 'null']}
         occurred_at: {type: string, format: date-time}
     AdminAuditPage:
       type: object
@@ -439,8 +439,7 @@ components:
           type: array
           items: {$ref: "#/components/schemas/AdminAuditEntry"}
         nextCursor:
-          type: string
-          nullable: true
+          type: [string, 'null']
     Error:
       type: object
       required: [detail]
