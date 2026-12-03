@@ -17,7 +17,6 @@ import sys
 import tempfile
 import uuid
 from pathlib import Path
-from urllib.parse import quote
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_COMPOSE = ROOT / "deploy/compose/compose.yaml"
