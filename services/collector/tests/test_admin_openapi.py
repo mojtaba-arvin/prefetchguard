@@ -42,11 +42,12 @@ class AdminOpenApiContractTests(unittest.TestCase):
                 grant_registry=registry,
                 admin_enabled=True,
             )
-            implemented = {
-                route.path: {method.lower() for method in route.methods}
-                for route in app.routes
-                if route.path.startswith("/v1/admin/")
-            }
+            implemented = {}
+            for route in app.routes:
+                if route.path.startswith("/v1/admin/"):
+                    implemented.setdefault(route.path, set()).update(
+                        method.lower() for method in route.methods
+                    )
             document_path = Path(__file__).parents[1] / "openapi.yaml"
             document = yaml.safe_load(document_path.read_text(encoding="utf-8"))
             paths = document["paths"]
