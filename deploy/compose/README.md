@@ -6,7 +6,8 @@ This is the simplest supported container deployment for the optional PrefetchGua
 
 - Docker Engine with the Docker Compose v2 plugin.
 - A host able to build the Collector image (the first build downloads Python build/runtime dependencies).
-- No host Python, Node.js, npm, or editable package installation is required.
+- No host Python, Node.js, npm, or editable package installation is required to run the service.
+- The optional smoke-test script additionally uses host Python 3 and curl to assemble and verify its synthetic request.
 
 ## Configure and start
 
