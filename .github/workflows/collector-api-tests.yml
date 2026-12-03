@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - "services/collector/**"
+      - "apps/dashboard/**"
       - "deploy/compose/**"
       - "scripts/compose/**"
       - "schemas/decision/**"
@@ -40,6 +41,15 @@ jobs:
         run: python -m pip install -e "services/collector[test]"
       - name: Run offline API and storage tests
         run: python -m unittest discover -s services/collector/tests -v
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run dashboard contract and production-container tests
+        run: npm --prefix apps/dashboard test
+      - name: Run optional production dashboard Compose smoke test
+        env:
+          PREFETCHGUARD_API_TOKEN: dashboard-smoke-token-only
+        run: bash scripts/compose/dashboard-smoke-test.sh
       - name: Run hardened Docker Compose deployment smoke test
         env:
           PREFETCHGUARD_API_TOKEN: compose-smoke-test-token-for-ci-only
