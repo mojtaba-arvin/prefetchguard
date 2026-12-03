@@ -51,6 +51,18 @@ class PostgresComposeExposureTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "standby published port"):
             validate(compose_config(standby_host="0.0.0.0"))
 
+    def test_duplicate_primary_mapping_is_rejected(self):
+        config = compose_config()
+        config["services"]["primary"]["ports"].append(
+            dict(config["services"]["primary"]["ports"][0])
+        )
+        with self.assertRaisesRegex(ValueError, "must publish exactly"):
+            validate(config)
+
+    def test_missing_primary_host_binding_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "primary published port"):
+            validate(compose_config(primary_host=None))
+
     def test_unexpected_published_port_is_rejected(self):
         config = compose_config()
         config["services"]["primary"]["ports"].append(
