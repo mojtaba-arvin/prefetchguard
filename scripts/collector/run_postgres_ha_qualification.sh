@@ -1,10 +1,17 @@
 #!/usr/bin/env bash
 # Run three isolated PostgreSQL HA drills sequentially on one hosted runner.
 set -u
+set -o pipefail
 
 compose=(docker compose -f deploy/collector/postgres-ha/compose.yaml)
 overall_status=0
 source_sha="${GITHUB_SHA:-unknown}"
+
+if ! "${compose[@]}" config --format json | python scripts/collector/validate_postgres_compose.py; then
+  echo "Refusing to start PostgreSQL HA fixture with non-loopback or unexpected port exposure." >&2
+  exit 1
+fi
+
 
 for attempt in 1 2 3; do
   artifact_dir="artifacts/postgres-ha/attempt-${attempt}"
