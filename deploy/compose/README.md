@@ -63,6 +63,20 @@ curl --fail http://127.0.0.1:8000/readyz
 
 Verify restored records and retain the pre-restore copy until the operator accepts the recovery. This procedure is a documented local restore path, not evidence of a tested production RPO/RTO or disaster-recovery plan.
 
+### Verified backup export
+
+The repository includes a host-side helper that performs the SQLite online backup against the running Collector, copies the temporary snapshot out of the named volume, opens the exact copied file read-only, runs `PRAGMA integrity_check`, and only then atomically publishes it at the requested destination.
+
+From the repository root, after configuring `deploy/compose/.env`:
+
+~~~sh
+python3 scripts/compose/backup.py --output ./backups/prefetchguard-$(date -u +%Y%m%dT%H%M%SZ).sqlite3
+~~~
+
+Create the destination directory first. The helper refuses to overwrite an existing destination, gives the exported file owner-only permissions, emits a JSON report containing the path, byte size, page count, SQLite user version, integrity result, and SHA-256 digest, and removes its temporary in-volume snapshot when Docker remains reachable. It does not stop or restart the Collector or modify the source database. Keep the output outside the host and apply the deployment's encryption, access-control, retention, and off-host storage policy.
+
+A successful integrity check proves only that the copied SQLite file is structurally readable at export time. It does not prove that the backup can be restored into the target deployment, that the target filesystem survives faults, or that any RPO/RTO objective is met. Continue to retain and test restores under the operator recovery procedure above.
+
 ## Upgrade and lifecycle
 
 For a published, version-pinned Collector image and digest-based rollback, see [Collector OCI image usage](../../services/collector/IMAGE.md).
