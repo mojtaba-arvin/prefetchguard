@@ -47,7 +47,12 @@ These are eligible for implementation by repository contributors using code, fix
 
 ### R3 — Make operator lifecycle actions repeatable
 
-**Gap review only; no separate implementation issue is currently justified.** The merged Compose runbook already covers readiness, logs, backup, restore, upgrade, and safe shutdown; existing Collector admin/recovery commands cover the underlying operations. Open a focused issue only if review finds a specific uncovered destructive-action guard, machine-readable result, or failure-recovery path.
+**Verified backup export implemented:** [#317](https://github.com/mojtaba-arvin/prefetchguard/issues/317).
+
+- The host-side `scripts/compose/backup.py` command uses SQLite's online backup API against the running Compose Collector, exports the temporary snapshot, verifies the exact copied file read-only with `PRAGMA integrity_check`, and atomically publishes it without overwriting an existing destination.
+- The command emits JSON metadata including SHA-256, byte size, page count, and SQLite user version; it uses only Python 3 standard library plus Docker Compose v2.
+- Unit tests cover integrity metadata, corrupt-file rejection, Compose command construction, and no-overwrite publication.
+- This is an operator convenience and local artifact-integrity check only. It is not a restore qualification, off-host backup system, filesystem fault test, or RPO/RTO evidence.
 
 ### R4 — Close release and image-consumption gaps
 
