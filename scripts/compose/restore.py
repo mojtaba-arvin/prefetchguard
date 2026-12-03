@@ -9,14 +9,17 @@ from __future__ import annotations
 
 import argparse
 import json
+import sqlite3
 import subprocess
 import sys
 import uuid
 from pathlib import Path
 
-from scripts.compose.backup import DEFAULT_COMPOSE, DEFAULT_ENV, compose_command, verify_backup
-
 ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from scripts.compose.backup import DEFAULT_COMPOSE, DEFAULT_ENV, compose_command, verify_backup
 REMOTE_RESTORE = """import json, os, pathlib, sqlite3, sys
 backup_path, token = sys.argv[1], sys.argv[2]
 database = pathlib.Path('/data/events.sqlite3')
@@ -160,7 +163,7 @@ def main() -> int:
     args = parser.parse_args()
     try:
         report = restore_backup(args.input, args.compose_file, args.env_file)
-    except (OSError, RuntimeError, ValueError, subprocess.CalledProcessError) as error:
+    except (OSError, RuntimeError, ValueError, sqlite3.DatabaseError, subprocess.CalledProcessError) as error:
         print(f"restore failed: {error}", file=sys.stderr)
         return 1
     print(json.dumps(report, sort_keys=True))
