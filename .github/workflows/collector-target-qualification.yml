@@ -1,0 +1,187 @@
+name: Collector Target Qualification
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Qualification to run on the approved isolated target runner
+        required: true
+        type: choice
+        options:
+          - sqlite-recovery
+          - capacity
+      run_label:
+        description: Short non-sensitive operator run label (letters, digits, dot, underscore, hyphen)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: collector-target-qualification
+  cancel-in-progress: false
+
+jobs:
+  qualify:
+    if: github.ref == 'refs/heads/main'
+    environment: collector-qualification
+    runs-on: [self-hosted, linux, prefetchguard-collector-qualification]
+    timeout-minutes: 60
+    env:
+      PREFETCHGUARD_QUALIFICATION_ROOT: ${{ vars.PREFETCHGUARD_QUALIFICATION_ROOT }}
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - name: Reject unsafe dispatch context and validate scratch volume
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF" != "refs/heads/main" ]]; then
+            echo "::error::Target qualification may only run from main."
+            exit 1
+          fi
+          if [[ ! "$GITHUB_WORKFLOW_REF" == */.github/workflows/collector-target-qualification.yml@refs/heads/main ]]; then
+            echo "::error::Unexpected workflow ref."
+            exit 1
+          fi
+          if [[ ! "${{ inputs.run_label }}" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,47}$ ]]; then
+            echo "::error::run_label must be 1-48 safe ASCII characters."
+            exit 1
+          fi
+          if [[ -z "$PREFETCHGUARD_QUALIFICATION_ROOT" || "$PREFETCHGUARD_QUALIFICATION_ROOT" != /* ]]; then
+            echo "::error::Configure PREFETCHGUARD_QUALIFICATION_ROOT as an absolute runner-level path on the approved disposable qualification volume."
+            exit 1
+          fi
+          python - <<'PY'
+          import os
+          from pathlib import Path
+
+          root = Path(os.environ["PREFETCHGUARD_QUALIFICATION_ROOT"])
+          if root.is_symlink():
+              raise SystemExit("qualification root must not be a symlink")
+          root.mkdir(parents=True, exist_ok=True)
+          if not root.is_dir() or not os.access(root, os.W_OK | os.X_OK):
+              raise SystemExit("qualification root must be a writable directory")
+          resolved = root.resolve(strict=True)
+          if not resolved.is_absolute():
+              raise SystemExit("qualification root did not resolve to an absolute path")
+          print(f"Qualification scratch root is writable: {resolved}")
+          PY
+
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install collector test dependencies
+        run: python -m pip install -e "services/collector[test]"
+
+      - name: Prepare isolated run directory
+        shell: bash
+        run: |
+          set -euo pipefail
+          run_dir="$PREFETCHGUARD_QUALIFICATION_ROOT/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${{ inputs.run_label }}"
+          mkdir -m 700 -p "$run_dir"
+          mkdir -m 700 -p "$run_dir/tmp"
+          echo "QUALIFICATION_RUN_DIR=$run_dir" >> "$GITHUB_ENV"
+          echo "TMPDIR=$run_dir/tmp" >> "$GITHUB_ENV"
+
+      - name: Run target-filesystem SQLite recovery drill
+        if: inputs.mode == 'sqlite-recovery'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python services/collector/scripts/recovery_drill.py \
+            --events-per-tenant 100000 \
+            --tenants 3 \
+            --output-dir "$QUALIFICATION_RUN_DIR/sqlite-recovery"
+
+      - name: Run bounded Collector capacity benchmark
+        if: inputs.mode == 'capacity'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python services/collector/scripts/capacity_benchmark.py \
+            --requests 10000 \
+            --batch-size 10 \
+            --concurrency 8 \
+            --workers 1 \
+            --output "$QUALIFICATION_RUN_DIR/collector-capacity-report.json"
+
+      - name: Write run provenance and report checksums
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "${QUALIFICATION_RUN_DIR:-}" || ! -d "$QUALIFICATION_RUN_DIR" ]]; then
+            echo "::warning::No qualification output directory was created."
+            exit 0
+          fi
+          python - <<'PY'
+          import json
+          import os
+          import platform
+          import subprocess
+          import sys
+          from datetime import datetime, timezone
+          from pathlib import Path
+
+          run_dir = Path(os.environ["QUALIFICATION_RUN_DIR"])
+          manifest = {
+              "schemaVersion": "1.0.0",
+              "classification": "deployment-runner-observation",
+              "qualificationMode": os.environ.get("INPUT_MODE", "unknown"),
+              "runLabel": os.environ.get("INPUT_RUN_LABEL", "unknown"),
+              "repository": os.environ.get("GITHUB_REPOSITORY"),
+              "sourceSha": os.environ.get("GITHUB_SHA"),
+              "workflowRunId": os.environ.get("GITHUB_RUN_ID"),
+              "workflowRunAttempt": os.environ.get("GITHUB_RUN_ATTEMPT"),
+              "startedOrFinalizedAt": datetime.now(timezone.utc).isoformat(),
+              "runner": {
+                  "name": os.environ.get("RUNNER_NAME"),
+                  "os": os.environ.get("RUNNER_OS"),
+                  "arch": os.environ.get("RUNNER_ARCH"),
+                  "platform": platform.platform(),
+                  "python": sys.version,
+              },
+              "scratchFilesystem": {
+                  "configuredRoot": "<redacted-runner-local-path>",
+                  "filesystemType": None,
+                  "note": "The recovery report records filesystem type and disk capacity when available; the absolute host path is intentionally not exported."
+              },
+              "evidenceClass": "measured-on-this-runner-only",
+          }
+          (run_dir / "qualification-run.json").write_text(
+              json.dumps(manifest, indent=2, sort_keys=True) + "\\n",
+              encoding="utf-8",
+          )
+          reports = sorted(
+              path for path in run_dir.rglob("*.json")
+              if path.name != "qualification-run.json"
+          )
+          checksum_lines = []
+          import hashlib
+          for path in reports:
+              checksum_lines.append(
+                  f"{hashlib.sha256(path.read_bytes()).hexdigest()}  {path.relative_to(run_dir)}"
+              )
+          (run_dir / "SHA256SUMS").write_text(
+              "\\n".join(checksum_lines) + ("\\n" if checksum_lines else ""),
+              encoding="utf-8",
+          )
+          PY
+
+      - name: Upload sanitized reports only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: collector-target-qualification-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ env.QUALIFICATION_RUN_DIR }}/**/*.json
+            ${{ env.QUALIFICATION_RUN_DIR }}/SHA256SUMS
+          if-no-files-found: warn
+          retention-days: 7
