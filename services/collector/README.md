@@ -13,6 +13,10 @@ uvicorn prefetchguard_collector.asgi:app --host 127.0.0.1 --port 8000
 
 The service binds to localhost in this example. The ASGI entrypoint fails closed when the bearer token is unset or invalid. Its shared environment token maps to the fixed `local` tenant and is intended only for a single-trust-domain local deployment. Do not treat this token as production identity, multi-tenant authentication, or RBAC. Do not expose it publicly without a deployment-specific authentication provider, TLS termination, and network policy.
 
+## Container image
+
+The versioned Collector OCI image is published with each approved stable release, with source-revision metadata and BuildKit SBOM/provenance attestations. See [Collector OCI image usage](./IMAGE.md) for version/digest pinning, Compose pull/no-build commands, upgrade, and rollback. The default Compose workflow continues to build locally unless an image is explicitly selected.
+
 ## API
 
 The versioned contract is `openapi.yaml`.
