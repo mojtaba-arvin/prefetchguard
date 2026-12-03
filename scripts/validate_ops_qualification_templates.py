@@ -94,6 +94,7 @@ def validate_target_qualification_workflow() -> None:
     assert "prefetchguard_qualification_root" in rendered
     assert "findmnt" in rendered and "qualification_fs_type" in rendered
     assert "persist-credentials: false" in rendered
+    assert "ref: ${{ github.sha }}" in rendered
     documentation = (
         ROOT / "docs" / "operations" / "collector-target-qualification.md"
     ).read_text(encoding="utf-8")
