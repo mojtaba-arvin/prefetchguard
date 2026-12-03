@@ -145,24 +145,34 @@ jobs:
           image="ghcr.io/${GITHUB_REPOSITORY,,}/collector"
           docker buildx create --use
           printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
-          docker buildx build services/collector \
-            --push \
-            --sbom=true \
-            --provenance=mode=max \
-            --build-arg VERSION="$PACKAGE_VERSION" \
-            --build-arg VCS_REF="$GITHUB_SHA" \
-            --tag "$image:$PACKAGE_VERSION" \
-            --tag "$image:sha-$GITHUB_SHA" \
-            --metadata-file /tmp/prefetchguard-collector-image-metadata.json
-          python - "$image" "$PACKAGE_VERSION" "$GITHUB_SHA" <<'PY'
+          if docker buildx imagetools inspect "$image:$PACKAGE_VERSION" >/dev/null 2>&1; then
+            docker pull "$image:$PACKAGE_VERSION"
+            existing_revision="$(docker image inspect "$image:$PACKAGE_VERSION" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')"
+            if [[ "$existing_revision" != "$GITHUB_SHA" ]]; then
+              echo "Refusing to overwrite existing image tag $image:$PACKAGE_VERSION at revision $existing_revision"
+              exit 1
+            fi
+            digest_ref="$(docker image inspect "$image:$PACKAGE_VERSION" --format '{{index .RepoDigests 0}}')"
+            digest="${digest_ref##*@}"
+          else
+            docker buildx build services/collector \
+              --push \
+              --sbom=true \
+              --provenance=mode=max \
+              --build-arg VERSION="$PACKAGE_VERSION" \
+              --build-arg VCS_REF="$GITHUB_SHA" \
+              --tag "$image:$PACKAGE_VERSION" \
+              --tag "$image:sha-$GITHUB_SHA" \
+              --metadata-file /tmp/prefetchguard-collector-image-metadata.json
+            digest="$(python -c 'import json; from pathlib import Path; print(json.loads(Path("/tmp/prefetchguard-collector-image-metadata.json").read_text())["containerimage.digest"])')"
+          fi
+          python - "$image" "$PACKAGE_VERSION" "$GITHUB_SHA" "$digest" <<'PY'
           import json
           import sys
           from pathlib import Path
-          image, version, revision = sys.argv[1:]
-          metadata = json.loads(Path("/tmp/prefetchguard-collector-image-metadata.json").read_text())
-          digest = metadata.get("containerimage.digest")
-          if not digest or not digest.startswith("sha256:"):
-              raise SystemExit("BuildKit did not return an OCI image digest")
+          image, version, revision, digest = sys.argv[1:]
+          if not digest.startswith("sha256:"):
+              raise SystemExit("No immutable OCI image digest was resolved")
           record = {
               "image": image,
               "version": version,
