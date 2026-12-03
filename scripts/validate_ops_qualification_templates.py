@@ -63,9 +63,8 @@ def validate_target_qualification_workflow() -> None:
     assert set(job["runs-on"]) == {
         "self-hosted", "linux", "prefetchguard-collector-qualification"
     }, "dedicated Linux runner labels are required"
-    assert job["env"]["PREFETCHGUARD_QUALIFICATION_ROOT"] == (
-        "${{ vars.PREFETCHGUARD_QUALIFICATION_ROOT }}"
-    )
+    assert job["env"]["QUALIFICATION_MODE"] == "${{ inputs.mode }}"
+    assert job["env"]["QUALIFICATION_RUN_LABEL"] == "${{ inputs.run_label }}"
     steps = job["steps"]
     step_names = [step.get("name", "") for step in steps]
     assert any("validate scratch volume" in name for name in step_names)
@@ -77,6 +76,7 @@ def validate_target_qualification_workflow() -> None:
     assert ".sqlite" not in upload_text and ".db" not in upload_text
     rendered = workflow_path.read_text(encoding="utf-8").lower()
     assert "secrets." not in rendered, "qualification workflow must not consume secrets"
+    assert "PREFETCHGUARD_QUALIFICATION_ROOT" in rendered
     assert "persist-credentials: false" in rendered
     assert "collector-target-qualification.md" in (
         ROOT / "docs" / "operations" / "collector-target-qualification.md"
