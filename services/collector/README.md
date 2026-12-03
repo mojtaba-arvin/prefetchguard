@@ -283,6 +283,19 @@ uvicorn prefetchguard_collector.asgi:app --host 0.0.0.0 --port 8000 --workers 1
 
 The role mapping must be reviewed as a privileged deployment artifact. In particular, map `identity:admin` only to a separately governed administrator role; do not combine it with ordinary reader/writer roles. When administration is enabled, startup fails closed if OIDC settings are incomplete, the role map is malformed, or no role explicitly maps to `identity:admin`. The setting accepts only the literal values `true` or `false`. If OIDC settings are absent and administration is disabled, the original fixed-local-tenant bearer-token profile is retained.
 
+The implemented remote administrative routes are documented in [the OpenAPI contract](./openapi.yaml):
+
+| Method | Route | Permission | Purpose |
+|---|---|---|---|
+| POST | `/v1/admin/grants` | `identity:admin` | Grant a role to an identity |
+| DELETE | `/v1/admin/grants` | `identity:admin` | Revoke a role |
+| POST | `/v1/admin/principals:disable` | `identity:admin` | Disable an identity across its grants |
+| POST | `/v1/admin/principals:enable` | `identity:admin` | Re-enable identity without restoring revoked grants |
+| POST | `/v1/admin/tokens:revoke` | `identity:admin` | Revoke an identity-provider token ID |
+| GET | `/v1/admin/audit` | `identity:admin` | Read bounded, minimized audit metadata |
+
+Every route returns `404 admin_not_enabled` while the feature is disabled. When enabled, missing credentials return 401, non-admin principals return 403, malformed requests are rejected, and registry failures return 503. Mutation responses contain only `changed: boolean`; raw subjects and token IDs are not returned.
+
 The default registry is local SQLite and is supported as a single-node control plane only. Run one Uvicorn worker for this profile; do not share the database file across hosts or replicas. The ASGI entrypoint also supports the opt-in `PostgresGrantRegistry` through `PREFETCHGUARD_GRANTS_BACKEND=postgres` and `PREFETCHGUARD_GRANTS_POSTGRES_DSN`, with its own pool and migration settings. For multi-replica OIDC deployments, use a PostgreSQL grant registry and PostgreSQL event store with separate runtime/migration roles and a deployment-wide connection budget; do not infer HA or failover readiness from backend availability alone. The OIDC adapter verifies signature, issuer, audience, expiry and required claims; role grants, principal disablement and token revocation are re-read from the server-side registry on every request. Identity/JWKS/registry failures fail closed. Configure TLS, reverse-proxy request limits, network access, database permissions, and deployment secrets outside this package.
 
 ### First administrator bootstrap
