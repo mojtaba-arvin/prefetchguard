@@ -65,19 +65,15 @@ jobs:
             echo "::error::Configure PREFETCHGUARD_QUALIFICATION_ROOT as an absolute runner-level path on the approved disposable qualification volume."
             exit 1
           fi
-          python - <<'PY'
-          import os
-          from pathlib import Path
-
-          root = Path(os.environ["PREFETCHGUARD_QUALIFICATION_ROOT"])
-          if root.is_symlink():
-              raise SystemExit("qualification root must not be a symlink")
-          root.mkdir(parents=True, exist_ok=True)
-          if not root.is_dir() or not os.access(root, os.W_OK | os.X_OK):
-              raise SystemExit("qualification root must be a writable directory")
-          if not root.resolve(strict=True).is_absolute():
-              raise SystemExit("qualification root did not resolve to an absolute path")
-          PY
+          if [[ -L "$PREFETCHGUARD_QUALIFICATION_ROOT" ]]; then
+            echo "::error::Qualification root must not be a symlink."
+            exit 1
+          fi
+          mkdir -p "$PREFETCHGUARD_QUALIFICATION_ROOT"
+          if [[ ! -d "$PREFETCHGUARD_QUALIFICATION_ROOT" || ! -w "$PREFETCHGUARD_QUALIFICATION_ROOT" || ! -x "$PREFETCHGUARD_QUALIFICATION_ROOT" ]]; then
+            echo "::error::Qualification root must be a writable directory."
+            exit 1
+          fi
           mount_target="$(findmnt -n -o TARGET --target "$PREFETCHGUARD_QUALIFICATION_ROOT")"
           if [[ "$mount_target" == "/" ]]; then
             echo "::error::Qualification root must reside on a dedicated mounted test volume, not the runner root filesystem."
