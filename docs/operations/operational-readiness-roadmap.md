@@ -26,7 +26,7 @@ These are eligible for implementation by repository contributors using code, fix
 
 ### R1 — Single-node Collector install path
 
-<badge>Completed</badge>
+**Completed**
 
 **Tracking:** [#302](https://github.com/mojtaba-arvin/prefetchguard/issues/302), [PR #303](https://github.com/mojtaba-arvin/prefetchguard/pull/303).
 
