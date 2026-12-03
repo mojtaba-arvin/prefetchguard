@@ -62,19 +62,34 @@ try:
             current.close()
         check(rollback)
 
-    for suffix in ('-wal', '-shm'):
-        pathlib.Path(str(database) + suffix).unlink(missing_ok=True)
-
-    if had_database:
-        os.replace(database, rollback)
     try:
+        for suffix in ('-wal', '-shm'):
+            pathlib.Path(str(database) + suffix).unlink(missing_ok=True)
         os.replace(staged, database)
+        check(database)
     except BaseException:
-        if had_database and rollback.exists() and not database.exists():
-            os.replace(rollback, database)
+        # The independent snapshot is the recovery source if publication or
+        # post-publication verification fails at any point.
+        if had_database and rollback.exists():
+            recovery = pathlib.Path(f'/data/.events.sqlite3.rollback-{token}.tmp')
+            try:
+                old = sqlite3.connect(rollback)
+                restored = sqlite3.connect(recovery)
+                try:
+                    old.backup(restored)
+                finally:
+                    restored.close()
+                    old.close()
+                check(recovery)
+                for suffix in ('-wal', '-shm'):
+                    pathlib.Path(str(database) + suffix).unlink(missing_ok=True)
+                os.replace(recovery, database)
+            finally:
+                recovery.unlink(missing_ok=True)
+        elif not had_database:
+            database.unlink(missing_ok=True)
         raise
 
-    check(database)
     print(json.dumps({
         'status': 'restored',
         'integrity': 'ok',
