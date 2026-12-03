@@ -12,9 +12,7 @@ SPEC.loader.exec_module(VALIDATOR)
 validate = VALIDATOR.validate
 
 
-def compose_config(
-    primary_host: str = "127.0.0.1", standby_host: str = "127.0.0.1"
-):
+def compose_config(primary_host: str = "127.0.0.1", standby_host: str = "127.0.0.1"):
     return {
         "services": {
             "primary": {
