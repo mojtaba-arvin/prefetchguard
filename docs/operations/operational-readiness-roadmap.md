@@ -35,7 +35,9 @@ These are eligible for implementation by repository contributors using code, fix
 
 ### R2 — Provide a production-serving option for the read-only dashboard
 
-**Proposed work; do not duplicate existing dashboard feature work.**
+**Tracking:** [#306](https://github.com/mojtaba-arvin/prefetchguard/issues/306).
+
+Do not duplicate existing dashboard feature work.
 
 - Inspect the dashboard's actual browser/API contract and current development proxy before selecting the serving topology.
 - Add a reproducible containerized production serving path that serves static assets and proxies only the required read-only Collector endpoint over a private Compose network.
