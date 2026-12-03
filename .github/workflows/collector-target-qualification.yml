@@ -75,11 +75,21 @@ jobs:
           root.mkdir(parents=True, exist_ok=True)
           if not root.is_dir() or not os.access(root, os.W_OK | os.X_OK):
               raise SystemExit("qualification root must be a writable directory")
-          resolved = root.resolve(strict=True)
-          if not resolved.is_absolute():
+          if not root.resolve(strict=True).is_absolute():
               raise SystemExit("qualification root did not resolve to an absolute path")
-          print(f"Qualification scratch root is writable: {resolved}")
           PY
+          mount_target="$(findmnt -n -o TARGET --target "$PREFETCHGUARD_QUALIFICATION_ROOT")"
+          if [[ "$mount_target" == "/" ]]; then
+            echo "::error::Qualification root must reside on a dedicated mounted test volume, not the runner root filesystem."
+            exit 1
+          fi
+          fs_type="$(findmnt -n -o FSTYPE --target "$PREFETCHGUARD_QUALIFICATION_ROOT")"
+          if [[ -z "$fs_type" ]]; then
+            echo "::error::Unable to identify the qualification filesystem type."
+            exit 1
+          fi
+          echo "QUALIFICATION_FS_TYPE=$fs_type" >> "$GITHUB_ENV"
+          echo "Dedicated qualification mount detected (filesystem type: $fs_type)."
 
       - uses: actions/checkout@v4
         with:
@@ -162,7 +172,7 @@ jobs:
               },
               "scratchFilesystem": {
                   "configuredRoot": "<redacted-runner-local-path>",
-                  "filesystemType": None,
+                  "filesystemType": os.environ.get("QUALIFICATION_FS_TYPE"),
                   "note": "The recovery report records filesystem type and disk capacity when available; the absolute host path is intentionally not exported."
               },
               "evidenceClass": "measured-on-this-runner-only",
