@@ -32,7 +32,7 @@ run_collector() {
     --env-file "$env_file" \
     --env PREFETCHGUARD_DB=/data/events.sqlite3 \
     --env PREFETCHGUARD_MAX_CONCURRENT_REQUESTS=16 \
-    --publish 127.0.0.1:18000:8000 \
+    --publish 127.0.0.1:8000:8000 \
     --mount "type=volume,source=$volume,target=/data" \
     --read-only \
     --tmpfs /tmp:rw,noexec,nosuid,nodev,size=16m,uid=10001,gid=10001 \
@@ -67,9 +67,19 @@ verify_api_and_storage() {
   docker exec "$container" python -c 'import os, sqlite3, urllib.request; token=os.environ["PREFETCHGUARD_API_TOKEN"]; request=urllib.request.Request("http://127.0.0.1:8000/v1/events", headers={"Authorization": "Bearer " + token}); response=urllib.request.urlopen(request, timeout=3); assert response.status == 200; connection=sqlite3.connect("/data/events.sqlite3"); assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"; connection.close()'
 }
 
+verify_online_backup() {
+  backup="$RUNNER_TEMP/prefetchguard-ci-backup.sqlite3"
+  docker exec "$container" python -c 'import sqlite3; source=sqlite3.connect("/data/events.sqlite3"); target=sqlite3.connect("/data/collector-backup.sqlite3"); source.backup(target); assert target.execute("PRAGMA integrity_check").fetchone()[0] == "ok"; target.close(); source.close()'
+  docker cp "$container:/data/collector-backup.sqlite3" "$backup"
+  test -s "$backup"
+  rm -f "$backup"
+  docker exec "$container" rm /data/collector-backup.sqlite3
+}
+
 run_collector
 wait_healthy
 verify_api_and_storage
+verify_online_backup
 
 # Recreate the container against the same named volume and prove data readiness persists.
 docker rm -f "$container" >/dev/null
@@ -77,4 +87,4 @@ run_collector
 wait_healthy
 verify_api_and_storage
 
-echo "Published Collector image passed Docker-only pull, hardened run, auth, readiness, and persistent-volume recreation checks."
+echo "Published Collector image passed Docker-only pull, hardened run, auth, readiness, SQLite online backup, and persistent-volume recreation checks."
