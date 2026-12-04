@@ -1,6 +1,6 @@
 {
   "name": "@prefetchguard/mcp-middleware",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Metadata-only speculative MCP middleware for PrefetchGuard",
   "license": "MIT",
   "type": "module",
@@ -16,7 +16,9 @@
       "import": "./dist/core/index.js"
     }
   },
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "build": "node ./scripts/build.mjs",
     "test": "npm run build && node --test"

@@ -6,6 +6,12 @@ This project follows Semantic Versioning for distributable packages. The decisio
 policy, provenance, collector, and evaluation schemas have their own contract
 version and are not implicitly coupled to the package release version.
 
+## 1.0.1 — Operational lifecycle update (2026-12-04)
+
+- Add a guarded single-node SQLite restore workflow with verified input, a retained pre-restore snapshot, staged publication, rollback handling, and operator documentation.
+- Add deployment-configurable per-process ASGI admission limits with bounded startup validation and explicit overload behavior.
+- Require immutable Collector OCI digests, exact source-revision linkage, and SBOM/provenance verification before documenting a published image as deployable; the existing v1.0.0 image remains unverified.
+
 ## 1.0.0 — Stable Release (2026-12-01)
 
 - Promote the previously published 1.0.0-rc.1 candidate to the stable 1.0.0 package version after the dedicated stable release workflow revalidates the complete release gate.
