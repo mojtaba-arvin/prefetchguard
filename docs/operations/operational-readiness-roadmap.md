@@ -47,12 +47,15 @@ These are eligible for implementation by repository contributors using code, fix
 
 ### R3 — Make operator lifecycle actions repeatable
 
-**Verified backup export implemented:** [#317](https://github.com/mojtaba-arvin/prefetchguard/issues/317).
+**Verified backup export implemented:** [#317](https://github.com/mojtaba-arvin/prefetchguard/issues/317), merged in PR #318.
+
+**Guarded local restore implemented:** [#319](https://github.com/mojtaba-arvin/prefetchguard/issues/319), implementation in progress on its dedicated branch.
 
 - The host-side `scripts/compose/backup.py` command uses SQLite's online backup API against the running Compose Collector, exports the temporary snapshot, verifies the exact copied file read-only with `PRAGMA integrity_check`, and atomically publishes it without overwriting an existing destination.
-- The command emits JSON metadata including SHA-256, byte size, page count, and SQLite user version; it uses only Python 3 standard library plus Docker Compose v2.
-- Unit tests cover integrity metadata, corrupt-file rejection, Compose command construction, and no-overwrite publication.
-- This is an operator convenience and local artifact-integrity check only. It is not a restore qualification, off-host backup system, filesystem fault test, or RPO/RTO evidence.
+- The backup command emits JSON metadata including SHA-256, byte size, page count, and SQLite user version; it uses only Python 3 standard library plus Docker Compose v2.
+- The proposed `scripts/compose/restore.py` verifies the exact input file before stopping the Collector, mounts it read-only into a one-off service container, creates and verifies a pre-restore snapshot in the data volume, stages and checks the replacement before publication, and attempts to restart the service on both success and failure.
+- Backup/restore unit tests and the Compose operator guide cover the local workflow. Exact-head CI is required before merge.
+- These are local operator lifecycle helpers. They are not target-filesystem fault qualification, off-host disaster recovery, a filesystem fault test, or RPO/RTO evidence; deployment-owner recovery qualification remains #272.
 
 ### R4 — Close release and image-consumption gaps
 

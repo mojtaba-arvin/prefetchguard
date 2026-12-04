@@ -41,27 +41,31 @@ The Compose health check uses /readyz, which checks storage readiness. The image
 
 The named volume stores /data/events.sqlite3. Recreating the container does not remove this volume.
 
-Create a consistent SQLite online backup while the collector is running:
+Create a consistent SQLite online backup while the Collector is running. First create the destination directory, then use the verified host-side exporter:
 
 ~~~sh
-docker compose --env-file deploy/compose/.env -f deploy/compose/compose.yaml exec -T collector python -c 'import sqlite3; source=sqlite3.connect("/data/events.sqlite3"); target=sqlite3.connect("/data/backup.sqlite3"); source.backup(target); target.close(); source.close()'
-docker compose --env-file deploy/compose/.env -f deploy/compose/compose.yaml cp collector:/data/backup.sqlite3 ./prefetchguard-backup.sqlite3
-docker compose --env-file deploy/compose/.env -f deploy/compose/compose.yaml exec -T collector rm -f /data/backup.sqlite3
-shasum -a 256 ./prefetchguard-backup.sqlite3
+mkdir -p ./backups
+python3 scripts/compose/backup.py --output ./backups/prefetchguard-$(date -u +%Y%m%dT%H%M%SZ).sqlite3
 ~~~
 
-Store backups outside the host running the collector and apply the data classification, encryption, access-control, and retention requirements of your deployment. A local backup on the same disk is not disaster recovery.
+The exporter uses SQLite's online backup API, verifies the exact copied file read-only, refuses to overwrite an existing destination, and emits a JSON report with integrity, SHA-256, size, page count, and SQLite user version. Store backups outside the host running the Collector and apply the data classification, encryption, access-control, and retention requirements of your deployment. A local backup on the same disk is not disaster recovery.
 
-To restore, stop the collector first and keep a separate copy of the current data volume. The following command replaces the database using SQLite's backup API; it removes stale WAL/SHM sidecars only while the service is stopped:
+To restore a verified backup, run the guarded helper from the repository root:
 
 ~~~sh
-docker compose --env-file deploy/compose/.env -f deploy/compose/compose.yaml stop collector
-docker compose --env-file deploy/compose/.env -f deploy/compose/compose.yaml run --rm --no-deps --entrypoint python -v "$PWD/prefetchguard-backup.sqlite3:/tmp/restore.sqlite3:ro" collector -c 'import pathlib, sqlite3; root=pathlib.Path("/data"); [(root / name).unlink(missing_ok=True) for name in ("events.sqlite3-wal", "events.sqlite3-shm")]; source=sqlite3.connect("file:/tmp/restore.sqlite3?mode=ro", uri=True); target=sqlite3.connect("/data/events.sqlite3"); source.backup(target); target.close(); source.close()'
-docker compose --env-file deploy/compose/.env -f deploy/compose/compose.yaml up -d
+python3 scripts/compose/restore.py --input ./backups/prefetchguard-20261203T120000Z.sqlite3
+~~~
+
+The helper verifies the input file before stopping the Collector, stops only that Compose service, and runs a one-off Collector container with the backup mounted read-only. Before replacing the live database it creates and integrity-checks a uniquely named pre-restore snapshot inside the data volume. It stages and verifies the replacement database before publication, attempts to restore the previous database file if publication fails, and attempts to restart the Collector after both successful and failed restore attempts. The JSON result reports the input digest and retained rollback snapshot path. Keep that snapshot until the operator verifies application data and accepts the recovery; manage its retention and off-host copy under your deployment policy.
+
+After restore, check readiness and inspect the expected records:
+
+~~~sh
 curl --fail http://127.0.0.1:8000/readyz
+docker compose --env-file deploy/compose/.env -f deploy/compose/compose.yaml logs --tail=100 collector
 ~~~
 
-Verify restored records and retain the pre-restore copy until the operator accepts the recovery. This procedure is a documented local restore path, not evidence of a tested production RPO/RTO or disaster-recovery plan.
+This is a guarded single-node local restore workflow, not target-filesystem fault qualification, off-host disaster recovery, or evidence of an RPO/RTO objective. Deployment-owner recovery qualification remains separately gated in [issue #272](https://github.com/mojtaba-arvin/prefetchguard/issues/272).
 
 ### Verified backup export
 
