@@ -25,6 +25,7 @@ from scripts.compose.backup import (  # noqa: E402, I001
     compose_command,
     verify_backup,
 )
+
 REMOTE_RESTORE = """import json, os, pathlib, sqlite3, sys
 backup_path, token, database_path = sys.argv[1], sys.argv[2], sys.argv[3]
 database = pathlib.Path(database_path)
