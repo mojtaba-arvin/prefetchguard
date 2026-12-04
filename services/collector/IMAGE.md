@@ -1,48 +1,125 @@
 # Collector OCI image
 
-The Collector image is built from `services/collector/Dockerfile`. The verified release workflow is designed to publish the package version and exact source commit as separate tags and attach BuildKit SBOM and provenance attestations. A matching `collector-image.json` release asset records the immutable OCI digest and source revision.
+The Collector is published as an OCI image by the verified release workflow. The release build attaches BuildKit SBOM and provenance attestations and publishes a machine-readable image record.
 
-## Current release verification status
+## Verified v1.0.1 artifact
 
-The stable GitHub Release `v1.0.0` (published 2026-12-01) does **not** contain a `collector-image.json` asset. The current repository state therefore does not establish a release-pinned Collector image digest or anonymous GHCR pullability for `1.0.0`. Do not treat `ghcr.io/mojtaba-arvin/prefetchguard/collector:1.0.0` as a verified deployment artifact until the exact image manifest, source revision, attestations, and package visibility have been independently checked.
+- Release: [v1.0.1](https://github.com/mojtaba-arvin/prefetchguard/releases/tag/v1.0.1)
+- Source revision: `be0c545658c81abd0da5965e35df85921edd940f`
+- Image: `ghcr.io/mojtaba-arvin/prefetchguard/collector`
+- Immutable manifest-list digest: `sha256:2571c99288c37384e62db571632fc868714a5f3e984e496015dd9e8770db5190`
+- Release record: [collector-image.json](https://github.com/mojtaba-arvin/prefetchguard/releases/download/v1.0.1/collector-image.json)
+- Distribution and component SBOMs, offline bundle, manifest, and checksums are attached to the same release.
 
-The current release workflow contains the OCI publication and manifest-upload steps, but a workflow definition is not proof that a particular release executed successfully. A new explicitly approved release is required to produce a verifiable release asset; package visibility must then be checked separately. Do not change GHCR package visibility or advertise anonymous pulls without that verification.
+The release workflow completed successfully on the exact source revision. Its log records the image manifest-list digest above, the version and source-revision tags, and successful publication of the BuildKit SBOM/provenance attestations. This proves artifact publication; it does not prove that the GHCR package is anonymously pullable. If anonymous pull fails, use an account authorized for the package as described below. Do not change package visibility or assume public access from the repository's visibility.
 
-A clone-free Docker-only installation is tracked separately in [issue #321](https://github.com/mojtaba-arvin/prefetchguard/issues/321). Until that issue is accepted, the documented Compose path below still requires the repository's deployment files.
+## Docker-only installation (no repository checkout)
 
-## Pull and pin a release
+Requirements: Docker Engine. Compose is not required. The commands below use Docker CLI only; they do not require host Python, Node.js, npm, curl, or project dependencies.
 
-Choose a release only after its `collector-image.json` asset is present and the package is confirmed publicly pullable (or you have authorized package access). Do not use `latest` for reproducible deployments. Replace the digest placeholder with the exact `digest` value from that release's manifest:
+### 1. Authenticate to GHCR when required
+
+If the package is public, skip login. If GHCR requests authentication, create a GitHub Personal Access Token (classic) with only `read:packages` and access to this package, then run:
 
 ~~~sh
-export PREFETCHGUARD_COLLECTOR_IMAGE='ghcr.io/mojtaba-arvin/prefetchguard/collector@sha256:REPLACE_WITH_VERIFIED_DIGEST'
+docker login ghcr.io --username YOUR_GITHUB_USERNAME
+~~~
+
+Docker prompts for the token. Do not put the token in shell history or a command argument.
+
+### 2. Pull the verified immutable image
+
+~~~sh
+export PREFETCHGUARD_COLLECTOR_IMAGE='ghcr.io/mojtaba-arvin/prefetchguard/collector@sha256:2571c99288c37384e62db571632fc868714a5f3e984e496015dd9e8770db5190'
 docker pull "$PREFETCHGUARD_COLLECTOR_IMAGE"
 docker image inspect "$PREFETCHGUARD_COLLECTOR_IMAGE" --format '{{json .RepoDigests}}'
 ~~~
 
-The placeholder is intentionally not a usable image reference. Do not substitute `1.0.0` unless a future verified release record explicitly proves that exact digest and source revision.
+The digest is pinned to the exact release image. Do not replace it with `latest` or an unverified tag.
 
-GHCR package visibility is controlled separately from repository visibility. Before advertising anonymous pulls, set the published package to **Public** in the GitHub package settings. Until that is done, pulls require an account authorized for the package; a public source repository does not by itself prove anonymous image access.
+### 3. Create a local secret file
 
-To use the image with the single-node Compose deployment, first configure `deploy/compose/.env` as described in its README, then run from the repository root:
-
-~~~sh
-docker compose --env-file deploy/compose/.env -f deploy/compose/compose.yaml pull collector
-docker compose --env-file deploy/compose/.env -f deploy/compose/compose.yaml up -d --no-build
-~~~
-
-The Compose file retains its local-build default. Setting `PREFETCHGUARD_COLLECTOR_IMAGE` selects a published image; `--no-build` prevents Compose from replacing that selection with a local build. The dashboard profile, when enabled, continues to build its own optional dashboard image.
-
-For stronger pinning, use the digest recorded in the matching release asset:
+The image's default authentication is a single shared bearer token mapped to the fixed `local` tenant. This is for one local trust domain only; it is not user identity, multi-tenant RBAC, or an account system.
 
 ~~~sh
-export PREFETCHGUARD_COLLECTOR_IMAGE=ghcr.io/mojtaba-arvin/prefetchguard/collector@sha256:REPLACE_WITH_VERIFIED_DIGEST
+mkdir -p "$HOME/.config/prefetchguard"
+chmod 700 "$HOME/.config/prefetchguard"
+TOKEN="$(docker run --rm --entrypoint python "$PREFETCHGUARD_COLLECTOR_IMAGE" -c 'import secrets; print(secrets.token_hex(32))')"
+umask 077
+printf 'PREFETCHGUARD_API_TOKEN=%s\n' "$TOKEN" > "$HOME/.config/prefetchguard/collector.env"
+unset TOKEN
+chmod 600 "$HOME/.config/prefetchguard/collector.env"
 ~~~
 
-Compare the digest with `collector-image.json` from the same GitHub Release before deploying. The OCI labels expose the source URL, package version, and exact source revision.
+Keep this file private and back it up securely. The token is not baked into the image.
 
-## Upgrade and rollback
+### 4. Start the hardened Collector
 
-Before upgrading, create and verify a SQLite online backup using the procedure in [the Compose deployment guide](../../deploy/compose/README.md). Select the new version or digest, pull it, and recreate the Collector. To roll back, select the previously recorded version/digest and recreate the service. Keep the data-volume backup until the operator verifies the restored service and expected records.
+~~~sh
+docker volume create prefetchguard-collector-data
+docker run --detach --name prefetchguard-collector \
+  --init \
+  --restart unless-stopped \
+  --env-file "$HOME/.config/prefetchguard/collector.env" \
+  --env PREFETCHGUARD_DB=/data/events.sqlite3 \
+  --env PREFETCHGUARD_MAX_CONCURRENT_REQUESTS=16 \
+  --publish 127.0.0.1:8000:8000 \
+  --mount type=volume,source=prefetchguard-collector-data,target=/data \
+  --read-only \
+  --tmpfs /tmp:rw,noexec,nosuid,nodev,size=16m,uid=10001,gid=10001 \
+  --cap-drop ALL \
+  --security-opt no-new-privileges:true \
+  --health-cmd "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/readyz', timeout=2)\"" \
+  --health-interval 15s \
+  --health-timeout 3s \
+  --health-start-period 10s \
+  --health-retries 5 \
+  "$PREFETCHGUARD_COLLECTOR_IMAGE"
+~~~
 
-The published image is a packaging artifact, not proof of target-host qualification, HA, SLA, RPO/RTO, or production readiness. Keep the default host binding loopback-only and follow the Collector's authentication and storage limitations.
+The process runs as non-root UID 10001. The root filesystem is read-only, Linux capabilities are dropped, privilege escalation is disabled, and only the named data volume and bounded temporary filesystem are writable. The listener is bound to loopback; do not widen it without a separately designed TLS, authentication, and network boundary.
+
+Check readiness without installing host tools:
+
+~~~sh
+docker inspect prefetchguard-collector --format '{{.State.Health.Status}}'
+docker exec prefetchguard-collector python -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8000/readyz', timeout=2).read().decode())"
+docker logs --tail=100 prefetchguard-collector
+~~~
+
+The API is available at `http://127.0.0.1:8000`. Supply the bearer token from the local env file in the `Authorization: Bearer` header for authenticated API requests. Do not expose this shared-token mode as multi-tenant authentication.
+
+## Backup, upgrade, rollback, and removal
+
+Create a host backup directory, then run SQLite's online backup API from a one-off container that shares the running Collector's data volume. This avoids copying a live SQLite database as a raw file:
+
+~~~sh
+mkdir -p "$HOME/prefetchguard-backups"
+docker run --rm --volumes-from prefetchguard-collector \
+  --mount type=bind,source="$HOME/prefetchguard-backups",target=/backups \
+  --entrypoint python "$PREFETCHGUARD_COLLECTOR_IMAGE" \
+  -c 'import sqlite3; source=sqlite3.connect("/data/events.sqlite3"); target=sqlite3.connect("/backups/collector.sqlite3"); source.backup(target); print(target.execute("PRAGMA integrity_check").fetchone()[0]); target.close(); source.close()'
+~~~
+
+Require the output `ok` and copy the backup off-host under your encryption, access-control, and retention policy. Choose a unique backup filename for each backup; do not overwrite a known-good copy.
+
+For an upgrade, pull the next verified digest, stop and remove the old container (do not remove the named volume), then start the new image with the same environment file, volume, loopback binding, and hardening options above. For rollback, repeat with the previously recorded image digest. Keep a verified pre-upgrade backup until the upgraded service and expected records have been checked.
+
+To stop without deleting data:
+
+~~~sh
+docker stop prefetchguard-collector
+docker rm prefetchguard-collector
+~~~
+
+To permanently delete the database, first stop and remove the container, then explicitly remove the volume only after exporting all required data:
+
+~~~sh
+docker volume rm prefetchguard-collector-data
+~~~
+
+This single-node SQLite deployment is not target-host fault qualification, PostgreSQL HA, an SLA, or evidence of an RPO/RTO objective. Those remain separately qualified in deployment-owned issues. The shared bearer token is not production identity/RBAC. Do not store prompts, documents, embeddings, tool arguments, customer payloads, or secrets in Collector events.
+
+## Repository-based Compose deployment
+
+The development and Compose deployment remains available for operators who want the repository's deployment files. It is separate from the Docker-only procedure above. See [the Compose guide](../../deploy/compose/README.md).
