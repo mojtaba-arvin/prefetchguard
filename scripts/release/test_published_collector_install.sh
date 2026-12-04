@@ -80,11 +80,13 @@ run_collector
 wait_healthy
 verify_api_and_storage
 verify_online_backup
+docker exec "$container" python -c 'from pathlib import Path; Path("/data/.ci-volume-marker").write_text("persisted")'
 
 # Recreate the container against the same named volume and prove data readiness persists.
 docker rm -f "$container" >/dev/null
 run_collector
 wait_healthy
 verify_api_and_storage
+docker exec "$container" python -c 'from pathlib import Path; marker=Path("/data/.ci-volume-marker"); assert marker.read_text() == "persisted"; marker.unlink()'
 
 echo "Published Collector image passed Docker-only pull, hardened run, auth, readiness, SQLite online backup, and persistent-volume recreation checks."
