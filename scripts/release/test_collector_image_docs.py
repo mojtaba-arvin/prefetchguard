@@ -1,9 +1,6 @@
 """Keep Collector image documentation tied to verified release artifacts."""
 
-IMAGE_DOC = (
-    __file__.split("/scripts/release/", 1)[0]
-    + "/services/collector/IMAGE.md"
-)
+IMAGE_DOC = __file__.split("/scripts/release/", 1)[0] + "/services/collector/IMAGE.md"
 
 
 def test_release_manifest_and_digest_are_required():
