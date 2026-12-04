@@ -1,16 +1,26 @@
 # Collector OCI image
 
-The Collector image is built from `services/collector/Dockerfile`. Release publication uses the package version and exact source commit as separate tags and attaches BuildKit SBOM and provenance attestations. The release asset `collector-image.json` records the immutable OCI digest and source revision.
+The Collector image is built from `services/collector/Dockerfile`. The verified release workflow is designed to publish the package version and exact source commit as separate tags and attach BuildKit SBOM and provenance attestations. A matching `collector-image.json` release asset records the immutable OCI digest and source revision.
+
+## Current release verification status
+
+The stable GitHub Release `v1.0.0` (published 2026-12-01) does **not** contain a `collector-image.json` asset. The current repository state therefore does not establish a release-pinned Collector image digest or anonymous GHCR pullability for `1.0.0`. Do not treat `ghcr.io/mojtaba-arvin/prefetchguard/collector:1.0.0` as a verified deployment artifact until the exact image manifest, source revision, attestations, and package visibility have been independently checked.
+
+The current release workflow contains the OCI publication and manifest-upload steps, but a workflow definition is not proof that a particular release executed successfully. A new explicitly approved release is required to produce a verifiable release asset; package visibility must then be checked separately. Do not change GHCR package visibility or advertise anonymous pulls without that verification.
+
+A clone-free Docker-only installation is tracked separately in [issue #321](https://github.com/mojtaba-arvin/prefetchguard/issues/321). Until that issue is accepted, the documented Compose path below still requires the repository's deployment files.
 
 ## Pull and pin a release
 
-Choose an explicitly published version from the GitHub Container Registry package. Do not use `latest` for reproducible deployments.
+Choose a release only after its `collector-image.json` asset is present and the package is confirmed publicly pullable (or you have authorized package access). Do not use `latest` for reproducible deployments. Replace the digest placeholder with the exact `digest` value from that release's manifest:
 
 ~~~sh
-export PREFETCHGUARD_COLLECTOR_IMAGE=ghcr.io/mojtaba-arvin/prefetchguard/collector:1.0.0
+export PREFETCHGUARD_COLLECTOR_IMAGE='ghcr.io/mojtaba-arvin/prefetchguard/collector@sha256:REPLACE_WITH_VERIFIED_DIGEST'
 docker pull "$PREFETCHGUARD_COLLECTOR_IMAGE"
 docker image inspect "$PREFETCHGUARD_COLLECTOR_IMAGE" --format '{{json .RepoDigests}}'
 ~~~
+
+The placeholder is intentionally not a usable image reference. Do not substitute `1.0.0` unless a future verified release record explicitly proves that exact digest and source revision.
 
 GHCR package visibility is controlled separately from repository visibility. Before advertising anonymous pulls, set the published package to **Public** in the GitHub package settings. Until that is done, pulls require an account authorized for the package; a public source repository does not by itself prove anonymous image access.
 
