@@ -1,10 +1,10 @@
 """Keep Collector image documentation tied to verified release artifacts."""
 
-from pathlib import Path
+import pathlib
 import unittest
 
 
-IMAGE_DOC = Path(__file__).parents[2] / "services" / "collector" / "IMAGE.md"
+IMAGE_DOC = pathlib.Path(__file__).parents[2] / "services" / "collector" / "IMAGE.md"
 
 
 class CollectorImageDocumentationTests(unittest.TestCase):
