@@ -2,16 +2,16 @@
 
 from __future__ import annotations
 
-import os
-import unittest
+from os.path import abspath, dirname, join
+from unittest import TestCase
 
 
-IMAGE_DOC = os.path.abspath(
-    os.path.join(os.path.dirname(__file__), "..", "..", "services", "collector", "IMAGE.md")
+IMAGE_DOC = abspath(
+    join(dirname(__file__), "..", "..", "services", "collector", "IMAGE.md")
 )
 
 
-class CollectorImageDocumentationTests(unittest.TestCase):
+class CollectorImageDocumentationTests(TestCase):
     def test_release_manifest_and_digest_are_required(self):
         with open(IMAGE_DOC, encoding="utf-8") as source:
             text = source.read()
@@ -28,7 +28,3 @@ class CollectorImageDocumentationTests(unittest.TestCase):
         self.assertNotIn(f"export PREFETCHGUARD_COLLECTOR_IMAGE={unverified_image}", text)
         self.assertNotIn(f"docker pull {unverified_image}", text)
         self.assertIn("issue #321", text.lower())
-
-
-if __name__ == "__main__":
-    unittest.main()
