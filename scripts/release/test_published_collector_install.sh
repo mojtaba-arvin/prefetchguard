@@ -38,7 +38,7 @@ run_collector() {
     --tmpfs /tmp:rw,noexec,nosuid,nodev,size=16m,uid=10001,gid=10001 \
     --cap-drop ALL \
     --security-opt no-new-privileges:true \
-    --health-cmd "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/readyz', timeout=2)\"" \\
+    --health-cmd "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/readyz', timeout=2)\"" \
     --health-interval 15s \
     --health-timeout 3s \
     --health-start-period 10s \
