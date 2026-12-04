@@ -66,7 +66,8 @@ class ComposeRestoreTests(unittest.TestCase):
             self.assertEqual(run.call_args_list[0].args[0][-2:], ["stop", "collector"])
             restore_command = run.call_args_list[1].args[0]
             self.assertIn("--no-deps", restore_command)
-            self.assertIn(f"{backup.resolve()}:/tmp/prefetchguard-restore.sqlite3:ro", restore_command)
+            expected_mount = f"{backup.resolve()}:/tmp/prefetchguard-restore.sqlite3:ro"
+            self.assertIn(expected_mount, restore_command)
             self.assertEqual(run.call_args_list[2].args[0][-2:], ["start", "collector"])
 
     @patch("scripts.compose.restore.subprocess.run")
