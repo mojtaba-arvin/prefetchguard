@@ -23,4 +23,4 @@ __all__ = [
     "import_jsonl",
     "verify_jsonl",
 ]
-__version__ = "1.0.0"
+__version__ = "1.0.1"
