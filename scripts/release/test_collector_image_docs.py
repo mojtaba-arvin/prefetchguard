@@ -30,6 +30,7 @@ def test_standalone_install_is_docker_only_and_hardened():
         "source.backup(target)",
         "docker cp prefetchguard-collector:/data/collector-backup.sqlite3",
         "docker login ghcr.io",
+        "test_published_collector_install.sh",
     ):
         assert required in text
 

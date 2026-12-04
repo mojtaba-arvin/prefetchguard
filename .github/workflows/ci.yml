@@ -158,6 +158,20 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  collector-published-image:
+    name: collector-published-image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pull and run the verified published Collector with Docker-only settings
+        env:
+          GHCR_USERNAME: ${{ github.actor }}
+          GHCR_TOKEN: ${{ github.token }}
+        run: bash scripts/release/test_published_collector_install.sh
+
   container-hardening:
     name: container-hardening
     runs-on: ubuntu-latest
@@ -169,7 +183,7 @@ jobs:
   required:
     name: required
     if: always()
-    needs: [lint, python, typescript, schema, docs, security, dependency-audit, container-hardening]
+    needs: [lint, python, typescript, schema, docs, security, dependency-audit, container-hardening, collector-published-image]
     runs-on: ubuntu-latest
     steps:
       - name: Fail closed unless every validation job passed
@@ -182,8 +196,9 @@ jobs:
           SECURITY_RESULT: ${{ needs.security.result }}
           DEPENDENCY_AUDIT_RESULT: ${{ needs.dependency-audit.result }}
           CONTAINER_HARDENING_RESULT: ${{ needs.container-hardening.result }}
+          COLLECTOR_PUBLISHED_IMAGE_RESULT: ${{ needs.collector-published-image.result }}
         run: |
-          for result in "$LINT_RESULT" "$PYTHON_RESULT" "$TYPESCRIPT_RESULT" "$SCHEMA_RESULT" "$DOCS_RESULT" "$SECURITY_RESULT" "$DEPENDENCY_AUDIT_RESULT" "$CONTAINER_HARDENING_RESULT"; do
+          for result in "$LINT_RESULT" "$PYTHON_RESULT" "$TYPESCRIPT_RESULT" "$SCHEMA_RESULT" "$DOCS_RESULT" "$SECURITY_RESULT" "$DEPENDENCY_AUDIT_RESULT" "$CONTAINER_HARDENING_RESULT" "$COLLECTOR_PUBLISHED_IMAGE_RESULT"; do
             if [ "$result" != "success" ]; then
               echo "A required validation job did not succeed: $result"
               exit 1

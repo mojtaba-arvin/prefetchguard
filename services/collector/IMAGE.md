@@ -15,7 +15,7 @@ The release workflow completed successfully on the exact source revision. Its lo
 
 ## Docker-only installation (no repository checkout)
 
-Requirements: Docker Engine. Compose is not required. The commands below use Docker CLI only; they do not require host Python, Node.js, npm, curl, or project dependencies.
+Requirements: Docker Engine. Compose is not required. The commands below use Docker CLI only; they do not require host Python, Node.js, npm, curl, or project dependencies. The exact published-image pull/run contract is exercised in CI by `scripts/release/test_published_collector_install.sh`. 
 
 ### 1. Authenticate to GHCR when required
 
