@@ -27,6 +27,8 @@ def test_standalone_install_is_docker_only_and_hardened():
         "--security-opt no-new-privileges:true",
         "--health-cmd",
         "docker volume rm prefetchguard-collector-data",
+        "source.backup(target)",
+        "docker cp prefetchguard-collector:/data/collector-backup.sqlite3",
         "docker login ghcr.io",
     ):
         assert required in text

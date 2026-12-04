@@ -95,13 +95,13 @@ Create a host backup directory, then run SQLite's online backup API from a one-o
 
 ~~~sh
 mkdir -p "$HOME/prefetchguard-backups"
-docker run --rm --volumes-from prefetchguard-collector \
-  --mount type=bind,source="$HOME/prefetchguard-backups",target=/backups \
-  --entrypoint python "$PREFETCHGUARD_COLLECTOR_IMAGE" \
-  -c 'import sqlite3; source=sqlite3.connect("/data/events.sqlite3"); target=sqlite3.connect("/backups/collector.sqlite3"); source.backup(target); print(target.execute("PRAGMA integrity_check").fetchone()[0]); target.close(); source.close()'
+BACKUP_FILE="$HOME/prefetchguard-backups/collector-$(date -u +%Y%m%dT%H%M%SZ).sqlite3"
+docker exec prefetchguard-collector python -c 'import sqlite3; source=sqlite3.connect("/data/events.sqlite3"); target=sqlite3.connect("/data/collector-backup.sqlite3"); source.backup(target); print(target.execute("PRAGMA integrity_check").fetchone()[0]); target.close(); source.close()'
+docker cp prefetchguard-collector:/data/collector-backup.sqlite3 "$BACKUP_FILE"
+docker exec prefetchguard-collector rm /data/collector-backup.sqlite3
 ~~~
 
-Require the output `ok` and copy the backup off-host under your encryption, access-control, and retention policy. Choose a unique backup filename for each backup; do not overwrite a known-good copy.
+Require the output `ok`. The backup is created through SQLite's online backup API in the persistent data volume, copied to the host only after the database handle is closed, and then removed from the volume. If the copy fails, remove the temporary `/data/collector-backup.sqlite3` file after checking that no backup is in progress. Store the host copy off-host under your encryption, access-control, and retention policy.
 
 For an upgrade, pull the next verified digest, stop and remove the old container (do not remove the named volume), then start the new image with the same environment file, volume, loopback binding, and hardening options above. For rollback, repeat with the previously recorded image digest. Keep a verified pre-upgrade backup until the upgraded service and expected records have been checked.
 
