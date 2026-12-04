@@ -1,15 +1,14 @@
 """Keep Collector image documentation tied to verified release artifacts."""
 
-from pathlib import Path
-
-
 IMAGE_DOC = (
-    Path(__file__).resolve().parents[2] / "services" / "collector" / "IMAGE.md"
+    __file__.split("/scripts/release/", 1)[0]
+    + "/services/collector/IMAGE.md"
 )
 
 
 def test_release_manifest_and_digest_are_required():
-    text = IMAGE_DOC.read_text(encoding="utf-8")
+    with open(IMAGE_DOC, encoding="utf-8") as source:
+        text = source.read()
     assert "collector-image.json" in text
     assert "@sha256:REPLACE_WITH_VERIFIED_DIGEST" in text
     assert "source revision" in text.lower()
@@ -17,7 +16,8 @@ def test_release_manifest_and_digest_are_required():
 
 
 def test_unverified_v1_release_is_not_advertised_as_a_pullable_image():
-    text = IMAGE_DOC.read_text(encoding="utf-8")
+    with open(IMAGE_DOC, encoding="utf-8") as source:
+        text = source.read()
     assert "does **not** contain a `collector-image.json` asset" in text
     unverified_image = "ghcr.io/mojtaba-arvin/prefetchguard/collector:1.0.0"
     assert f"export PREFETCHGUARD_COLLECTOR_IMAGE={unverified_image}" not in text
