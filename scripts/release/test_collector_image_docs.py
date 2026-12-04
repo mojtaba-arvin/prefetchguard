@@ -11,7 +11,7 @@ def test_release_manifest_and_digest_are_required():
     assert "collector-image.json" in text
     assert "sha256:2571c99288c37384e62db571632fc868714a5f3e984e496015dd9e8770db5190" in text
     assert "be0c545658c81abd0da5965e35df85921edd940f" in text
-    assert "BuildKit SBOM/provenance attestations" in text
+    assert "BuildKit SBOM and provenance attestations" in text
 
 
 def test_standalone_install_is_docker_only_and_hardened():
