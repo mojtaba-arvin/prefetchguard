@@ -121,14 +121,10 @@ class ComposeRestoreTests(unittest.TestCase):
             self.assertNotIn("start", run.call_args_list[-1].args[0])
 
     @patch("scripts.compose.restore.subprocess.run")
-    def test_restore_fails_before_stopping_when_collector_state_is_unknown(
-        self, run: Mock
-    ) -> None:
+    def test_restore_fails_before_stopping_when_collector_state_is_unknown(self, run: Mock) -> None:
         with tempfile.TemporaryDirectory() as directory:
             backup, compose_file, env_file = self.make_inputs(directory)
-            run.side_effect = subprocess.CalledProcessError(
-                1, ["docker", "compose", "ps"]
-            )
+            run.side_effect = subprocess.CalledProcessError(1, ["docker", "compose", "ps"])
 
             with self.assertRaises(subprocess.CalledProcessError):
                 restore_backup(backup, compose_file, env_file)
