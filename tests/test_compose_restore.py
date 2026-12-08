@@ -114,7 +114,10 @@ class ComposeRestoreTests(unittest.TestCase):
 
             self.assertEqual(report["status"], "restored")
             self.assertEqual(run.call_count, 3)
-            self.assertEqual(run.call_args_list[0].args[0][-5:], ["ps", "--status", "running", "--services", "collector"])
+            self.assertEqual(
+                run.call_args_list[0].args[0][-5:],
+                ["ps", "--status", "running", "--services", "collector"],
+            )
             self.assertEqual(run.call_args_list[1].args[0][-2:], ["stop", "collector"])
             self.assertNotIn("start", run.call_args_list[-1].args[0])
 
