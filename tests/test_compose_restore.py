@@ -39,7 +39,7 @@ class ComposeRestoreTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             backup, compose_file, env_file = self.make_inputs(directory)
             run.side_effect = [
-                subprocess.CompletedProcess([], 0, stdout="collector\\n", stderr=""),
+                subprocess.CompletedProcess([], 0, stdout="collector\n", stderr=""),
                 subprocess.CompletedProcess([], 0),
                 subprocess.CompletedProcess(
                     [],
@@ -79,7 +79,7 @@ class ComposeRestoreTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             backup, compose_file, env_file = self.make_inputs(directory)
             run.side_effect = [
-                subprocess.CompletedProcess([], 0, stdout="collector\\n", stderr=""),
+                subprocess.CompletedProcess([], 0, stdout="collector\n", stderr=""),
                 subprocess.CompletedProcess([], 0),
                 subprocess.CalledProcessError(1, ["docker", "compose", "run"]),
                 subprocess.CompletedProcess([], 0),
@@ -90,6 +90,30 @@ class ComposeRestoreTests(unittest.TestCase):
 
             self.assertEqual(run.call_count, 4)
             self.assertEqual(run.call_args_list[-1].args[0][-2:], ["start", "collector"])
+
+
+    @patch("scripts.compose.restore.subprocess.run")
+    def test_restore_keeps_previously_stopped_collector_stopped(self, run: Mock) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            backup, compose_file, env_file = self.make_inputs(directory)
+            run.side_effect = [
+                subprocess.CompletedProcess([], 0, stdout="", stderr=""),
+                subprocess.CompletedProcess([], 0),
+                subprocess.CompletedProcess(
+                    [],
+                    0,
+                    stdout=json.dumps({"status": "restored", "integrity": "ok"}),
+                    stderr="",
+                ),
+            ]
+
+            report = restore_backup(backup, compose_file, env_file)
+
+            self.assertEqual(report["status"], "restored")
+            self.assertEqual(run.call_count, 3)
+            self.assertEqual(run.call_args_list[0].args[0][-5:], ["ps", "--status", "running", "--services", "collector"])
+            self.assertEqual(run.call_args_list[1].args[0][-2:], ["stop", "collector"])
+            self.assertNotIn("start", run.call_args_list[-1].args[0])
 
     @patch("scripts.compose.restore.subprocess.run")
     def test_corrupt_backup_is_rejected_before_collector_stops(
