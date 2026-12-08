@@ -64,7 +64,10 @@ class ComposeRestoreTests(unittest.TestCase):
             self.assertEqual(len(report["input_sha256"]), 64)
             self.assertIn("pre-restore-token", report["rollback_snapshot"])
             self.assertEqual(run.call_count, 4)
-            self.assertEqual(run.call_args_list[0].args[0][-5:], ["ps", "--status", "running", "--services", "collector"])
+            self.assertEqual(
+                run.call_args_list[0].args[0][-5:],
+                ["ps", "--status", "running", "--services", "collector"],
+            )
             self.assertEqual(run.call_args_list[1].args[0][-2:], ["stop", "collector"])
             restore_command = run.call_args_list[2].args[0]
             self.assertIn("--no-deps", restore_command)
