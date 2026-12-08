@@ -11,7 +11,6 @@ from unittest.mock import Mock, patch
 
 from scripts.compose.restore import REMOTE_RESTORE, compose_command, restore_backup
 
-
 class ComposeRestoreTests(unittest.TestCase):
     def make_inputs(self, directory: str) -> tuple[Path, Path, Path]:
         root = Path(directory)
@@ -93,7 +92,6 @@ class ComposeRestoreTests(unittest.TestCase):
 
             self.assertEqual(run.call_count, 4)
             self.assertEqual(run.call_args_list[-1].args[0][-2:], ["start", "collector"])
-
 
     @patch("scripts.compose.restore.subprocess.run")
     def test_restore_keeps_previously_stopped_collector_stopped(self, run: Mock) -> None:
@@ -209,7 +207,6 @@ class ComposeRestoreTests(unittest.TestCase):
             with self.assertRaises(FileNotFoundError):
                 restore_backup(backup, Path(directory) / "missing.yaml", env_file)
             run.assert_not_called()
-
 
 if __name__ == "__main__":
     unittest.main()
