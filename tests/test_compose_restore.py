@@ -39,6 +39,7 @@ class ComposeRestoreTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             backup, compose_file, env_file = self.make_inputs(directory)
             run.side_effect = [
+                subprocess.CompletedProcess([], 0, stdout="collector\\n", stderr=""),
                 subprocess.CompletedProcess([], 0),
                 subprocess.CompletedProcess(
                     [],
@@ -62,13 +63,14 @@ class ComposeRestoreTests(unittest.TestCase):
             self.assertEqual(report["integrity"], "ok")
             self.assertEqual(len(report["input_sha256"]), 64)
             self.assertIn("pre-restore-token", report["rollback_snapshot"])
-            self.assertEqual(run.call_count, 3)
-            self.assertEqual(run.call_args_list[0].args[0][-2:], ["stop", "collector"])
-            restore_command = run.call_args_list[1].args[0]
+            self.assertEqual(run.call_count, 4)
+            self.assertEqual(run.call_args_list[0].args[0][-5:], ["ps", "--status", "running", "--services", "collector"])
+            self.assertEqual(run.call_args_list[1].args[0][-2:], ["stop", "collector"])
+            restore_command = run.call_args_list[2].args[0]
             self.assertIn("--no-deps", restore_command)
             expected_mount = f"{backup.resolve()}:/tmp/prefetchguard-restore.sqlite3:ro"
             self.assertIn(expected_mount, restore_command)
-            self.assertEqual(run.call_args_list[2].args[0][-2:], ["start", "collector"])
+            self.assertEqual(run.call_args_list[3].args[0][-2:], ["start", "collector"])
 
     @patch("scripts.compose.restore.subprocess.run")
     def test_failed_restore_still_attempts_to_restart_collector(
@@ -77,6 +79,7 @@ class ComposeRestoreTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             backup, compose_file, env_file = self.make_inputs(directory)
             run.side_effect = [
+                subprocess.CompletedProcess([], 0, stdout="collector\\n", stderr=""),
                 subprocess.CompletedProcess([], 0),
                 subprocess.CalledProcessError(1, ["docker", "compose", "run"]),
                 subprocess.CompletedProcess([], 0),
@@ -85,7 +88,7 @@ class ComposeRestoreTests(unittest.TestCase):
             with self.assertRaises(subprocess.CalledProcessError):
                 restore_backup(backup, compose_file, env_file)
 
-            self.assertEqual(run.call_count, 3)
+            self.assertEqual(run.call_count, 4)
             self.assertEqual(run.call_args_list[-1].args[0][-2:], ["start", "collector"])
 
     @patch("scripts.compose.restore.subprocess.run")
