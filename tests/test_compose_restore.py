@@ -11,6 +11,7 @@ from unittest.mock import Mock, patch
 
 from scripts.compose.restore import REMOTE_RESTORE, compose_command, restore_backup
 
+
 class ComposeRestoreTests(unittest.TestCase):
     def make_inputs(self, directory: str) -> tuple[Path, Path, Path]:
         root = Path(directory)
