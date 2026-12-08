@@ -39,7 +39,7 @@ class ComposeRestoreTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             backup, compose_file, env_file = self.make_inputs(directory)
             run.side_effect = [
-                subprocess.CompletedProcess([], 0, stdout="collector\n", stderr=""),
+                subprocess.CompletedProcess([], 0, stdout="collector\\n", stderr=""),
                 subprocess.CompletedProcess([], 0),
                 subprocess.CompletedProcess(
                     [],
@@ -82,7 +82,7 @@ class ComposeRestoreTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             backup, compose_file, env_file = self.make_inputs(directory)
             run.side_effect = [
-                subprocess.CompletedProcess([], 0, stdout="collector\n", stderr=""),
+                subprocess.CompletedProcess([], 0, stdout="collector\\n", stderr=""),
                 subprocess.CompletedProcess([], 0),
                 subprocess.CalledProcessError(1, ["docker", "compose", "run"]),
                 subprocess.CompletedProcess([], 0),
@@ -208,6 +208,7 @@ class ComposeRestoreTests(unittest.TestCase):
             with self.assertRaises(FileNotFoundError):
                 restore_backup(backup, Path(directory) / "missing.yaml", env_file)
             run.assert_not_called()
+
 
 if __name__ == "__main__":
     unittest.main()
