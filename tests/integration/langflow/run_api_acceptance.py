@@ -542,9 +542,7 @@ def main() -> int:
             )
 
         results.append(
-            assert_policy_override_refused(
-                api, synthetic_definition, guard_definition, flow_ids
-            )
+            assert_policy_override_refused(api, synthetic_definition, guard_definition, flow_ids)
         )
 
         bypass_flow, _, bypass_output_component = create_flow(
