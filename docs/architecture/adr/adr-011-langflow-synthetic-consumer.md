@@ -1,0 +1,89 @@
+# ADR-011: Langflow as the first synthetic consumer integration
+
+- **Status:** Accepted
+- **Date:** 2026-12-09
+- **Decision owner:** Repository owner
+- **Related issues:** #328, #329, #330
+- **Related pilot tracking:** #109, #130, #131, #177, #183, #193
+
+## Context
+
+PrefetchGuard is a framework-neutral governance layer. Its value must be demonstrated at a real consumer boundary: a host application must execute its normal retrieval flow while PrefetchGuard decides whether the underlying retriever may be invoked.
+
+The repository already contains a framework-neutral synthetic guarded-retriever conformance fixture (#183). It verifies allow invokes the wrapped retriever exactly once and deny, defer, malformed decisions, and evaluator failures invoke it zero times. That fixture does not run an external host application.
+
+The static candidate assessment in #177 and `docs/pilot/alternative-host-qualification.md` identifies Langflow as the strongest conditional candidate because it documents custom components, component lifecycle, and server-side controls for custom code. This evidence does not establish a safe interception boundary in an arbitrary deployed flow.
+
+## Decision
+
+Use **Langflow as PrefetchGuard's first open-source consumer for automated, synthetic integration testing**.
+
+The integration will be an optional adapter, implemented as a trusted server-installed component/template that owns the actual retriever invocation. The component must obtain a PrefetchGuard decision before invoking the retriever. It must not delegate enforcement to a preceding visual node whose output can be bypassed.
+
+The GitHub Actions integration will run a real, pinned Langflow container and execute a deterministic synthetic flow through Langflow's supported execution API. It will not call the component only in-process and claim host integration.
+
+## Security and privacy constraints
+
+1. Install only a reviewed, trusted server-side component/template.
+2. Keep arbitrary flow-stored custom Python code disabled. Do not weaken Langflow's administrator controls to make tests pass.
+3. Do not expose a public custom-code authoring surface or run untrusted flow exports.
+4. Use synthetic, non-sensitive fixtures only. Never include prompts, document contents, embeddings, customer data, credentials, or PII in logs or artifacts.
+5. The guard must fail closed before retrieval on deny, defer, timeout, malformed policy/decision, evaluator error, and unavailable guard.
+6. Keep the Langflow dependency optional; core SDKs and existing integrations must remain usable without Langflow installed.
+7. Pin the Langflow release and immutable container digest used by CI. Do not use `latest`.
+
+## Required automated contract
+
+An independent test-only retriever invocation counter must establish:
+
+| Guard result / condition | Underlying retriever invocations |
+|---|---:|
+| Allow | Exactly 1 |
+| Deny | 0 |
+| Defer | 0 |
+| Timeout | 0 |
+| Malformed decision | 0 |
+| Evaluator exception / unavailable guard | 0 |
+
+The integration must invoke the flow through Langflow's supported API, verify component registration and execution, and fail if any assertion is violated. Cancellation, exception propagation, privacy-safe metadata, readiness, and clean container shutdown are also covered.
+
+## Alternatives considered
+
+- **Dify:** substantial RAG/workflow capabilities, but the reviewed public plugin/tool path does not prove that every retrieval route is forced through one policy boundary.
+- **RAGFlow:** strong RAG engine, but no better verified pre-retrieval extension contract was established in the current repository evidence.
+- **AnythingLLM:** no-go for the inspected path in #133; do not revive without materially new evidence.
+- **Vincio:** no-go for the previously inspected candidate in #162.
+- **LangChain-only synthetic adapter tests:** already covered in #183 and useful as unit/conformance evidence, but they do not prove integration with a real host application.
+
+Langflow is selected for a bounded test target, not because it is proven universally safer or more popular.
+
+## Lifecycle boundary and evidence claims
+
+This decision authorizes repository-owned adapter development and synthetic CI integration. Passing CI proves only the tested Langflow image, component, flow, and synthetic cases at the recorded source SHA.
+
+It does **not** prove:
+- all retrieval paths in arbitrary Langflow flows are guarded;
+- compatibility with untested Langflow versions or deployment topologies;
+- production readiness, security certification, SLA, or performance characteristics;
+- acceptance by an independent operator or operation in a customer environment.
+
+The independent live deployment qualification remains separately governed by #130 (written operator opt-in), #131 (authorized environment inventory), and #193 (exact deployment and full retrieval-path qualification). Synthetic project-owned CI is not a substitute for those gates and does not close or supersede them.
+
+No live outreach, access, provisioning, instrumentation, or testing is authorized by this ADR.
+
+## Consequences
+
+- Add an optional Langflow integration package with isolated dependencies and tests (#329).
+- Add a Docker-based GitHub Actions consumer integration that executes a real flow against a pinned Langflow image (#330).
+- Keep the generic conformance fixture (#183) as the fast, framework-neutral contract layer.
+- Keep host-specific operator qualification under #193, sequenced after #130 and #131.
+- Revisit the selection only if the Langflow extension contract changes materially, its integration cannot meet the fail-closed boundary, or a stronger consumer candidate is supported by concrete evidence.
+
+## Review triggers
+
+Reconsider this ADR if:
+- Langflow cannot safely register and execute a trusted server-installed component without enabling arbitrary flow-stored code;
+- the supported execution API or component lifecycle changes incompatibly;
+- the integration requires secrets, paid external providers, or production services to pass CI;
+- a bypass path is found in the controlled synthetic flow;
+- the project changes its framework-neutral/optional-integration product boundary.
