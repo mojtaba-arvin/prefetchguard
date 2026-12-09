@@ -425,7 +425,7 @@ def main() -> int:
                 ALLOW_POLICY,
                 1,
                 False,
-                "synthetic retriever failure",
+                None,
                 1.0,
             ),
         ]
