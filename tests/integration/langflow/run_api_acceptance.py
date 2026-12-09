@@ -294,9 +294,7 @@ def docker_counter(action: str) -> int:
         raise RuntimeError("Synthetic retriever counter was not an integer") from error
 
 
-def run_flow(
-    api: LangflowApi, flow_id: str, output_component: str
-) -> tuple[int, bytes]:
+def run_flow(api: LangflowApi, flow_id: str, output_component: str) -> tuple[int, bytes]:
     payload = {
         "input_value": "synthetic integration input",
         "input_type": "text",
@@ -503,9 +501,7 @@ def main() -> int:
         )
         flow_ids.append(bypass_flow)
         docker_counter("reset")
-        bypass_status, bypass_body = run_flow(
-            api, bypass_flow, bypass_output_component
-        )
+        bypass_status, bypass_body = run_flow(api, bypass_flow, bypass_output_component)
         bypass_count = docker_counter("read")
         if not 200 <= bypass_status < 300 or bypass_count != 1:
             detail = response_error_detail(bypass_body)
