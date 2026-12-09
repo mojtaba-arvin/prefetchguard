@@ -3,10 +3,11 @@
 import asyncio
 import unittest
 
+# isort: off
 from prefetchguard_core.decision import Candidate, Decision, PolicyContext
 from prefetchguard_langchain import AdapterError, PolicyBlockedError
-
 from prefetchguard_langflow import guarded_aretrieve, guarded_invoke, guarded_retrieve
+# isort: on
 
 
 ALLOW_POLICY = """
