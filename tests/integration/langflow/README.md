@@ -1,0 +1,47 @@
+# Langflow Docker API acceptance
+
+This suite starts an isolated Langflow 1.13.2 base image pinned by immutable
+multi-platform manifest digest:
+
+`langflowai/langflow:base-1.13.2@sha256:3c08da866809d5d9f3b6825b8aec67b5b7b6011764d2677102587fc859793f5c`.
+
+The derived image installs the four local PrefetchGuard wheels offline. It does
+not install model-provider extensions, use vendor API keys, or call external
+LLM/vector services. The container binds only to loopback and uses a generated
+CI superuser password, secret key, and database-backed API key.
+
+The test loads the reviewed PrefetchGuard component and a CI-only synthetic
+retriever from the server-owned `LANGFLOW_COMPONENTS_PATH`. It keeps
+`LANGFLOW_ALLOW_CUSTOM_COMPONENTS=false`,
+`LANGFLOW_CUSTOM_COMPONENT_ADMIN_ONLY=true`, and
+`LANGFLOW_ALLOW_PUBLIC_CUSTOM_COMPONENTS=false`. The API registry must show
+both trusted server-installed components under those restrictions.
+
+The flow is created and executed through Langflow's authenticated API. A
+separate file-backed counter is incremented only inside the synthetic
+LangChain retriever. The suite asserts:
+
+| Scenario | Expected retriever invocations |
+|---|---:|
+| Allow | 1 |
+| Deny | 0 |
+| Defer | 0 |
+| Policy evaluator timeout | 0 |
+| Malformed policy decision | 0 |
+| Policy evaluator exception | 0 |
+| Retriever exception after Allow | 1 |
+| Deliberately unguarded bypass control | 1 (counter must detect the bypass) |
+
+The bypass control is intentionally unguarded and exists only to prove that
+the independent counter detects a direct retrieval path. It is not connected
+to the production component and is not included in the guarded flow.
+
+The test summary contains only the image reference/digest, adapter revision,
+scenario names, HTTP status classes, invocation counts, and pass/fail results.
+It never stores request/response bodies, query text, document content, API
+keys, passwords, embeddings, or server logs. The synthetic document is not
+real user data.
+
+This is synthetic host/API evidence only. It does not qualify a live Langflow
+deployment, establish global interception of every flow path, or close the
+separate operator-controlled qualification gate in #193.
