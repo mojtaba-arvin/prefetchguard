@@ -428,7 +428,7 @@ def main() -> int:
                 )
             )
 
-        bypass_flow, bypass_retriever_id, bypass_id = create_flow(
+        bypass_flow, bypass_retriever_id, _ = create_flow(
             api,
             "PrefetchGuard Deliberate Bypass Sentinel",
             "SyntheticRetriever",
