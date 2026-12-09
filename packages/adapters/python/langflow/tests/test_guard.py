@@ -141,9 +141,7 @@ class LangflowGuardTests(unittest.TestCase):
             raise RuntimeError("synthetic evaluator failure")
 
         with self.assertRaises(RuntimeError):
-            guarded_invoke(
-                retriever, "synthetic query", candidate(), policy_context(), fail
-            )
+            guarded_invoke(retriever, "synthetic query", candidate(), policy_context(), fail)
         self.assertEqual(retriever.calls, 0)
 
     def test_policy_timeout_fails_closed(self):
