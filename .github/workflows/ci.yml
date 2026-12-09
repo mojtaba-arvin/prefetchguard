@@ -248,7 +248,8 @@ jobs:
       - name: Syntax-check the API acceptance harness
         run: |
           python -m py_compile tests/integration/langflow/run_api_acceptance.py
-          python -m py_compile tests/integration/langflow/synthetic_components.py
+          python -m py_compile tests/integration/langflow/synthetic_retriever.py
+          python -m py_compile tests/integration/langflow/synthetic_bypass_probe.py
       - name: Build local PrefetchGuard wheels without installing them on the runner
         run: |
           mkdir -p tests/integration/langflow/.work/wheelhouse
