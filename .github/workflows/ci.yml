@@ -214,7 +214,8 @@ jobs:
         env:
           LINT_RESULT: ${{ needs.lint.result }}
           PYTHON_RESULT: ${{ needs.python.result }}
-          LANGFLOW_ADAPTER_RESULT: ${{ needs.langflow-adapter.result }}\n          TYPESCRIPT_RESULT: ${{ needs.typescript.result }}
+          LANGFLOW_ADAPTER_RESULT: ${{ needs.langflow-adapter.result }}
+                    TYPESCRIPT_RESULT: ${{ needs.typescript.result }}
           SCHEMA_RESULT: ${{ needs.schema.result }}
           DOCS_RESULT: ${{ needs.docs.result }}
           SECURITY_RESULT: ${{ needs.security.result }}
