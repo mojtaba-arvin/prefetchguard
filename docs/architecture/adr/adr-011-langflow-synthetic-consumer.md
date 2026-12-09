@@ -57,7 +57,7 @@ The selected integration is implemented:
 - The optional Langflow adapter is merged in [PR #332](https://github.com/mojtaba-arvin/prefetchguard/pull/332), closing #329.
 - The real Docker/API consumer integration is merged in [PR #334](https://github.com/mojtaba-arvin/prefetchguard/pull/334), closing #330.
 - The pinned host is `langflowai/langflow:base-1.13.2@sha256:3c08da866809d5d9f3b6825b8aec67b5b7b6011764d2677102587fc859793f5c`.
-- Exact PR head tested: `9fe8fc260002a8ef0c2fae88390ad989268ba320`; merged main commit: `36e5e9d18b8d2f44bef8ea4bc0a3b35f8e9f7059`; GitHub Actions run: [48256103289](https://github.com/mojtaba-arvin/prefetchguard/actions/runs/48256103289).
+- Exact PR head tested: `9fe8fc260002a8ef0c2fae88390ad989268ba320`; merged main commit: `36e5e9d18b8d2f44bef8ea4bc0a3b35f8e9f7059`; PR-head GitHub Actions run: [48256103289](https://github.com/mojtaba-arvin/prefetchguard/actions/runs/48256103289); post-merge main CI: [48256539954](https://github.com/mojtaba-arvin/prefetchguard/actions/runs/48256539954) and cross-language acceptance: [48256539945](https://github.com/mojtaba-arvin/prefetchguard/actions/runs/48256539945).
 - The job installs the trusted component and two CI-only synthetic components as separate server-owned modules. It runs non-root, keeps public custom components disabled, restricts authoring to administrators, and sets `LANGFLOW_TWEAKS_POLICY=off`.
 - A generated superuser session and database-backed API key exist only inside the ephemeral CI container. No external model-provider key is used. Only a sanitized scenario summary is uploaded.
 
