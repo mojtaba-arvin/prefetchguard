@@ -306,6 +306,19 @@ def run_flow(api: LangflowApi, flow_id: str) -> tuple[int, bytes]:
     return api.request("POST", f"/api/v1/run/{flow_id}?stream=false", payload)
 
 
+def response_error_detail(body: bytes) -> str:
+    try:
+        payload = json.loads(body)
+    except (TypeError, ValueError):
+        return body.decode("utf-8", errors="replace")[:500]
+    if isinstance(payload, dict):
+        for key in ("detail", "message", "error"):
+            value = payload.get(key)
+            if isinstance(value, str):
+                return value[:500]
+    return json.dumps(payload, sort_keys=True)[:500]
+
+
 def assert_case(
     api: LangflowApi,
     synthetic_definition: dict[str, Any],
@@ -349,8 +362,10 @@ def assert_case(
     if expected_error and expected_error not in body.decode("utf-8", errors="replace"):
         raise RuntimeError(f"{name}: expected guarded error marker was not returned")
     if actual_invocations != expected_invocations:
+        detail = response_error_detail(body)
         raise RuntimeError(
-            f"{name}: expected {expected_invocations} retriever calls, got {actual_invocations}"
+            f"{name}: expected {expected_invocations} retriever calls, got "
+            f"{actual_invocations}; HTTP {status}; response={detail}"
         )
     return {
         "scenario": name,
