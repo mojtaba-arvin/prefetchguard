@@ -58,6 +58,7 @@ jobs:
           python -m pip install -e packages/python/prefetchguard_audit
           python -m pip install -e packages/python/prefetchguard_alerts
           python -m pip install -e packages/adapters/python/langchain
+          python -m pip install -e packages/adapters/python/langflow
           python -m pip install -e "services/collector[test]"
       - name: Re-run static, documentation, schema and release-metadata checks
         run: |
@@ -75,7 +76,7 @@ jobs:
       - name: Re-run Python tests and package builds
         run: |
           python -m unittest discover -s tests -p "test_*.py" -v
-          for package in packages/python/prefetchguard_core packages/python/prefetchguard_policy packages/python/prefetchguard_provenance packages/python/prefetchguard_privacy; do
+          for package in packages/python/prefetchguard_core packages/python/prefetchguard_policy packages/python/prefetchguard_provenance packages/python/prefetchguard_privacy packages/adapters/python/langflow; do
             python -m build --wheel "$package"
           done
       - name: Re-run Python component suites
@@ -89,6 +90,7 @@ jobs:
           python -m unittest discover -s packages/python/prefetchguard_audit/tests -v
           python -m unittest discover -s packages/python/prefetchguard_alerts/tests -v
           python -m unittest discover -s packages/adapters/python/langchain/tests -v
+          python -m unittest discover -s packages/adapters/python/langflow/tests -v
           python -m unittest discover -s services/collector/tests -v
       - name: Re-run performance and comparative evaluation gates
         run: |
