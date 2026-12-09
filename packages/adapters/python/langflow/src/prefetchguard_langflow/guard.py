@@ -88,3 +88,58 @@ def guarded_retrieve(
         ).to_core_types()[0],
         policy_timeout_seconds=policy_timeout_seconds,
     )
+
+
+async def guarded_aretrieve(
+    retriever: Any,
+    query: Any,
+    policy_yaml: str,
+    *,
+    confidence: float,
+    resource_category: str,
+    candidate_id: str = "langflow-prefetch-candidate",
+    predictor_name: str = "langflow",
+    predictor_version: str = "0.1.0",
+    policy_timeout_seconds: float = 1.0,
+    retriever_timeout_seconds: float = 5.0,
+) -> Any:
+    """Asynchronously guard the retriever's native ainvoke call.
+
+    Cancellation is propagated to the retriever task by the shared LangChain
+    adapter. A retriever without ainvoke is rejected before any retrieval.
+    """
+    ainvoke = getattr(retriever, "ainvoke", None)
+    if not callable(ainvoke):
+        raise TypeError("retriever must expose a callable ainvoke method")
+    if not isinstance(policy_yaml, str) or len(policy_yaml) > 65_536:
+        raise ValueError("policy_yaml must be a string no larger than 64 KiB")
+    normalized_policy = parse_policy(policy_yaml)
+    evaluation_context = EvaluationContext(
+        confidence=confidence,
+        resource_category=resource_category,
+    )
+    policy_context = PolicyContext(
+        normalized_policy["policyId"],
+        normalized_policy["version"],
+        canonical_policy_sha256(normalized_policy),
+    )
+    candidate = Candidate(
+        candidate_id=candidate_id,
+        predictor_name=predictor_name,
+        predictor_version=predictor_version,
+        resource_category=resource_category,
+        confidence=confidence,
+    )
+    adapter = LangChainPrefetchAdapter(
+        retriever,
+        lambda _candidate, _policy_context: evaluate_policy(
+            normalized_policy, evaluation_context
+        ).to_core_types()[0],
+        policy_timeout_seconds=policy_timeout_seconds,
+        timeout_seconds=retriever_timeout_seconds,
+    )
+    return await adapter.ainvoke(
+        candidate,
+        policy_context,
+        lambda: ainvoke(query),
+    )
