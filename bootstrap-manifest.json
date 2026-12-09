@@ -50,6 +50,33 @@
       "repository": "mojtaba-arvin/github-agent-gateway",
       "commit": "1e7789d9948655adafc62615d00926d4049377cb",
       "version": "0.1.0-dev.7"
+    },
+    "reference_docs": {
+      "repository": "mojtaba-arvin/github-repository-bootstrap",
+      "commit": "46101c07f463f6e5eaa8025e1da5e6ec7af87b20",
+      "files": [
+        {
+          "path": "docs/architecture/agent-skill-host-compatibility.md",
+          "source_sha256": "887e95a9a8b49f1b5ad9f45ef2dee58ebb742cd1de20500b4446a347b47e9395",
+          "target_sha256": "887e95a9a8b49f1b5ad9f45ef2dee58ebb742cd1de20500b4446a347b47e9395",
+          "note": "Copied unchanged as local reference documentation.",
+          "owner": "repository-owned"
+        },
+        {
+          "path": "docs/architecture/bootstrap-adoption-architecture.md",
+          "source_sha256": "5ef59d072178e4c412193bd9390c7b09b260e4470c0b293612c3b5b037165949",
+          "target_sha256": "72ab5e8dc877c2f6ad76a53909b330c2cbceab96ab3739bfe671b235ae396995",
+          "note": "Relative links to unbundled source docs are pinned to this source commit.",
+          "owner": "repository-owned"
+        },
+        {
+          "path": "docs/architecture/adoption-execution-contract.md",
+          "source_sha256": "0c556be14dc1d4b49e77faaa02603dec908b3b1235fcc829cf800cbcd6a5dd4a",
+          "target_sha256": "0c556be14dc1d4b49e77faaa02603dec908b3b1235fcc829cf800cbcd6a5dd4a",
+          "note": "Copied unchanged as local reference documentation.",
+          "owner": "repository-owned"
+        }
+      ]
     }
   },
   "template_distribution": {
@@ -348,6 +375,15 @@
       },
       "tests/": {
         "owner": "repository-owned"
+      },
+      "docs/architecture/agent-skill-host-compatibility.md": {
+        "owner": "repository-owned"
+      },
+      "docs/architecture/bootstrap-adoption-architecture.md": {
+        "owner": "repository-owned"
+      },
+      "docs/architecture/adoption-execution-contract.md": {
+        "owner": "repository-owned"
       }
     }
   },
@@ -590,6 +626,24 @@
         "action": "replace",
         "status": "applied",
         "expected_sha256": "075933ada522047a248c2860b721d8ee89cd8e94147fe0463d1fe41d42da5608"
+      },
+      {
+        "path": "docs/architecture/adoption-execution-contract.md",
+        "action": "create",
+        "status": "applied",
+        "expected_sha256": "0c556be14dc1d4b49e77faaa02603dec908b3b1235fcc829cf800cbcd6a5dd4a"
+      },
+      {
+        "path": "docs/architecture/agent-skill-host-compatibility.md",
+        "action": "create",
+        "status": "applied",
+        "expected_sha256": "887e95a9a8b49f1b5ad9f45ef2dee58ebb742cd1de20500b4446a347b47e9395"
+      },
+      {
+        "path": "docs/architecture/bootstrap-adoption-architecture.md",
+        "action": "create",
+        "status": "applied",
+        "expected_sha256": "72ab5e8dc877c2f6ad76a53909b330c2cbceab96ab3739bfe671b235ae396995"
       },
       {
         "path": "docs/architecture/data-enablement.md",
