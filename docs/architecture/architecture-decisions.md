@@ -80,6 +80,13 @@ Do not silently rewrite an accepted decision. Supersede it with a new ADR that l
 **Rationale:** The bounded pilot and local-first collector are not evidence of enterprise operational readiness; production complexity must not weaken embedded-first semantics or expand pilot scope.  
 **Consequences:** #189 owns the threat model, design, implementation, migration, and validation. Backend, consistency, HA topology, retention defaults, and capacity targets remain unresolved until measured and reviewed. See [ADR-009](adr/adr-009-production-collector-profile.md).
 
+### ADR-011: Langflow as the first synthetic consumer integration
+**Status:** Accepted  
+**Decision:** Use Langflow as PrefetchGuard's first open-source consumer for automated synthetic integration testing. Implement an optional trusted server-installed guarded-retriever component and exercise it through a real pinned Langflow container and execution API in GitHub Actions.  
+**Rationale:** Langflow's documented component lifecycle provides a bounded host extension point that can own the actual retriever call. This adds host-level integration evidence beyond the generic synthetic conformance fixture in #183 without requiring an operator deployment.  
+**Constraints:** Keep arbitrary flow-stored custom code disabled; use synthetic data; pin the image; require allow=exactly one retriever invocation and deny/defer/timeout/malformed/evaluator failure=zero invocations; keep core dependencies framework-neutral.  
+**Evidence boundary:** Passing CI proves only the pinned image, tested flow, component, and synthetic cases. It does not qualify arbitrary deployments, prove all possible Langflow flows are guarded, or satisfy the independent operator pilot. #193 remains separate and follows written opt-in #130 and environment inventory #131. No live access or provisioning is authorized. See [ADR-011](adr/adr-011-langflow-synthetic-consumer.md).
+
 ## Product and technical decisions still requiring explicit resolution
 
 - Final repository/package layout and dependency direction: resolve in the architecture RFC issue #6.
