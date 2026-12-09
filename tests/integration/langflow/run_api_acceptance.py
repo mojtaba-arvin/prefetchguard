@@ -332,6 +332,7 @@ def assert_case(
     expected_success: bool,
     expected_error: str | None = None,
     policy_timeout_seconds: float = 1.0,
+    resource_category: str = "rag_document_reference",
 ) -> dict[str, Any]:
     flow_id, _, _ = create_flow(
         api,
@@ -346,7 +347,7 @@ def assert_case(
             "query": "synthetic query",
             "policy_yaml": policy,
             "confidence": 0.95,
-            "resource_category": "rag_document_reference",
+            "resource_category": resource_category,
             "policy_timeout_seconds": policy_timeout_seconds,
             "retriever_timeout_seconds": 1.0,
         },
@@ -404,7 +405,7 @@ def main() -> int:
         ]
 
         scenarios = [
-            ("allow", "normal", ALLOW_POLICY, 1, True, None, 1.0),
+            ("allow", "normal", ALLOW_POLICY, 1, True, None, 1.0, "rag_document_reference"),
             (
                 "deny",
                 "normal",
@@ -413,6 +414,7 @@ def main() -> int:
                 False,
                 "prefetch candidate blocked by policy",
                 1.0,
+                "rag_document_reference",
             ),
             (
                 "defer",
@@ -422,30 +424,53 @@ def main() -> int:
                 False,
                 "prefetch candidate blocked by policy",
                 1.0,
+                "rag_document_reference",
             ),
-            ("policy-timeout", "slow", ALLOW_POLICY, 0, False, "timed out", 0.001),
-            ("malformed-decision", "malformed", ALLOW_POLICY, 0, False, "Decision", 1.0),
+            (
+                "policy-timeout",
+                "normal",
+                ALLOW_POLICY.replace("rag_document_reference", "rag_document_reference_slow"),
+                0,
+                False,
+                "timed out",
+                0.001,
+                "rag_document_reference_slow",
+            ),
+            (
+                "malformed-decision",
+                "normal",
+                ALLOW_POLICY.replace("rag_document_reference", "rag_document_reference_malformed"),
+                0,
+                False,
+                "Decision",
+                1.0,
+                "rag_document_reference_malformed",
+            ),
             (
                 "evaluator-exception",
-                "raise",
-                ALLOW_POLICY,
+                "normal",
+                ALLOW_POLICY.replace("rag_document_reference", "rag_document_reference_raise"),
                 0,
                 False,
                 "synthetic evaluator failure",
                 1.0,
+                "rag_document_reference_raise",
             ),
             (
                 "retriever-exception",
                 "retriever-error",
-                ALLOW_POLICY,
+                ALLOW_POLICY.replace(
+                    "rag_document_reference", "rag_document_reference_retriever_error"
+                ),
                 1,
                 False,
                 None,
                 1.0,
+                "rag_document_reference_retriever_error",
             ),
         ]
         for scenario in scenarios:
-            name, mode, policy, count, success, error, timeout = scenario
+            name, mode, policy, count, success, error, timeout, category = scenario
             results.append(
                 assert_case(
                     api,
@@ -459,6 +484,7 @@ def main() -> int:
                     expected_success=success,
                     expected_error=error,
                     policy_timeout_seconds=timeout,
+                    resource_category=category,
                 )
             )
 
