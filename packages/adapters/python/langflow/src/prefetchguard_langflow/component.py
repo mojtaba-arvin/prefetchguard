@@ -14,7 +14,7 @@ except ImportError as exc:  # pragma: no cover - depends on the Langflow host im
         'Install the optional "prefetchguard-langflow[langflow]" extra in the Langflow host.'
     ) from exc
 
-from .guard import guarded_retrieve
+from .guard import guarded_aretrieve
 
 
 def _document_payload(value: Any) -> dict[str, Any]:
@@ -84,6 +84,12 @@ class PrefetchGuardRetrieverComponent(Component):
             required=True,
         ),
         FloatInput(
+            name="retriever_timeout_seconds",
+            display_name="Retriever timeout (seconds)",
+            value=5.0,
+            required=True,
+        ),
+        FloatInput(
             name="policy_timeout_seconds",
             display_name="Policy timeout (seconds)",
             value=1.0,
@@ -99,14 +105,15 @@ class PrefetchGuardRetrieverComponent(Component):
         )
     ]
 
-    def retrieve(self) -> Data:
-        result = guarded_retrieve(
+    async def retrieve(self) -> Data:
+        result = await guarded_aretrieve(
             self.retriever,
             self.query,
             self.policy_yaml,
             confidence=self.confidence,
             resource_category=self.resource_category,
             policy_timeout_seconds=self.policy_timeout_seconds,
+            retriever_timeout_seconds=self.retriever_timeout_seconds,
         )
         documents = result if isinstance(result, Sequence) and not isinstance(
             result, (str, bytes, bytearray)
