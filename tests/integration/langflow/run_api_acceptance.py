@@ -289,12 +289,14 @@ def docker_counter(action: str) -> int:
         raise RuntimeError("Synthetic retriever counter was not an integer") from error
 
 
-def run_flow(api: LangflowApi, flow_id: str) -> tuple[int, bytes]:
+def run_flow(
+    api: LangflowApi, flow_id: str, output_component: str
+) -> tuple[int, bytes]:
     payload = {
         "input_value": "synthetic integration input",
         "input_type": "text",
         "output_type": "any",
-        "output_component": "",
+        "output_component": output_component,
         "tweaks": {},
         "session_id": uuid.uuid4().hex,
     }
@@ -315,7 +317,7 @@ def assert_case(
     expected_error: str | None = None,
     policy_timeout_seconds: float = 1.0,
 ) -> dict[str, Any]:
-    flow_id, _, _ = create_flow(
+    flow_id, _, guard_id = create_flow(
         api,
         f"PrefetchGuard Synthetic API Acceptance {name}",
         "SyntheticRetriever",
@@ -335,7 +337,7 @@ def assert_case(
     )
     flow_ids.append(flow_id)
     docker_counter("reset")
-    status, body = run_flow(api, flow_id)
+    status, body = run_flow(api, flow_id, guard_id)
     actual_invocations = docker_counter("read")
     if expected_success and not 200 <= status < 300:
         raise RuntimeError(f"{name}: expected HTTP success, got {status}")
@@ -442,7 +444,7 @@ def main() -> int:
                 )
             )
 
-        bypass_flow, _, _ = create_flow(
+        bypass_flow, _, bypass_id = create_flow(
             api,
             "PrefetchGuard Deliberate Bypass Sentinel",
             "SyntheticRetriever",
@@ -455,7 +457,7 @@ def main() -> int:
         )
         flow_ids.append(bypass_flow)
         docker_counter("reset")
-        bypass_status, _ = run_flow(api, bypass_flow)
+        bypass_status, _ = run_flow(api, bypass_flow, bypass_id)
         bypass_count = docker_counter("read")
         if not 200 <= bypass_status < 300 or bypass_count != 1:
             raise RuntimeError(
