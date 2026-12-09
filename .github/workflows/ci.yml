@@ -183,14 +183,14 @@ jobs:
   required:
     name: required
     if: always()
-    needs: [lint, python, typescript, schema, docs, security, dependency-audit, container-hardening, collector-published-image]
+    needs: [lint, python, langflow-adapter, typescript, schema, docs, security, dependency-audit, container-hardening, collector-published-image]
     runs-on: ubuntu-latest
     steps:
       - name: Fail closed unless every validation job passed
         env:
           LINT_RESULT: ${{ needs.lint.result }}
           PYTHON_RESULT: ${{ needs.python.result }}
-          TYPESCRIPT_RESULT: ${{ needs.typescript.result }}
+          LANGFLOW_ADAPTER_RESULT: ${{ needs.langflow-adapter.result }}\n          TYPESCRIPT_RESULT: ${{ needs.typescript.result }}
           SCHEMA_RESULT: ${{ needs.schema.result }}
           DOCS_RESULT: ${{ needs.docs.result }}
           SECURITY_RESULT: ${{ needs.security.result }}
@@ -198,7 +198,7 @@ jobs:
           CONTAINER_HARDENING_RESULT: ${{ needs.container-hardening.result }}
           COLLECTOR_PUBLISHED_IMAGE_RESULT: ${{ needs.collector-published-image.result }}
         run: |
-          for result in "$LINT_RESULT" "$PYTHON_RESULT" "$TYPESCRIPT_RESULT" "$SCHEMA_RESULT" "$DOCS_RESULT" "$SECURITY_RESULT" "$DEPENDENCY_AUDIT_RESULT" "$CONTAINER_HARDENING_RESULT" "$COLLECTOR_PUBLISHED_IMAGE_RESULT"; do
+          for result in "$LINT_RESULT" "$PYTHON_RESULT" "$LANGFLOW_ADAPTER_RESULT" "$TYPESCRIPT_RESULT" "$SCHEMA_RESULT" "$DOCS_RESULT" "$SECURITY_RESULT" "$DEPENDENCY_AUDIT_RESULT" "$CONTAINER_HARDENING_RESULT" "$COLLECTOR_PUBLISHED_IMAGE_RESULT"; do
             if [ "$result" != "success" ]; then
               echo "A required validation job did not succeed: $result"
               exit 1
