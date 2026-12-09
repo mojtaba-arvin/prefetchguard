@@ -67,9 +67,7 @@ class _CountingRetriever(BaseRetriever):
     def _get_relevant_documents(self, query: str, *, run_manager: Any) -> list[Document]:
         return self._retrieve(query)
 
-    async def _aget_relevant_documents(
-        self, query: str, *, run_manager: Any
-    ) -> list[Document]:
+    async def _aget_relevant_documents(self, query: str, *, run_manager: Any) -> list[Document]:
         return self._retrieve(query)
 
 
