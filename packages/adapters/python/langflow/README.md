@@ -23,7 +23,7 @@ Copy the package's trusted loader shim into a server-owned category directory in
 
 ```sh
 mkdir -p /app/prefetchguard_components/prefetchguard
-cp "$(python -c 'import pathlib, prefetchguard_langflow; print(pathlib.Path(prefetchguard_langflow.__file__).with_name("langflow_component.py"))')" \\
+cp "$(python -c 'import pathlib, prefetchguard_langflow; print(pathlib.Path(prefetchguard_langflow.__file__).with_name("langflow_component.py"))')" \
   /app/prefetchguard_components/prefetchguard/prefetchguard_retriever.py
 ```
 
