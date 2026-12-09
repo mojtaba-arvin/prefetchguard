@@ -260,8 +260,6 @@ def create_flow(
             "viewport": {"x": 0, "y": 0, "zoom": 1},
         },
         "is_component": False,
-        "endpoint_name": name.lower().replace(" ", "-"),
-        "access_type": "PRIVATE",
     }
     flow = api.json("POST", "/api/v1/flows/", payload)
     flow_id = flow.get("id") or flow.get("flow_id")
