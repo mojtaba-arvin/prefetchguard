@@ -118,7 +118,7 @@
       },
       ".agents/skills/bootstrap-adoption/SKILL.md": {
         "owner": "bootstrap-managed",
-        "sha256": "d87194aa98057f819923cc1ea9bd9e2c7ac9d1fad288365d8807e195092c3ab0",
+        "sha256": "572fa792c26932248fb922977df3eb7f29b1a33accd780e6f597978b7b315d61",
         "source_path": ".agents/skills/bootstrap-adoption/SKILL.md"
       },
       ".agents/skills/branch-policy-implementation/SKILL.md": {
@@ -421,56 +421,14 @@
   "applied_state": {
     "status": "APPLIED",
     "source_repository": "mojtaba-arvin/github-repository-bootstrap",
-    "source_commit": "f7e3e6cd1095a8cb8a0e082defb55bb770eb0a4b",
-    "destination_base_sha": "81e2aa1918c26e6ea3262de2e6583736366a017e",
+    "source_commit": "3807dac0a3c7bc4f02de4a319c699deaa2ff9f9d",
+    "destination_base_sha": "85300d1435a58298997c97e80b4f5d469e76e363",
     "operations": [
-      {
-        "path": ".agents/skills/README.md",
-        "action": "replace",
-        "status": "applied",
-        "expected_sha256": "bd0eeaba991081c0b87f265830b4ef7c412269250f496ba54830b4e212811da0"
-      },
       {
         "path": ".agents/skills/bootstrap-adoption/SKILL.md",
         "action": "replace",
         "status": "applied",
-        "expected_sha256": "d87194aa98057f819923cc1ea9bd9e2c7ac9d1fad288365d8807e195092c3ab0"
-      },
-      {
-        "path": ".agents/skills/branch-lifecycle/SKILL.md",
-        "action": "create",
-        "status": "applied",
-        "expected_sha256": "59a7a7fc07610513bf7e7b13b4dd789537f22dbe2198138f37a13c582898bbb7"
-      },
-      {
-        "path": ".agents/skills/issue-creation-decision/SKILL.md",
-        "action": "replace",
-        "status": "applied",
-        "expected_sha256": "bb74e42a8b87529a56ba69b9272969119600c51d6f63621663a77a9d5327bce9"
-      },
-      {
-        "path": "docs/architecture/component-ownership.md",
-        "action": "create",
-        "status": "applied",
-        "expected_sha256": "20cf8b1a7f3d7ef620c21de31d457d81d269c113c49a221e8d91a485f49be711"
-      },
-      {
-        "path": "docs/architecture/repository-engineering-lifecycle.md",
-        "action": "create",
-        "status": "applied",
-        "expected_sha256": "34d4efd068ab8124f73f8238542a26f303fa4d6491e65f27dacd0b20f5037cb6"
-      },
-      {
-        "path": "docs/architecture/template-maintenance.md",
-        "action": "create",
-        "status": "applied",
-        "expected_sha256": "b6a59983d5125f63cd0f3feb6f4449aab671184805b37a2c6fdc40fd3ea0b35a"
-      },
-      {
-        "path": "schemas/adoption-execution-v1.schema.json",
-        "action": "create",
-        "status": "applied",
-        "expected_sha256": "7e01ae57fec08c1241fced2c89fce397044dbd3e1a5c5042b7c205b57bd70e6a"
+        "expected_sha256": "572fa792c26932248fb922977df3eb7f29b1a33accd780e6f597978b7b315d61"
       }
     ]
   },
