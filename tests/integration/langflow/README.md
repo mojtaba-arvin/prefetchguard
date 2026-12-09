@@ -16,7 +16,9 @@ synthetic retriever and bypass-probe modules from the server-owned
 ensures Langflow's loader resolves each output method against the right class. It keeps
 `LANGFLOW_ALLOW_CUSTOM_COMPONENTS=false`,
 `LANGFLOW_CUSTOM_COMPONENT_ADMIN_ONLY=true`, and
-`LANGFLOW_ALLOW_PUBLIC_CUSTOM_COMPONENTS=false`. The API registry must show
+`LANGFLOW_ALLOW_PUBLIC_CUSTOM_COMPONENTS=false`, and
+`LANGFLOW_TWEAKS_POLICY=off` to reject all caller-supplied component tweaks.
+The API registry must show
 all three server-installed components under those restrictions.
 
 The flow is created and executed through Langflow's authenticated API. A
@@ -32,6 +34,7 @@ LangChain retriever. The suite asserts:
 | Malformed policy decision | 0 |
 | Policy evaluator exception | 0 |
 | Retriever exception after Allow | 1 |
+| Attempted policy override through API tweaks | 0 (HTTP 422 refused) |
 | Deliberately unguarded bypass control | 1 (counter must detect the bypass) |
 
 The bypass control is intentionally unguarded and exists only to prove that
