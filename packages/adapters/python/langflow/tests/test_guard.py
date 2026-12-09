@@ -5,7 +5,7 @@ import unittest
 
 from prefetchguard_core.decision import Candidate, Decision, PolicyContext
 from prefetchguard_langchain import AdapterError, PolicyBlockedError
-from prefetchguard_langflow import guarded_invoke, guarded_retrieve
+from prefetchguard_langflow import guarded_aretrieve, guarded_invoke, guarded_retrieve
 
 
 ALLOW_POLICY = """
@@ -107,6 +107,18 @@ class LangflowGuardTests(unittest.TestCase):
                 policy_context(),
                 lambda _candidate, _policy: Decision("allow", "safe_prefetch"),
             )
+
+    def test_unavailable_guard_fails_closed(self):
+        retriever = CountingRetriever()
+        with self.assertRaises(TypeError):
+            guarded_invoke(
+                retriever,
+                "synthetic query",
+                candidate(),
+                policy_context(),
+                None,
+            )
+        self.assertEqual(retriever.calls, 0)
 
     def test_malformed_decision_fails_closed(self):
         retriever = CountingRetriever()
