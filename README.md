@@ -24,7 +24,8 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md) before making
 - [Getting started](docs/getting-started.md): install the Python SDK, evaluate policy, and choose an integration.
 - [Operations and deployment](docs/operations.md): collector, dashboard, audit, alerts, offline installation, and security boundaries.
 - [Troubleshooting](docs/troubleshooting.md): installation, policy, adapter, collector, dashboard and benchmark diagnostics.
-- [LangChain adapter](packages/adapters/python/langchain/README.md)\n- [Langflow integration](packages/adapters/python/langflow/README.md)
+- [LangChain adapter](packages/adapters/python/langchain/README.md)
+- [Langflow integration](packages/adapters/python/langflow/README.md)
 - [MCP middleware](packages/adapters/typescript/mcp/README.md)
 - [Collector API](services/collector/README.md)
 - [Read-only dashboard](apps/dashboard/README.md)
