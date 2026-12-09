@@ -226,7 +226,7 @@ jobs:
             exit 0
           fi
           changed_files="$(git diff --name-only "$BASE_SHA" "$HEAD_SHA")"
-          if printf '%s\n' "$changed_files" | grep -Eq '^(packages/adapters/python/langflow/|packages/adapters/python/langchain/|packages/python/prefetchguard_(core|policy)/|tests/integration/langflow/|\.github/workflows/ci\.yml$|README\.md$|docs/compatibility\.md$|docs/pilot/alternative-host-qualification\.md$)'; then
+          if printf '%s\n' "$changed_files" | grep -Eq '^(packages/adapters/python/langflow/|packages/adapters/python/langchain/|packages/python/prefetchguard_(core|policy)/|tests/integration/langflow/|\.github/workflows/ci\.yml$|README\.md$|docs/compatibility\.md$|docs/pilot/alternative-host-qualification\.md$|\.dockerignore$)'; then
             echo "relevant=true" >> "$GITHUB_OUTPUT"
           else
             echo "relevant=false" >> "$GITHUB_OUTPUT"
