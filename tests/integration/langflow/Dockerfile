@@ -11,7 +11,8 @@ RUN python -m pip install --no-index --find-links=/tmp/wheelhouse \
     && python -m pip check \
     && rm -rf /tmp/wheelhouse
 
-RUN mkdir -p /app/prefetchguard_components/prefetchguard
+RUN mkdir -p /app/langflow /app/prefetchguard_components/prefetchguard \
+    && chown -R 1000:0 /app/langflow /app/prefetchguard_components
 COPY --chown=1000:0 packages/adapters/python/langflow/src/prefetchguard_langflow/langflow_component.py \
     /app/prefetchguard_components/prefetchguard/prefetchguard_retriever.py
 COPY --chown=1000:0 tests/integration/langflow/synthetic_components.py \
