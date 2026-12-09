@@ -115,7 +115,9 @@ class PrefetchGuardRetrieverComponent(Component):
             policy_timeout_seconds=self.policy_timeout_seconds,
             retriever_timeout_seconds=self.retriever_timeout_seconds,
         )
-        documents = result if isinstance(result, Sequence) and not isinstance(
-            result, (str, bytes, bytearray)
-        ) else [result]
+        documents = (
+            result
+            if isinstance(result, Sequence) and not isinstance(result, (str, bytes, bytearray))
+            else [result]
+        )
         return Data(data={"documents": [_document_payload(item) for item in documents]})
