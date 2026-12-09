@@ -294,13 +294,18 @@ def docker_counter(action: str) -> int:
         raise RuntimeError("Synthetic retriever counter was not an integer") from error
 
 
-def run_flow(api: LangflowApi, flow_id: str, output_component: str) -> tuple[int, bytes]:
+def run_flow(
+    api: LangflowApi,
+    flow_id: str,
+    output_component: str,
+    tweaks: dict[str, dict[str, Any]] | None = None,
+) -> tuple[int, bytes]:
     payload = {
         "input_value": "synthetic integration input",
         "input_type": "text",
         "output_type": "any",
         "output_component": output_component,
-        "tweaks": {},
+        "tweaks": tweaks or {},
         "session_id": uuid.uuid4().hex,
     }
     return api.request("POST", f"/api/v1/run/{flow_id}?stream=false", payload)
@@ -372,6 +377,54 @@ def assert_case(
         "scenario": name,
         "http_status": status,
         "expected_invocations": expected_invocations,
+        "actual_invocations": actual_invocations,
+        "passed": True,
+    }
+
+
+def assert_policy_override_refused(
+    api: LangflowApi,
+    synthetic_definition: dict[str, Any],
+    guard_definition: dict[str, Any],
+    flow_ids: list[str],
+) -> dict[str, Any]:
+    flow_id, _, guard_id = create_flow(
+        api,
+        "PrefetchGuard Policy Override Refusal",
+        "SyntheticRetriever",
+        synthetic_definition,
+        "PrefetchGuardRetriever",
+        guard_definition,
+        "retriever",
+        {"test_mode": "normal"},
+        {
+            "query": "synthetic policy override probe",
+            "policy_yaml": DENY_POLICY,
+            "confidence": 0.95,
+            "resource_category": "rag_document_reference",
+            "policy_timeout_seconds": 1.0,
+            "retriever_timeout_seconds": 1.0,
+        },
+    )
+    flow_ids.append(flow_id)
+    docker_counter("reset")
+    status, body = run_flow(
+        api,
+        flow_id,
+        guard_id,
+        tweaks={guard_id: {"policy_yaml": ALLOW_POLICY}},
+    )
+    actual_invocations = docker_counter("read")
+    if status != 422 or b"TWEAKS_REFUSED" not in body or actual_invocations != 0:
+        detail = response_error_detail(body)
+        raise RuntimeError(
+            "Policy override was not refused: "
+            f"HTTP {status}, retriever calls {actual_invocations}; response={detail}"
+        )
+    return {
+        "scenario": "policy-override-refused",
+        "http_status": status,
+        "expected_invocations": 0,
         "actual_invocations": actual_invocations,
         "passed": True,
     }
@@ -487,6 +540,12 @@ def main() -> int:
                     resource_category=category,
                 )
             )
+
+        results.append(
+            assert_policy_override_refused(
+                api, synthetic_definition, guard_definition, flow_ids
+            )
+        )
 
         bypass_flow, _, bypass_output_component = create_flow(
             api,
