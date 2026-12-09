@@ -100,7 +100,7 @@ python -m unittest discover -s packages/adapters/python/langchain/tests -v
 
 ## Implementation update — 2026-12-09
 
-PR [#334](https://github.com/mojtaba-arvin/prefetchguard/pull/334) is merged. The GitHub Actions run [48256103289](https://github.com/mojtaba-arvin/prefetchguard/actions/runs/48256103289) passed on PR head `9fe8fc260002a8ef0c2fae88390ad989268ba320`, using the immutable Langflow 1.13.2 base-image digest recorded above.
+PR [#334](https://github.com/mojtaba-arvin/prefetchguard/pull/334) is merged. The PR-head GitHub Actions run [48256103289](https://github.com/mojtaba-arvin/prefetchguard/actions/runs/48256103289) and post-merge main CI run [48256539954](https://github.com/mojtaba-arvin/prefetchguard/actions/runs/48256539954) both passed. The PR run passed on head `9fe8fc260002a8ef0c2fae88390ad989268ba320`, using the immutable Langflow 1.13.2 base-image digest recorded above.
 
 The implementation is merged on main at commit `36e5e9d18b8d2f44bef8ea4bc0a3b35f8e9f7059`. The synthetic API acceptance verifies:
 
