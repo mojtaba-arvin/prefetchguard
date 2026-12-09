@@ -33,9 +33,18 @@ The shim imports the reviewed component from the installed package; do not copy 
 LANGFLOW_COMPONENTS_PATH=/app/prefetchguard_components
 ```
 
-The file should import `PrefetchGuardRetrieverComponent` from this package and expose that class to Langflow's component loader. The exact loader behavior must be validated against the pinned Langflow host image before claiming compatibility.
+The shim subclasses the installed package component so Langflow resolves the trusted class from the server-owned loader module. This loader path is validated in CI against the pinned Langflow 1.13.2 base-image digest `sha256:3c08da866809d5d9f3b6825b8aec67b5b7b6011764d2677102587fc859793f5c` in PR #334. Other releases and image digests require their own pinned integration run.
 
-Keep arbitrary flow-stored custom code disabled and retain administrator-only custom component authoring. Do not enable public custom components or execute untrusted flow exports. A server-installed reviewed component is the only supported registration path for this integration.
+Keep arbitrary flow-stored custom code disabled and retain administrator-only custom component authoring. Do not enable public custom components or execute untrusted flow exports. A server-installed reviewed component is the only supported registration path for this integration. The tested host security settings are:
+
+```sh
+LANGFLOW_ALLOW_CUSTOM_COMPONENTS=false
+LANGFLOW_CUSTOM_COMPONENT_ADMIN_ONLY=true
+LANGFLOW_ALLOW_PUBLIC_CUSTOM_COMPONENTS=false
+LANGFLOW_TWEAKS_POLICY=off
+```
+
+`LANGFLOW_TWEAKS_POLICY=off` rejects caller-supplied component tweaks, so policy YAML, confidence, resource category, and timeout settings remain server-owned. For dynamic user queries, wire a trusted input node into the component; do not expose guard settings as API tweaks.
 
 ## Component contract
 
@@ -46,7 +55,7 @@ Connect the actual retriever handle and supply:
 - candidate confidence and resource category;
 - a bounded policy-evaluation timeout.
 
-The component uses Langflow's asynchronous output method and the retriever's native ainvoke interface. It evaluates the policy locally using the canonical policy evaluator, then invokes the connected retriever itself through the existing guarded LangChain adapter. A visual predecessor node cannot authorize or bypass the invocation. The retriever timeout is enforced by the adapter, and Langflow task cancellation is propagated to the in-flight async retriever call.
+The component uses Langflow's asynchronous output method and the retriever's native ainvoke interface. It evaluates the policy locally using the canonical policy evaluator, then invokes the connected retriever itself through the existing guarded LangChain adapter. A visual predecessor node cannot authorize or bypass the invocation. The retriever timeout is enforced by the adapter, and Langflow task cancellation propagates through the in-flight async call. Cancellation propagation is covered by the framework-neutral async adapter unit suite; the pinned Langflow host integration does not claim host-triggered cancellation acceptance.
 
 | Condition | Retriever invocation count |
 |---|---:|
@@ -57,7 +66,7 @@ The component uses Langflow's asynchronous output method and the retriever's nat
 | Evaluator exception or timeout | 0 |
 | Missing retriever | 0 |
 
-Retriever exceptions are propagated after the single allowed invocation. Timeout and cancellation are propagated; they do not trigger a retry. A retriever that does not implement ainvoke is rejected before retrieval.
+Retriever exceptions are propagated after the single allowed invocation. Timeout and cancellation propagate; they do not trigger a retry. A retriever that does not implement ainvoke is rejected before retrieval. The pinned host test also proves that an API attempt to replace a deny policy with an allow policy is refused with HTTP 422 `TWEAKS_REFUSED` and zero retriever invocations.
 
 ## Synthetic policy example
 
@@ -83,7 +92,7 @@ rules:
 - The component does not log query text, document content, embeddings, metadata, credentials, or retriever results.
 - Returned documents are passed to Langflow as output data because they are the retrieval result; downstream flow nodes remain responsible for their own data handling.
 - Unit tests use synthetic values and an independent retriever invocation counter.
-- Passing package tests proves only this adapter's synthetic contract. A real pinned Langflow container flow/API test is tracked separately in [#330](https://github.com/mojtaba-arvin/prefetchguard/issues/330).
+- The pinned Langflow 1.13.2 Docker flow/API integration is implemented and merged in [#334](https://github.com/mojtaba-arvin/prefetchguard/pull/334). It validates the exact server-installed component path, API flow execution, guarded invocation matrix, tweak refusal, and bypass sentinel for the tested synthetic flow only. It does not prove all retrieval paths in arbitrary flows or other Langflow versions.
 - Live deployment qualification remains separate under [#193](https://github.com/mojtaba-arvin/prefetchguard/issues/193), after operator opt-in [#130](https://github.com/mojtaba-arvin/prefetchguard/issues/130) and authorized environment inventory [#131](https://github.com/mojtaba-arvin/prefetchguard/issues/131).
 
 ## Tests

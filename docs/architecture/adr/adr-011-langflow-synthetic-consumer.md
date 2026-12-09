@@ -45,7 +45,37 @@ An independent test-only retriever invocation counter must establish:
 | Malformed decision | 0 |
 | Evaluator exception / unavailable guard | 0 |
 
-The integration must invoke the flow through Langflow's supported API, verify component registration and execution, and fail if any assertion is violated. Cancellation, exception propagation, privacy-safe metadata, readiness, and clean container shutdown are also covered.
+The integration must invoke the flow through Langflow's supported API, verify component registration and execution, and fail if any assertion is violated. Exception propagation, privacy-safe metadata, readiness, and clean container shutdown are covered by the pinned host job. Framework-neutral async adapter tests separately cover cancellation propagation; the Langflow host job does not claim host-triggered cancellation or rollback acceptance.
+
+The API host must set `LANGFLOW_TWEAKS_POLICY=off`. A caller attempt to replace a server-owned deny policy with an allow policy through the API `tweaks` field must be rejected with HTTP 422 `TWEAKS_REFUSED` before retrieval.
+
+
+## Implementation status and pinned-host evidence — 2026-12-09
+
+The selected integration is implemented:
+
+- The optional Langflow adapter is merged in [PR #332](https://github.com/mojtaba-arvin/prefetchguard/pull/332), closing #329.
+- The real Docker/API consumer integration is merged in [PR #334](https://github.com/mojtaba-arvin/prefetchguard/pull/334), closing #330.
+- The pinned host is `langflowai/langflow:base-1.13.2@sha256:3c08da866809d5d9f3b6825b8aec67b5b7b6011764d2677102587fc859793f5c`.
+- Exact PR head tested: `9fe8fc260002a8ef0c2fae88390ad989268ba320`; GitHub Actions run: [48256103289](https://github.com/mojtaba-arvin/prefetchguard/actions/runs/48256103289).
+- The job installs the trusted component and two CI-only synthetic components as separate server-owned modules. It runs non-root, keeps public custom components disabled, restricts authoring to administrators, and sets `LANGFLOW_TWEAKS_POLICY=off`.
+- A generated superuser session and database-backed API key exist only inside the ephemeral CI container. No external model-provider key is used. Only a sanitized scenario summary is uploaded.
+
+The exact-host API matrix passed:
+
+| Scenario | HTTP result | Retriever invocations |
+|---|---:|---:|
+| Allow | 200 | 1 |
+| Deny | 500 | 0 |
+| Defer | 500 | 0 |
+| Policy timeout | 500 | 0 |
+| Malformed decision | 500 | 0 |
+| Evaluator exception | 500 | 0 |
+| Retriever exception after Allow | 500 | 1 |
+| Attempted deny-to-allow policy override through API tweaks | 422 `TWEAKS_REFUSED` | 0 |
+| Deliberate unguarded bypass sentinel | 200 | 1; independent counter detects the bypass |
+
+This evidence qualifies only the pinned image, trusted component modules, and synthetic flow. It does not prove global interception of arbitrary Langflow flows or qualify an operator deployment. #193 remains open and requires #130 and #131. Host-driven cancellation and rollback remain live-operator acceptance items; async cancellation propagation is separately covered by the framework-neutral adapter unit tests.
 
 ## Alternatives considered
 
@@ -73,8 +103,7 @@ No live outreach, access, provisioning, instrumentation, or testing is authorize
 
 ## Consequences
 
-- Add an optional Langflow integration package with isolated dependencies and tests (#329).
-- Add a Docker-based GitHub Actions consumer integration that executes a real flow against a pinned Langflow image (#330).
+- The optional Langflow adapter is implemented and merged in #332; the pinned Docker/API consumer integration is implemented and merged in #334.
 - Keep the generic conformance fixture (#183) as the fast, framework-neutral contract layer.
 - Keep host-specific operator qualification under #193, sequenced after #130 and #131.
 - Revisit the selection only if the Langflow extension contract changes materially, its integration cannot meet the fail-closed boundary, or a stronger consumer candidate is supported by concrete evidence.

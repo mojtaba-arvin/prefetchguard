@@ -1,8 +1,8 @@
 # Alternative external RAG/MCP host qualification
 
-Status: **conditional candidate; not approved for live integration**
+Status: **synthetic CI integration verified; conditional candidate, not approved for live integration**
 
-Date: 2026-12-01
+Date: 2026-12-09 (static candidate comparison retained below as 2026-12-01 evidence)
 
 Parent: #109  
 Tracking issue: #177  
@@ -16,7 +16,7 @@ The inspected AnythingLLM path was recorded as no-go in #133 because the require
 
 | Candidate | Evidence reviewed | Preliminary decision | Remaining proof |
 |---|---|---|---|
-| Langflow | Official docs describe custom Python components with typed inputs/outputs and component execution through `run()` / output methods. Flows explicitly connect component outputs to downstream inputs. | **Conditional candidate** for a controlled RAG flow, not a confirmed pass. A server-installed, operator-reviewed guarded-retriever component could own the retrieval call and refuse to invoke it on deny/defer. | Pin an exact supported release; inspect the actual operator flow; prove every retrieval path passes through the guarded component; test deny-before-retrieval with an independent invocation counter; verify failure/timeout/cancel and rollback behavior. |
+| Langflow | Official component/API docs plus merged PR #334: pinned Docker CI against Langflow 1.13.2 base-image digest. | **Synthetic host integration verified; live candidate remains conditional.** A server-installed guarded-retriever component executes through the authenticated Langflow API. | Inspect the operator's exact deployment and flow; prove every retrieval path is guarded; repeat invocation, cancellation, failure, and rollback acceptance in the operator environment. |
 | AnythingLLM | Existing no-go decision in #133 for the inspected pre-execution hook path. | No-go for the inspected path. | Reconsider only if a new version/path provides concrete pre-execution evidence. |
 | Vincio | Existing no-go prescreen in #162. | No-go for the previously inspected candidate. | Reconsider only with materially new operator and technical evidence. |
 
@@ -29,13 +29,13 @@ The inspected AnythingLLM path was recorded as no-go in #133 because the require
 
 These sources establish an extension mechanism, not that any existing deployment has a safe hook. The intended integration must be a single guarded-retriever component that performs the policy decision and only invokes the underlying retriever on an allowed decision. Merely placing a policy component earlier in a visual flow is insufficient unless all retrieval routes are structurally forced through it and tested.
 
-## Required proof before selecting Langflow
+## Required proof before live pilot
 
 1. An independently operated Langflow instance owner provides affirmative written opt-in under #130, including scope, access, synthetic workload, data handling, stop conditions, and rollback owner.
 2. Record the exact Langflow version, image digest, deployment topology, auth model, and custom-component policy.
 3. Prefer a server-installed, administrator-reviewed component template. Do not enable public execution of arbitrary flow-stored Python code. Keep custom component authoring restricted to trusted administrators.
-4. Implement a guarded retriever that owns the actual retrieval invocation. On deny, defer, timeout, malformed policy, or unavailable policy service, it must not invoke the underlying retriever.
-5. Instrument a test-only independent retriever invocation counter. Prove allowed invokes exactly once and denied/deferred/failed decisions invoke zero times.
+4. The project-owned guarded retriever and synthetic API flow are implemented and tested by #334. For a live pilot, verify that the operator's actual flow routes every retrieval invocation through the same guarded boundary.
+5. PR #334 proves the invocation contract with an independent test counter on the pinned synthetic host flow. Repeat the counter-based proof against the operator-approved flow and deployment.
 6. Enumerate every retrieval entrypoint and prove no bypass path exists. If any path cannot be covered, record no-go.
 7. Test collector unavailable/slow/error, redaction, cancellation, bounded resource use, and rollback with primary application behavior preserved.
 8. Only after these checks may #133 be superseded/replaced with a Langflow-specific integration task and #134/#135 dependencies be revised.
@@ -50,7 +50,7 @@ These sources establish an extension mechanism, not that any existing deployment
 
 ## Decision
 
-Langflow is the strongest candidate identified in this static review because it documents operator-installed custom components and explicit component-to-component execution. It is **not yet qualified**: the exact operator deployment, version, topology, and deny-before-retrieval proof are unknown. Keep #177 and #130 open. Do not start live integration until the admission and technical proof gates pass.
+Langflow remains the strongest candidate because it documents operator-installed custom components and explicit component-to-component execution. The project-owned synthetic host path is now verified by #334 on the exact pinned image. Langflow is still **not qualified for a live pilot**: the operator deployment, version, topology, and every retrieval entrypoint remain unverified. Keep #177, #130, #131, and #193 open. Do not start live integration until the admission and technical proof gates pass.
 
 
 ## Expanded public-doc candidate comparison — 2026-12-01
@@ -69,13 +69,13 @@ This is a static architecture screen, not an operator deployment test. The candi
 
 No candidate is qualified for a live independent pilot on public documentation alone. Langflow is the best static candidate for a controlled, operator-owned flow because its documented component lifecycle supports a trusted guarded-retriever component and its deployment documentation provides administrator-only custom-code controls. Flowise and Dify expose custom tool/plugin invocation paths, but the reviewed material does not prove a global interception boundary or prevention of bypass paths.
 
-For Langflow, treat **1.13.2+ only as a minimum security-configuration baseline to verify**, not as a tested compatible release or a pinned deployment. The operator must supply the exact patch version, immutable image digest, auth mode, custom-component settings, flow export, and full retrieval-entrypoint inventory. The release-specific component template must be reviewed and installed server-side; arbitrary flow-stored custom code must remain disabled. The guarded component must own the retriever invocation and fail closed before any retrieval call.
+For Langflow, the exact `langflowai/langflow:base-1.13.2` image digest `sha256:3c08da866809d5d9f3b6825b8aec67b5b7b6011764d2677102587fc859793f5c` is verified by synthetic CI. This does not imply support for other tags/digests or a live deployment. The operator must still supply the exact image digest, auth mode, custom-component settings, flow export, and full retrieval-entrypoint inventory. The release-specific component template must be reviewed and installed server-side; arbitrary flow-stored custom code and caller-supplied component tweaks must remain disabled. The guarded component must own the retriever invocation and fail closed before any retrieval call.
 
 ### What can proceed without operator access
 
 - Maintain this candidate decision record and a generic test protocol.
-- Prepare a reusable synthetic conformance fixture that records retriever invocation count.
-- Do not claim host compatibility, change #133's no-go, or schedule live #134/#135 integration until #130 admission and #131 environment identification are complete.
+- Maintain the merged synthetic Langflow integration and its pinned CI acceptance matrix.
+- Do not claim universal Langflow compatibility, global interception, or live-pilot readiness. Do not schedule live #134/#135 integration until #130 admission and #131 environment identification are complete.
 
 
 ## Synthetic guarded-retriever conformance fixture
@@ -96,3 +96,26 @@ python -m pip install -e packages/adapters/python/langchain
 python -m unittest discover -s packages/adapters/python/langchain/tests -v
 ```
 
+
+
+## Implementation update — 2026-12-09
+
+PR [#334](https://github.com/mojtaba-arvin/prefetchguard/pull/334) is merged. The GitHub Actions run [48256103289](https://github.com/mojtaba-arvin/prefetchguard/actions/runs/48256103289) passed on PR head `9fe8fc260002a8ef0c2fae88390ad989268ba320`, using the immutable Langflow 1.13.2 base-image digest recorded above.
+
+The synthetic API acceptance verifies:
+
+| Scenario | HTTP result | Independent retriever calls |
+|---|---:|---:|
+| Allow | 200 | 1 |
+| Deny | 500 | 0 |
+| Defer | 500 | 0 |
+| Policy evaluator timeout | 500 | 0 |
+| Malformed decision | 500 | 0 |
+| Evaluator exception | 500 | 0 |
+| Retriever exception after Allow | 500 | 1 |
+| Attempt to replace a deny policy through API tweaks | 422 `TWEAKS_REFUSED` | 0 |
+| Deliberate unguarded bypass sentinel | 200 | 1; detected by the independent counter |
+
+The test host uses server-installed component modules, administrator-only custom component authoring, public custom components disabled, and `LANGFLOW_TWEAKS_POLICY=off`. API credentials and the database-backed API key are generated only inside the ephemeral CI container. The artifact contains a sanitized summary, not prompts, documents, embeddings, or credentials.
+
+This verifies the pinned server-installed component and synthetic flow only. It does not prove global interception of arbitrary Langflow flows or operator deployment compatibility. #193 remains the live qualification gate after #130 and #131. Host-driven cancellation and rollback are still part of live operator qualification; the framework-neutral async adapter suite separately tests cancellation propagation.

@@ -11,9 +11,9 @@ This matrix records the package constraints currently declared and exercised in 
 | TypeScript core SDK | Node.js 22+ for CI; no runtime dependencies | TypeScript build and Node tests |
 | MCP middleware | Node.js 22+ for CI; bundled `@prefetchguard/core` runtime | Middleware tests plus clean offline local-tarball install; no live MCP server required |
 | LangChain adapter | `langchain-core>=0.3,<2` when optional Runnable integration is installed | Framework-neutral tests plus compatibility guards |
-| Langflow adapter | Optional Langflow host API; no Langflow dependency in core imports | Synthetic guarded-retriever contract tests; exact host compatibility pending the pinned Docker integration in #330 |
+| Langflow adapter | Optional Langflow host API; no Langflow dependency in core imports | Pinned Docker CI on Langflow 1.13.2 base-image digest verifies trusted component registration, authenticated API execution, guarded invocation matrix, API tweak refusal, and bypass detection. Evidence is limited to this image and synthetic flow. |
 | Dashboard | Node.js 22+ for CI; dependency-free | Node test runner |
 
-The shared decision and provenance contracts are versioned independently under `schemas/`. The decision record contract is JSON Schema 2020-12 version 1.0.0. Adapter tests use fake retrievers/handlers; they do not prove compatibility with every host framework release or transport.
+The shared decision and provenance contracts are versioned independently under `schemas/`. The decision record contract is JSON Schema 2020-12 version 1.0.0. Framework-neutral adapter tests use fake retrievers/handlers. The Langflow row is backed by the pinned host integration, but neither layer proves compatibility with every host release, arbitrary flow topology, or operator deployment.
 
 For release support, pin exact dependency versions in lockfiles and rerun the integration workflow on the release tag. A passing test matrix is evidence for the tested runtime and dependency set only.
