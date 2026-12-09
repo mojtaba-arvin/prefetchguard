@@ -51,12 +51,8 @@ def _increment_counter() -> None:
 
 
 class _CountingRetriever(BaseRetriever):
-    fail: bool = False
-
     def _retrieve(self, query: str) -> list[Document]:
         _increment_counter()
-        if self.fail:
-            raise RuntimeError("synthetic retriever failure")
         return [
             Document(
                 page_content="synthetic-only document",
@@ -69,6 +65,12 @@ class _CountingRetriever(BaseRetriever):
 
     async def _aget_relevant_documents(self, query: str, *, run_manager: Any) -> list[Document]:
         return self._retrieve(query)
+
+
+class _FailingRetriever(_CountingRetriever):
+    def _retrieve(self, query: str) -> list[Document]:
+        _increment_counter()
+        raise RuntimeError("synthetic retriever failure")
 
 
 class SyntheticRetrieverComponent(Component):
@@ -101,7 +103,9 @@ class SyntheticRetrieverComponent(Component):
         _EVALUATOR_MODE = self.test_mode
         guard_module.evaluate_policy = _evaluation_dispatcher
         _reset_counter()
-        return _CountingRetriever(fail=self.test_mode == "retriever-error")
+        if self.test_mode == "retriever-error":
+            return _FailingRetriever()
+        return _CountingRetriever()
 
 
 class BypassProbeComponent(Component):
