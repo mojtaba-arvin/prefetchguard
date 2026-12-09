@@ -20,7 +20,6 @@ import prefetchguard_langflow.guard as guard_module
 
 _COUNTER_PATH = Path("/tmp/prefetchguard-invocations.txt")
 _COUNTER_LOCK = threading.Lock()
-_EVALUATOR_MODE = "normal"
 _REAL_EVALUATE_POLICY = guard_module.evaluate_policy
 
 
@@ -30,13 +29,17 @@ class _MalformedEvaluation:
 
 
 def _evaluation_dispatcher(policy: dict[str, Any], context: Any) -> Any:
-    if _EVALUATOR_MODE == "slow":
+    resource_category = str(getattr(context, "resource_category", ""))
+    if resource_category.endswith("_slow"):
         time.sleep(0.05)
-    elif _EVALUATOR_MODE == "malformed":
+    elif resource_category.endswith("_malformed"):
         return _MalformedEvaluation()
-    elif _EVALUATOR_MODE == "raise":
+    elif resource_category.endswith("_raise"):
         raise RuntimeError("synthetic evaluator failure")
     return _REAL_EVALUATE_POLICY(policy, context)
+
+
+guard_module.evaluate_policy = _evaluation_dispatcher
 
 
 def _reset_counter() -> None:
@@ -83,7 +86,7 @@ class SyntheticRetrieverComponent(Component):
         DropdownInput(
             name="test_mode",
             display_name="Synthetic evaluator mode",
-            options=["normal", "slow", "malformed", "raise", "retriever-error"],
+            options=["normal", "retriever-error"],
             value="normal",
             required=True,
         )
@@ -99,9 +102,6 @@ class SyntheticRetrieverComponent(Component):
     ]
 
     def build_retriever(self) -> BaseRetriever:
-        global _EVALUATOR_MODE
-        _EVALUATOR_MODE = self.test_mode
-        guard_module.evaluate_policy = _evaluation_dispatcher
         _reset_counter()
         if self.test_mode == "retriever-error":
             return _FailingRetriever()
