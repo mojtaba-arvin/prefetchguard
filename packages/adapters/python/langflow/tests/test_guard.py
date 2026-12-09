@@ -1,5 +1,6 @@
 """Synthetic tests for the optional Langflow guarded-retrieval boundary."""
 
+import asyncio
 import unittest
 
 from prefetchguard_core.decision import Candidate, Decision, PolicyContext
@@ -150,6 +151,91 @@ class LangflowGuardTests(unittest.TestCase):
                 policy_timeout_seconds=0.001,
             )
         self.assertEqual(retriever.calls, 0)
+
+    def test_async_allow_invokes_retriever_exactly_once(self):
+        class AsyncRetriever(CountingRetriever):
+            async def ainvoke(self, _query):
+                self.calls += 1
+                return self.result
+
+        async def run():
+            retriever = AsyncRetriever()
+            result = await guarded_aretrieve(
+                retriever,
+                "synthetic query",
+                ALLOW_POLICY,
+                confidence=0.95,
+                resource_category="rag_document_reference",
+            )
+            self.assertEqual(retriever.calls, 1)
+            self.assertEqual(result, retriever.result)
+
+        asyncio.run(run())
+
+    def test_async_deny_invokes_retriever_zero_times(self):
+        class AsyncRetriever(CountingRetriever):
+            async def ainvoke(self, _query):
+                self.calls += 1
+                return self.result
+
+        async def run():
+            retriever = AsyncRetriever()
+            with self.assertRaises(PolicyBlockedError):
+                await guarded_aretrieve(
+                    retriever,
+                    "synthetic query",
+                    DENY_POLICY,
+                    confidence=0.95,
+                    resource_category="rag_document_reference",
+                )
+            self.assertEqual(retriever.calls, 0)
+
+        asyncio.run(run())
+
+    def test_async_retriever_timeout_and_cancellation_propagate(self):
+        class AsyncRetriever(CountingRetriever):
+            def __init__(self):
+                super().__init__()
+                self.entered = asyncio.Event()
+                self.release = asyncio.Event()
+
+            async def ainvoke(self, _query):
+                self.calls += 1
+                self.entered.set()
+                await self.release.wait()
+                return self.result
+
+        async def run():
+            retriever = AsyncRetriever()
+            with self.assertRaises(asyncio.TimeoutError):
+                await guarded_aretrieve(
+                    retriever,
+                    "synthetic query",
+                    ALLOW_POLICY,
+                    confidence=0.95,
+                    resource_category="rag_document_reference",
+                    retriever_timeout_seconds=0.001,
+                )
+            self.assertEqual(retriever.calls, 1)
+
+            retriever = AsyncRetriever()
+            task = asyncio.create_task(
+                guarded_aretrieve(
+                    retriever,
+                    "synthetic query",
+                    ALLOW_POLICY,
+                    confidence=0.95,
+                    resource_category="rag_document_reference",
+                    retriever_timeout_seconds=1.0,
+                )
+            )
+            await retriever.entered.wait()
+            task.cancel()
+            with self.assertRaises(asyncio.CancelledError):
+                await task
+            self.assertEqual(retriever.calls, 1)
+
+        asyncio.run(run())
 
     def test_retriever_exception_is_propagated_after_one_allowed_call(self):
         class BrokenRetriever:
