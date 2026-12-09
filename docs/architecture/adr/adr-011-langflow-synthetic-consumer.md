@@ -43,7 +43,8 @@ An independent test-only retriever invocation counter must establish:
 | Defer | 0 |
 | Timeout | 0 |
 | Malformed decision | 0 |
-| Evaluator exception / unavailable guard | 0 |
+| Evaluator exception | 0 |
+| Unavailable guard | 0 (required fail-closed condition; not separately exercised in the pinned host matrix) |
 
 The integration must invoke the flow through Langflow's supported API, verify component registration and execution, and fail if any assertion is violated. Exception propagation, privacy-safe metadata, readiness, and clean container shutdown are covered by the pinned host job. Framework-neutral async adapter tests separately cover cancellation propagation; the Langflow host job does not claim host-triggered cancellation or rollback acceptance.
 
