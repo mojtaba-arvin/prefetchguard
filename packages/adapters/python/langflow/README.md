@@ -19,13 +19,15 @@ The `prefetchguard_langflow` package can be imported without Langflow installed.
 
 ## Trusted server-side registration
 
-Install the reviewed component source into a server-owned custom component directory, for example:
+Copy the package's trusted loader shim into a server-owned category directory in the Langflow image:
 
-```text
-/app/prefetchguard_components/prefetchguard_retriever.py
+```sh
+mkdir -p /app/prefetchguard_components/prefetchguard
+cp "$(python -c 'import pathlib, prefetchguard_langflow; print(pathlib.Path(prefetchguard_langflow.__file__).with_name("langflow_component.py"))')" \\
+  /app/prefetchguard_components/prefetchguard/prefetchguard_retriever.py
 ```
 
-The deployment image should set:
+The shim imports the reviewed component from the installed package; do not copy flow-authored source. The deployment image should set:
 
 ```sh
 LANGFLOW_COMPONENTS_PATH=/app/prefetchguard_components
