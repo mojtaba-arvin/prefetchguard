@@ -45,6 +45,30 @@ jobs:
       - name: Build Python core package
         run: for package in packages/python/prefetchguard_core packages/python/prefetchguard_policy packages/python/prefetchguard_provenance packages/python/prefetchguard_privacy; do python -m build --wheel "$package"; done
 
+  langflow-adapter:
+    name: langflow-adapter
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install local adapter packages
+        run: |
+          python -m pip install -e packages/python/prefetchguard_core
+          python -m pip install -e packages/python/prefetchguard_policy
+          python -m pip install -e packages/adapters/python/langchain
+          python -m pip install -e packages/adapters/python/langflow
+          python -m pip install "ruff==0.14.6" build
+      - name: Lint and format Langflow adapter
+        run: |
+          ruff check packages/adapters/python/langflow
+          ruff format --check packages/adapters/python/langflow
+      - name: Run Langflow adapter contract tests
+        run: python -m unittest discover -s packages/adapters/python/langflow/tests -v
+      - name: Build optional Langflow adapter package
+        run: python -m build --wheel packages/adapters/python/langflow
+
   typescript:
     name: typescript
     runs-on: ubuntu-latest
