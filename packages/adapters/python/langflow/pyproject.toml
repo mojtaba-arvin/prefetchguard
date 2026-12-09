@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "prefetchguard-langflow"
-version = "0.1.0"
+version = "1.0.1"
 description = "Optional trusted Langflow component for PrefetchGuard-governed retrieval"
 requires-python = ">=3.10"
 license = { text = "MIT" }
