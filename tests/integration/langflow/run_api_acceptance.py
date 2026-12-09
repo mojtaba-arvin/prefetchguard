@@ -215,6 +215,7 @@ def make_edge(
             "targetHandle": target_handle,
         },
         "id": f"reactflow__edge-{source_id}-{source_output_name}-{target_id}-{target_input_name}",
+        "type": "default",
         "className": "",
         "animated": False,
     }
