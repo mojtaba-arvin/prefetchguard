@@ -587,7 +587,7 @@
       },
       {
         "path": "AGENTS.md",
-        "action": "append",
+        "action": "replace",
         "status": "applied",
         "expected_sha256": "075933ada522047a248c2860b721d8ee89cd8e94147fe0463d1fe41d42da5608"
       },
