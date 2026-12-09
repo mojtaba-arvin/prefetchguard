@@ -280,7 +280,7 @@ jobs:
           image_tag="prefetchguard-langflow-ci:$GITHUB_SHA"
           base_url="http://127.0.0.1:7860"
           password="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
-          secret_key="$(python -c 'import secrets; print(secrets.token_hex(32))')"
+          secret_key="$(python -c 'from secrets import token_urlsafe; print(token_urlsafe(32))')"
           temp_dir="$(mktemp -d)"
           cleanup() {
             docker rm -f "$name" >/dev/null 2>&1 || true
@@ -297,6 +297,7 @@ jobs:
             -e LANGFLOW_SAVE_DB_IN_CONFIG_DIR=true \
             -e LANGFLOW_WORKERS=1 \
             -e LANGFLOW_LOG_LEVEL=ERROR \
+            -e LANGFLOW_API_KEY_SOURCE=db \
             "$image_tag" >/dev/null
 
           ready=false
@@ -326,11 +327,41 @@ jobs:
           fi
           access_token="$(python -c 'import json,sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["access_token"])' "$temp_dir/login.json")"
 
+          key_status="$(curl -sS -o "$temp_dir/api-key.json" -w '%{http_code}' \
+            -X POST "$base_url/api/v1/api_key/" \
+            -H "Authorization: Bearer $access_token" \
+            -H 'Content-Type: application/json' \
+            -d '{"name":"prefetchguard-ci-acceptance"}')"
+          if [[ "$key_status" != "200" && "$key_status" != "201" ]]; then
+            python - "$temp_dir/api-key.json" <<'PY'
+          import json
+          import sys
+          try:
+              payload = json.load(open(sys.argv[1], encoding="utf-8"))
+          except Exception:
+              payload = {}
+          safe = {
+              key: payload.get(key)
+              for key in ("detail", "message", "error")
+              if isinstance(payload.get(key), str)
+          }
+          print("Langflow API key provisioning error:", json.dumps(safe)[:500])
+          PY
+            echo "Langflow API key creation failed with HTTP $key_status"
+            exit 1
+          fi
+          api_key="$(python -c 'import json,sys; data=json.load(open(sys.argv[1], encoding="utf-8")); print(data.get("api_key") or data.get("key") or "")' "$temp_dir/api-key.json")"
+          if [[ -z "$api_key" ]]; then
+            echo "Langflow did not return an API key."
+            exit 1
+          fi
+
           export LANGFLOW_ACCESS_TOKEN="$access_token"
+          export LANGFLOW_API_KEY="$api_key"
           export LANGFLOW_BASE_URL="$base_url"
           export LANGFLOW_CONTAINER_NAME="$name"
           export LANGFLOW_SUMMARY_PATH=tests/integration/langflow/.work/summary.json
-          unset access_token password secret_key
+          unset access_token api_key password secret_key
           python tests/integration/langflow/run_api_acceptance.py
       - uses: actions/upload-artifact@v4
         if: always()
