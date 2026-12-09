@@ -295,6 +295,7 @@ def run_flow(
     tweaks: dict[str, dict[str, Any]],
 ) -> tuple[int, bytes]:
     payload = {
+        "input_value": "synthetic integration input",
         "input_type": "text",
         "output_type": "any",
         "output_component": "",
