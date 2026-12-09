@@ -107,6 +107,18 @@ finally:
 """
 
 
+def collector_was_running(base: list[str]) -> bool:
+    """Return whether Compose reports the collector as running before restore."""
+    result = subprocess.run(
+        [*base, "ps", "--status", "running", "--services", "collector"],
+        cwd=ROOT,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    return "collector" in result.stdout.splitlines()
+
+
 def restore_backup(
     source: Path,
     compose_file: Path = DEFAULT_COMPOSE,
@@ -130,9 +142,10 @@ def restore_backup(
     token = uuid.uuid4().hex
     remote_source = "/tmp/prefetchguard-restore.sqlite3"
     base = compose_command(compose_file, env_file)
+    was_running = collector_was_running(base)
     stopped = False
     try:
-        # Set before invoking stop so start is attempted even after a partial stop failure.
+        # Set before invoking stop so a partial stop failure can be recovered.
         stopped = True
         subprocess.run([*base, "stop", "collector"], cwd=ROOT, check=True)
         result = subprocess.run(
@@ -171,7 +184,7 @@ def restore_backup(
             **remote_report,
         }
     finally:
-        if stopped:
+        if stopped and was_running:
             subprocess.run([*base, "start", "collector"], cwd=ROOT, check=True)
 
 
