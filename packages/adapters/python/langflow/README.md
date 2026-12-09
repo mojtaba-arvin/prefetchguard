@@ -46,7 +46,7 @@ Connect the actual retriever handle and supply:
 - candidate confidence and resource category;
 - a bounded policy-evaluation timeout.
 
-The component evaluates the policy locally using the canonical policy evaluator. It then invokes the connected retriever itself through the existing guarded LangChain adapter. A visual predecessor node cannot authorize or bypass the invocation.
+The component uses Langflow's asynchronous output method and the retriever's native ainvoke interface. It evaluates the policy locally using the canonical policy evaluator, then invokes the connected retriever itself through the existing guarded LangChain adapter. A visual predecessor node cannot authorize or bypass the invocation. The retriever timeout is enforced by the adapter, and Langflow task cancellation is propagated to the in-flight async retriever call.
 
 | Condition | Retriever invocation count |
 |---|---:|
@@ -57,7 +57,7 @@ The component evaluates the policy locally using the canonical policy evaluator.
 | Evaluator exception or timeout | 0 |
 | Missing retriever | 0 |
 
-Retriever exceptions are propagated after the single allowed invocation. No retry is performed by this component.
+Retriever exceptions are propagated after the single allowed invocation. Timeout and cancellation are propagated; they do not trigger a retry. A retriever that does not implement ainvoke is rejected before retrieval.
 
 ## Synthetic policy example
 
