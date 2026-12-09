@@ -18,7 +18,7 @@ from typing import Any
 
 
 BASE_URL = os.environ.get("LANGFLOW_BASE_URL", "http://127.0.0.1:7860").rstrip("/")
-API_KEY = os.environ["LANGFLOW_API_KEY"]
+ACCESS_TOKEN = os.environ["LANGFLOW_ACCESS_TOKEN"]
 CONTAINER = os.environ["LANGFLOW_CONTAINER_NAME"]
 IMAGE_REF = os.environ["LANGFLOW_IMAGE_REF"]
 ADAPTER_REVISION = os.environ["LANGFLOW_ADAPTER_REVISION"]
@@ -64,9 +64,9 @@ rules: []
 
 
 class LangflowApi:
-    def __init__(self, base_url: str, api_key: str) -> None:
+    def __init__(self, base_url: str, access_token: str) -> None:
         self.base_url = base_url
-        self.api_key = api_key
+        self.access_token = access_token
 
     def request(
         self,
@@ -74,7 +74,7 @@ class LangflowApi:
         path: str,
         payload: dict[str, Any] | None = None,
     ) -> tuple[int, bytes]:
-        headers = {"x-api-key": self.api_key}
+        headers = {"Authorization": f"Bearer {self.access_token}"}
         data = None
         if payload is not None:
             headers["Content-Type"] = "application/json"
@@ -359,7 +359,7 @@ def assert_case(
 def main() -> int:
     results: list[dict[str, Any]] = []
     flow_ids: list[str] = []
-    api = LangflowApi(BASE_URL, API_KEY)
+    api = LangflowApi(BASE_URL, ACCESS_TOKEN)
     summary: dict[str, Any] = {
         "langflow_image": IMAGE_REF,
         "adapter_revision": ADAPTER_REVISION,
