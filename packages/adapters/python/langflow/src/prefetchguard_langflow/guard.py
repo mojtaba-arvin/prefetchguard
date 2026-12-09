@@ -7,7 +7,12 @@ from typing import Any
 
 from prefetchguard_core.decision import Candidate, Decision, PolicyContext
 from prefetchguard_langchain import LangChainPrefetchAdapter
-from prefetchguard_policy import EvaluationContext, evaluate_policy_core
+from prefetchguard_policy import (
+    EvaluationContext,
+    canonical_policy_sha256,
+    evaluate_policy,
+    parse_policy,
+)
 
 
 def guarded_invoke(
@@ -54,13 +59,18 @@ def guarded_retrieve(
     policy_timeout_seconds: float = 1.0,
 ) -> Any:
     """Evaluate a supplied policy locally, then guard the real retriever call."""
-    from prefetchguard_core.decision import Candidate
-
+    if not isinstance(policy_yaml, str) or len(policy_yaml) > 65_536:
+        raise ValueError("policy_yaml must be a string no larger than 64 KiB")
+    normalized_policy = parse_policy(policy_yaml)
     evaluation_context = EvaluationContext(
         confidence=confidence,
         resource_category=resource_category,
     )
-    decision, policy_context = evaluate_policy_core(policy_yaml, evaluation_context)
+    policy_context = PolicyContext(
+        normalized_policy["policyId"],
+        normalized_policy["version"],
+        canonical_policy_sha256(normalized_policy),
+    )
     candidate = Candidate(
         candidate_id=candidate_id,
         predictor_name=predictor_name,
@@ -73,6 +83,8 @@ def guarded_retrieve(
         query,
         candidate,
         policy_context,
-        lambda _candidate, _policy_context: decision,
+        lambda _candidate, _policy_context: evaluate_policy(
+            normalized_policy, evaluation_context
+        ).to_core_types()[0],
         policy_timeout_seconds=policy_timeout_seconds,
     )
