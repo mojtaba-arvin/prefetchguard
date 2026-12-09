@@ -1,6 +1,5 @@
 """Synthetic tests for the optional Langflow guarded-retrieval boundary."""
 
-import asyncio
 import unittest
 
 from prefetchguard_core.decision import Candidate, Decision, PolicyContext
