@@ -38,7 +38,7 @@ These sources establish an extension mechanism, not that any existing deployment
 5. PR #334 proves the invocation contract with an independent test counter on the pinned synthetic host flow. Repeat the counter-based proof against the operator-approved flow and deployment.
 6. Enumerate every retrieval entrypoint and prove no bypass path exists. If any path cannot be covered, record no-go.
 7. Test collector unavailable/slow/error, redaction, cancellation, bounded resource use, and rollback with primary application behavior preserved.
-8. Only after these checks may #133 be superseded/replaced with a Langflow-specific integration task and #134/#135 dependencies be revised.
+8. Only after these checks may the live pilot work under #134/#135 be started or revised and #177 be resolved. Retain #133 as the historical no-go for the inspected AnythingLLM path.
 
 ## Safety and evidence rules
 
@@ -102,7 +102,7 @@ python -m unittest discover -s packages/adapters/python/langchain/tests -v
 
 PR [#334](https://github.com/mojtaba-arvin/prefetchguard/pull/334) is merged. The GitHub Actions run [48256103289](https://github.com/mojtaba-arvin/prefetchguard/actions/runs/48256103289) passed on PR head `9fe8fc260002a8ef0c2fae88390ad989268ba320`, using the immutable Langflow 1.13.2 base-image digest recorded above.
 
-The synthetic API acceptance verifies:
+The implementation is merged on main at commit `36e5e9d18b8d2f44bef8ea4bc0a3b35f8e9f7059`. The synthetic API acceptance verifies:
 
 | Scenario | HTTP result | Independent retriever calls |
 |---|---:|---:|
