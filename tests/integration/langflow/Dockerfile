@@ -16,10 +16,12 @@ RUN mkdir -p /app/langflow /app/prefetchguard_components/prefetchguard \
     && chown -R 1000:0 /app/langflow /app/prefetchguard_components
 COPY --chown=1000:0 packages/adapters/python/langflow/src/prefetchguard_langflow/langflow_component.py \
     /app/prefetchguard_components/prefetchguard/prefetchguard_retriever.py
-COPY --chown=1000:0 tests/integration/langflow/synthetic_components.py \
-    /app/prefetchguard_components/prefetchguard/synthetic_components.py
+COPY --chown=1000:0 tests/integration/langflow/synthetic_retriever.py \
+    /app/prefetchguard_components/prefetchguard/synthetic_retriever.py
+COPY --chown=1000:0 tests/integration/langflow/synthetic_bypass_probe.py \
+    /app/prefetchguard_components/prefetchguard/synthetic_bypass_probe.py
 RUN chmod -R a+rX /app/prefetchguard_components \
-    && PYTHONPATH=/app/prefetchguard_components/prefetchguard python -c 'import prefetchguard_retriever, synthetic_components'
+    && PYTHONPATH=/app/prefetchguard_components/prefetchguard python -c 'import prefetchguard_retriever, synthetic_retriever, synthetic_bypass_probe'
 
 ENV LANGFLOW_COMPONENTS_PATH=/app/prefetchguard_components
 ENV LANGFLOW_ALLOW_CUSTOM_COMPONENTS=false
