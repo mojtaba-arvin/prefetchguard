@@ -1,0 +1,78 @@
+"""Fail-closed retrieval boundary shared by the Langflow component and tests."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from typing import Any
+
+from prefetchguard_core.decision import Candidate, Decision, PolicyContext
+from prefetchguard_langchain import LangChainPrefetchAdapter
+from prefetchguard_policy import EvaluationContext, evaluate_policy_core
+
+
+def guarded_invoke(
+    retriever: Any,
+    query: Any,
+    candidate: Candidate,
+    policy_context: PolicyContext,
+    policy_evaluator: Callable[[Candidate, PolicyContext], Decision],
+    *,
+    policy_timeout_seconds: float = 1.0,
+) -> Any:
+    """Invoke the supplied retriever exactly once, and only after an Allow.
+
+    The retriever callback is deliberately created here rather than supplied
+    by a preceding visual flow node. Deny, Defer, evaluator errors, malformed
+    decisions, timeout, and missing retrievers all fail before retrieval.
+    """
+    invoke = getattr(retriever, "invoke", None)
+    if not callable(invoke):
+        raise TypeError("retriever must expose a callable invoke method")
+
+    adapter = LangChainPrefetchAdapter(
+        retriever,
+        policy_evaluator,
+        policy_timeout_seconds=policy_timeout_seconds,
+    )
+    return adapter.invoke(
+        candidate,
+        policy_context,
+        lambda: invoke(query),
+    )
+
+
+def guarded_retrieve(
+    retriever: Any,
+    query: Any,
+    policy_yaml: str,
+    *,
+    confidence: float,
+    resource_category: str,
+    candidate_id: str = "langflow-prefetch-candidate",
+    predictor_name: str = "langflow",
+    predictor_version: str = "0.1.0",
+    policy_timeout_seconds: float = 1.0,
+) -> Any:
+    """Evaluate a supplied policy locally, then guard the real retriever call."""
+    from prefetchguard_core.decision import Candidate
+
+    evaluation_context = EvaluationContext(
+        confidence=confidence,
+        resource_category=resource_category,
+    )
+    decision, policy_context = evaluate_policy_core(policy_yaml, evaluation_context)
+    candidate = Candidate(
+        candidate_id=candidate_id,
+        predictor_name=predictor_name,
+        predictor_version=predictor_version,
+        resource_category=resource_category,
+        confidence=confidence,
+    )
+    return guarded_invoke(
+        retriever,
+        query,
+        candidate,
+        policy_context,
+        lambda _candidate, _policy_context: decision,
+        policy_timeout_seconds=policy_timeout_seconds,
+    )
