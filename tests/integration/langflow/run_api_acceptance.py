@@ -444,7 +444,6 @@ def main() -> int:
         bypass_status, _ = run_flow(
             api,
             bypass_flow,
-            bypass_id,
             {bypass_retriever_id: {"test_mode": "normal"}},
         )
         bypass_count = docker_counter("read")
