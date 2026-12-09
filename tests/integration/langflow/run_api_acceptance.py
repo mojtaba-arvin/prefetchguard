@@ -1,5 +1,6 @@
 """Authenticated, privacy-safe synthetic Langflow API acceptance runner."""
 
+# isort: off
 from __future__ import annotations
 
 import copy
@@ -13,6 +14,7 @@ import urllib.request
 import uuid
 from pathlib import Path
 from typing import Any
+# isort: on
 
 
 BASE_URL = os.environ.get("LANGFLOW_BASE_URL", "http://127.0.0.1:7860").rstrip("/")
@@ -406,12 +408,44 @@ def main() -> int:
 
         scenarios = [
             ("allow", "normal", ALLOW_POLICY, 1, True, None, 1.0),
-            ("deny", "normal", DENY_POLICY, 0, False, "prefetch candidate blocked by policy", 1.0),
-            ("defer", "normal", DEFER_POLICY, 0, False, "prefetch candidate blocked by policy", 1.0),
+            (
+                "deny",
+                "normal",
+                DENY_POLICY,
+                0,
+                False,
+                "prefetch candidate blocked by policy",
+                1.0,
+            ),
+            (
+                "defer",
+                "normal",
+                DEFER_POLICY,
+                0,
+                False,
+                "prefetch candidate blocked by policy",
+                1.0,
+            ),
             ("policy-timeout", "slow", ALLOW_POLICY, 0, False, "timed out", 0.001),
             ("malformed-decision", "malformed", ALLOW_POLICY, 0, False, "Decision", 1.0),
-            ("evaluator-exception", "raise", ALLOW_POLICY, 0, False, "synthetic evaluator failure", 1.0),
-            ("retriever-exception", "retriever-error", ALLOW_POLICY, 1, False, "synthetic retriever failure", 1.0),
+            (
+                "evaluator-exception",
+                "raise",
+                ALLOW_POLICY,
+                0,
+                False,
+                "synthetic evaluator failure",
+                1.0,
+            ),
+            (
+                "retriever-exception",
+                "retriever-error",
+                ALLOW_POLICY,
+                1,
+                False,
+                "synthetic retriever failure",
+                1.0,
+            ),
         ]
         for scenario in scenarios:
             name, mode, policy, count, success, error, timeout = scenario
@@ -452,7 +486,9 @@ def main() -> int:
         )
         bypass_count = docker_counter("read")
         if not 200 <= bypass_status < 300 or bypass_count != 1:
-            raise RuntimeError("Unguarded bypass sentinel did not increment the independent counter")
+            raise RuntimeError(
+                "Unguarded bypass sentinel did not increment the independent counter"
+            )
         try:
             if bypass_count != 0:
                 raise AssertionError("guarded zero-call expectation rejected the bypass")
