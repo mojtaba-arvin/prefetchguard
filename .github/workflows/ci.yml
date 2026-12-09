@@ -295,6 +295,8 @@ jobs:
             -e LANGFLOW_SECRET_KEY="$secret_key" \
             -e LANGFLOW_CONFIG_DIR=/app/langflow \
             -e LANGFLOW_SAVE_DB_IN_CONFIG_DIR=true \
+            -e LANGFLOW_WORKERS=1 \
+            -e LANGFLOW_LOG_LEVEL=ERROR \
             "$image_tag" >/dev/null
 
           ready=false
