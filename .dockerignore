@@ -9,3 +9,7 @@
 **/dist
 **/build
 *.py[cod]
+.env
+.env.*
+*.pem
+*.key
