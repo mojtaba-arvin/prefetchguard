@@ -294,17 +294,16 @@ def docker_counter(action: str) -> int:
 def run_flow(
     api: LangflowApi,
     flow_id: str,
-    output_component: str,
     tweaks: dict[str, dict[str, Any]],
 ) -> tuple[int, bytes]:
     payload = {
-        "inputs": [],
-        "outputs": [output_component],
+        "input_type": "text",
+        "output_type": "any",
+        "output_component": "",
         "tweaks": tweaks,
-        "stream": False,
         "session_id": uuid.uuid4().hex,
     }
-    return api.request("POST", f"/api/v1/run/advanced/{flow_id}", payload)
+    return api.request("POST", f"/api/v1/run/{flow_id}?stream=false", payload)
 
 
 def assert_case(
@@ -325,7 +324,6 @@ def assert_case(
     status, body = run_flow(
         api,
         flow_id,
-        guard_id,
         {
             retriever_id: {"test_mode": mode},
             guard_id: {
@@ -464,7 +462,7 @@ def main() -> int:
                 )
             )
 
-        bypass_flow, bypass_retriever_id, bypass_id = create_flow(
+        bypass_flow, bypass_retriever_id, _ = create_flow(
             api,
             "PrefetchGuard Deliberate Bypass Sentinel",
             "SyntheticRetriever",
@@ -480,7 +478,6 @@ def main() -> int:
         bypass_status, _ = run_flow(
             api,
             bypass_flow,
-            bypass_id,
             {bypass_retriever_id: {"test_mode": "normal"}},
         )
         bypass_count = docker_counter("read")
