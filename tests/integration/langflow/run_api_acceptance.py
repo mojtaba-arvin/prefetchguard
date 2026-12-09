@@ -268,7 +268,7 @@ def create_flow(
     return flow_id, source_id, target_id
 
 
-def docker_counter(action: str, value: str | None = None) -> int:
+def docker_counter(action: str) -> int:
     if action == "reset":
         subprocess.run(
             ["docker", "exec", CONTAINER, "sh", "-c", f"printf '0' > {COUNTER_PATH}"],
@@ -292,14 +292,12 @@ def docker_counter(action: str, value: str | None = None) -> int:
 def run_flow(
     api: LangflowApi,
     flow_id: str,
-    output_component: str,
     tweaks: dict[str, dict[str, Any]],
 ) -> tuple[int, bytes]:
     payload = {
         "input_value": "synthetic integration input",
         "input_type": "text",
         "output_type": "any",
-        "output_component": output_component,
         "session_id": uuid.uuid4().hex,
         "tweaks": tweaks,
     }
@@ -324,7 +322,6 @@ def assert_case(
     status, body = run_flow(
         api,
         flow_id,
-        guard_id,
         {
             retriever_id: {"test_mode": mode},
             guard_id: {
