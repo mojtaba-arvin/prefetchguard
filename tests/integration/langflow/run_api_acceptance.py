@@ -24,10 +24,12 @@ IMAGE_REF = os.environ["LANGFLOW_IMAGE_REF"]
 ADAPTER_REVISION = os.environ["LANGFLOW_ADAPTER_REVISION"]
 CHECKOUT_SHA = os.environ["LANGFLOW_CI_CHECKOUT_SHA"]
 COUNTER_PATH = "/tmp/prefetchguard-invocations.txt"
-SUMMARY_PATH = Path(os.environ.get(
-    "LANGFLOW_SUMMARY_PATH",
-    "tests/integration/langflow/.work/summary.json",
-))
+SUMMARY_PATH = Path(
+    os.environ.get(
+        "LANGFLOW_SUMMARY_PATH",
+        "tests/integration/langflow/.work/summary.json",
+    )
+)
 
 ALLOW_POLICY = """schemaVersion: "1.0.0"
 policyId: langflow-api-allow
@@ -182,7 +184,8 @@ def make_edge(
 ) -> dict[str, Any]:
     source_output = next(
         (
-            item for item in source_definition.get("outputs", [])
+            item
+            for item in source_definition.get("outputs", [])
             if item.get("name") == source_output_name
         ),
         None,
@@ -236,12 +239,8 @@ def create_flow(
 ) -> tuple[str, str, str]:
     source_id = f"{source_name}-{uuid.uuid4().hex[:8]}"
     target_id = f"{target_name}-{uuid.uuid4().hex[:8]}"
-    source_node = make_node(
-        source_name, source_definition, source_id, (0, 0), source_values
-    )
-    target_node = make_node(
-        target_name, target_definition, target_id, (560, 0), target_values
-    )
+    source_node = make_node(source_name, source_definition, source_id, (0, 0), source_values)
+    target_node = make_node(target_name, target_definition, target_id, (560, 0), target_values)
     source_output_name = source_definition["outputs"][0]["name"]
     edge = make_edge(
         source_id,
