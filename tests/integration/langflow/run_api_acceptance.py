@@ -300,6 +300,7 @@ def run_flow(api: LangflowApi, flow_id: str) -> tuple[int, bytes]:
     }
     return api.request("POST", f"/api/v1/run/{flow_id}?stream=false", payload)
 
+
 def assert_case(
     api: LangflowApi,
     synthetic_definition: dict[str, Any],
@@ -353,6 +354,7 @@ def assert_case(
         "actual_invocations": actual_invocations,
         "passed": True,
     }
+
 
 def main() -> int:
     results: list[dict[str, Any]] = []
@@ -490,6 +492,7 @@ def main() -> int:
             encoding="utf-8",
         )
         print(json.dumps(summary, indent=2, sort_keys=True))
+
 
 if __name__ == "__main__":
     try:
