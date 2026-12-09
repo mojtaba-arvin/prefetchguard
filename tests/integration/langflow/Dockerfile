@@ -9,6 +9,7 @@ RUN python -m pip install --no-index --find-links=/tmp/wheelhouse \
       prefetchguard-langchain==1.0.1 \
       prefetchguard-langflow==1.0.1 \
     && python -m pip check \
+    && python -c 'import langchain_core; from prefetchguard_langflow.component import PrefetchGuardRetrieverComponent' \
     && rm -rf /tmp/wheelhouse
 
 RUN mkdir -p /app/langflow /app/prefetchguard_components/prefetchguard \
@@ -17,7 +18,8 @@ COPY --chown=1000:0 packages/adapters/python/langflow/src/prefetchguard_langflow
     /app/prefetchguard_components/prefetchguard/prefetchguard_retriever.py
 COPY --chown=1000:0 tests/integration/langflow/synthetic_components.py \
     /app/prefetchguard_components/prefetchguard/synthetic_components.py
-RUN chmod -R a+rX /app/prefetchguard_components
+RUN chmod -R a+rX /app/prefetchguard_components \
+    && PYTHONPATH=/app/prefetchguard_components/prefetchguard python -c 'import prefetchguard_retriever, synthetic_components'
 
 ENV LANGFLOW_COMPONENTS_PATH=/app/prefetchguard_components
 ENV LANGFLOW_ALLOW_CUSTOM_COMPONENTS=false
