@@ -10,12 +10,14 @@ not install model-provider extensions, use vendor API keys, or call external
 LLM/vector services. The container binds only to loopback and uses a generated
 CI superuser password, secret key, and database-backed API key.
 
-The test loads the reviewed PrefetchGuard component and a CI-only synthetic
-retriever from the server-owned `LANGFLOW_COMPONENTS_PATH`. It keeps
+The test loads the reviewed PrefetchGuard component plus separate CI-only
+synthetic retriever and bypass-probe modules from the server-owned
+`LANGFLOW_COMPONENTS_PATH`. Keeping each component class in its own module
+ensures Langflow's loader resolves each output method against the right class. It keeps
 `LANGFLOW_ALLOW_CUSTOM_COMPONENTS=false`,
 `LANGFLOW_CUSTOM_COMPONENT_ADMIN_ONLY=true`, and
 `LANGFLOW_ALLOW_PUBLIC_CUSTOM_COMPONENTS=false`. The API registry must show
-both trusted server-installed components under those restrictions.
+all three server-installed components under those restrictions.
 
 The flow is created and executed through Langflow's authenticated API. A
 separate file-backed counter is incremented only inside the synthetic
