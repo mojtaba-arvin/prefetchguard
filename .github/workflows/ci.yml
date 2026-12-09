@@ -326,26 +326,11 @@ jobs:
           fi
           access_token="$(python -c 'import json,sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["access_token"])' "$temp_dir/login.json")"
 
-          key_status="$(curl -sS -o "$temp_dir/api-key.json" -w '%{http_code}' \
-            -X POST "$base_url/api/v1/api_key/" \
-            -H "Authorization: Bearer $access_token" \
-            -H 'Content-Type: application/json' \
-            -d '{"name":"prefetchguard-ci-acceptance"}')"
-          if [[ "$key_status" != "200" && "$key_status" != "201" ]]; then
-            echo "Langflow API key creation failed with HTTP $key_status"
-            exit 1
-          fi
-          api_key="$(python -c 'import json,sys; data=json.load(open(sys.argv[1], encoding="utf-8")); print(data.get("api_key") or data.get("key") or "")' "$temp_dir/api-key.json")"
-          if [[ -z "$api_key" ]]; then
-            echo "Langflow did not return an API key."
-            exit 1
-          fi
-
-          export LANGFLOW_API_KEY="$api_key"
+          export LANGFLOW_ACCESS_TOKEN="$access_token"
           export LANGFLOW_BASE_URL="$base_url"
           export LANGFLOW_CONTAINER_NAME="$name"
           export LANGFLOW_SUMMARY_PATH=tests/integration/langflow/.work/summary.json
-          unset access_token api_key password secret_key
+          unset access_token password secret_key
           python tests/integration/langflow/run_api_acceptance.py
       - uses: actions/upload-artifact@v4
         if: always()
