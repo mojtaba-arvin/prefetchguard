@@ -311,6 +311,7 @@ jobs:
             echo "Langflow did not become ready; container state: $container_state"
             exit 1
           fi
+          docker exec "$name" sh -c 'test "$LANGFLOW_ALLOW_CUSTOM_COMPONENTS" = "false" && test "$LANGFLOW_CUSTOM_COMPONENT_ADMIN_ONLY" = "true" && test "$LANGFLOW_ALLOW_PUBLIC_CUSTOM_COMPONENTS" = "false" && test -f "$LANGFLOW_COMPONENTS_PATH/prefetchguard/prefetchguard_retriever.py" && test -f "$LANGFLOW_COMPONENTS_PATH/prefetchguard/synthetic_components.py"'
 
           login_status="$(curl -sS -o "$temp_dir/login.json" -w '%{http_code}' \
             -X POST "$base_url/api/v1/login" \
