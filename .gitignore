@@ -34,3 +34,5 @@ htmlcov/
 # Generated offline deployment artifacts
 deploy/offline/bundle/
 deploy/offline/prefetchguard-offline-bundle.tar.gz
+
+tests/integration/langflow/.work/
