@@ -1,0 +1,11 @@
+.git
+**/__pycache__
+**/.ruff_cache
+**/.pytest_cache
+**/.mypy_cache
+**/node_modules
+**/.venv
+**/venv
+**/dist
+**/build
+*.py[cod]
