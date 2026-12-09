@@ -1,5 +1,6 @@
 """Server-installed synthetic components for the pinned Langflow API test only."""
 
+# isort: off
 from __future__ import annotations
 
 import threading
@@ -14,6 +15,7 @@ from lfx.io import DropdownInput, HandleInput, Output
 from lfx.schema import Data
 
 import prefetchguard_langflow.guard as guard_module
+# isort: on
 
 
 _COUNTER_PATH = Path("/tmp/prefetchguard-invocations.txt")
