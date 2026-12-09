@@ -501,11 +501,13 @@ def main() -> int:
         )
         flow_ids.append(bypass_flow)
         docker_counter("reset")
-        bypass_status, _ = run_flow(api, bypass_flow)
+        bypass_status, bypass_body = run_flow(api, bypass_flow)
         bypass_count = docker_counter("read")
         if not 200 <= bypass_status < 300 or bypass_count != 1:
+            detail = response_error_detail(bypass_body)
             raise RuntimeError(
-                "Unguarded bypass sentinel did not increment the independent counter"
+                "Unguarded bypass sentinel failed: "
+                f"HTTP {bypass_status}, retriever calls {bypass_count}; response={detail}"
             )
         try:
             if bypass_count != 0:
