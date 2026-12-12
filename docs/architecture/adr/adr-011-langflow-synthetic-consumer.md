@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-12-09
 - **Decision owner:** Repository owner
-- **Related issues:** #328, #329, #330
+- **Related issues:** #328, #329, #330, #363
 - **Related pilot tracking:** #109, #130, #131, #177, #183, #193
 
 ## Context
@@ -78,6 +78,14 @@ The exact-host API matrix passed:
 
 This evidence qualifies only the pinned image, trusted component modules, and synthetic flow. It does not prove global interception of arbitrary Langflow flows or qualify an operator deployment. #193 remains open and requires #130 and #131. Host-driven cancellation and rollback remain live-operator acceptance items; async cancellation propagation is separately covered by the framework-neutral adapter unit tests.
 
+## Self-hosted image delivery — 2026-12-12
+
+[PR #363](https://github.com/mojtaba-arvin/prefetchguard/pull/363) adds a reproducible self-hosted Langflow image under `deploy/langflow`. The Dockerfile pins the exact 1.13.2 base-image digest already used by the synthetic API acceptance, installs the four locally built PrefetchGuard wheels offline, and copies only the reviewed server-side component loader. CI builds this production image first, verifies its non-root runtime and absence of test-only components, then builds a separate test overlay containing the synthetic retriever and bypass probes.
+
+PR #363 merged at `b37cc0689d94a5272af8b966b5ca834e64527e4`. The exact PR-head required aggregate passed, including Docker/API acceptance. The post-merge roadmap reconciliation is in PR #365, merged at `e49ea908111cc2ee412c1e019a0590f7394ff747`.
+
+This completes the repository-owned adapter, pinned synthetic host integration, and reproducible self-hosted image path. It does not qualify an independently operated Langflow deployment or every possible flow topology. The independent pilot remains a separate post-completion acceptance path under #130/#131/#193; no operator opt-in, environment inventory, outreach, or live test is claimed.
+
 ## Alternatives considered
 
 - **Dify:** substantial RAG/workflow capabilities, but the reviewed public plugin/tool path does not prove that every retrieval route is forced through one policy boundary.
@@ -104,7 +112,7 @@ No live outreach, access, provisioning, instrumentation, or testing is authorize
 
 ## Consequences
 
-- The optional Langflow adapter is implemented and merged in #332; the pinned Docker/API consumer integration is implemented and merged in #334.
+- The optional Langflow adapter is implemented and merged in #332; the pinned Docker/API consumer integration is implemented and merged in #334; the reproducible self-hosted image is implemented and merged in #363.
 - Keep the generic conformance fixture (#183) as the fast, framework-neutral contract layer.
 - Keep host-specific operator qualification under #193, sequenced after #130 and #131.
 - Revisit the selection only if the Langflow extension contract changes materially, its integration cannot meet the fail-closed boundary, or a stronger consumer candidate is supported by concrete evidence.
