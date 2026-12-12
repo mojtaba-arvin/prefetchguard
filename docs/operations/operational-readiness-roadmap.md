@@ -57,7 +57,7 @@ These are eligible for implementation by repository contributors using code, fix
 - The backup command emits JSON metadata including SHA-256, byte size, page count, and SQLite user version; it uses only Python 3 standard library plus Docker Compose v2.
 - The host-side `scripts/compose/restore.py` verifies the input backup before mutation, stops only the Compose Collector service, creates and verifies a retained pre-restore snapshot, stages and checks the replacement before publication, and attempts to restore the original service state after success or failure.
 - Backup/restore tests and the Compose operator guide cover the local workflow. PRs #318, #320, and #327 passed their exact-head required checks.
-- These are local operator lifecycle helpers. They are not target-filesystem fault qualification, off-host disaster recovery, a filesystem fault test, or RPO/RTO evidence; deployment-owner recovery qualification remains #272.
+- These are local operator lifecycle helpers. They are not target-filesystem fault qualification, off-host disaster recovery, a filesystem fault test, or RPO/RTO evidence. Deployment-specific filesystem recovery testing is outside the PrefetchGuard product scope and is left to the deployment owner's storage tooling.
 
 ### R4 — Close release and image-consumption gaps
 
@@ -79,28 +79,25 @@ The remaining external responsibilities are documented in the relevant operator 
 
 **Repository-owned baseline completed:** #207 and #211 synthetic reliability increments, the merged Compose persistence/restore checks, and the exact-head OCI PR's capacity and disposable PostgreSQL fault-injection CI all provide bounded repository-owned evidence. These tests are not deployment-owner qualification.
 
-No additional synthetic workstream is opened without a demonstrated actionable regression. Deployment-owned measurements remain [#272](https://github.com/mojtaba-arvin/prefetchguard/issues/272), [#276](https://github.com/mojtaba-arvin/prefetchguard/issues/276), and [#283](https://github.com/mojtaba-arvin/prefetchguard/issues/283). Do not convert hosted-runner measurements into target-host capacity, SLA, HA, or RPO/RTO promises.
+No additional synthetic workstream is opened without a demonstrated actionable regression. Deployment-owner filesystem recovery, host capacity/soak, and managed PostgreSQL HA qualification are not PrefetchGuard product deliverables; the related Issues #272, #276, and #283 are closed as not planned. Use the storage, infrastructure, and database provider's operational tooling when those qualifications are needed. Do not convert hosted-runner measurements into target-host capacity, SLA, HA, or RPO/RTO promises.
 
 ## Work that is not unblocked by repository access alone
 
-These issues already exist and must remain gated by the real owner of the target environment. Do not create synthetic substitutes or mark them complete without target evidence.
+Only the independent Langflow/RAG pilot prerequisites remain gated by the real operator. Do not create synthetic substitutes or mark them complete without target evidence.
 
 | Existing issue | Required external input/evidence | Current boundary |
 | --- | --- | --- |
-| [#272 SQLite target-filesystem recovery](https://github.com/mojtaba-arvin/prefetchguard/issues/272) | Written authorization, exact target filesystem/host details, target-owned recovery drill and results | Not authorized / not run |
-| [#276 deployment-host capacity and soak](https://github.com/mojtaba-arvin/prefetchguard/issues/276) | Written authorization, host/resource profile, representative workload, sustained target measurements | Not authorized / not run |
-| [#283 PostgreSQL HA/fencing/PITR](https://github.com/mojtaba-arvin/prefetchguard/issues/283) | Approved topology, operator authorization, fencing and failover/PITR evidence from the target | Not authorized / not run |
 | [#130/#131 pilot consent and environment](https://github.com/mojtaba-arvin/prefetchguard/issues/130) / [#131](https://github.com/mojtaba-arvin/prefetchguard/issues/131) | Actual operator's written opt-in and completed environment inventory | No affirmative opt-in recorded |
 | [#193 exact Langflow deployment boundary](https://github.com/mojtaba-arvin/prefetchguard/issues/193) | Exact independently operated deployment and guarded-retriever evidence | Blocked on deployment-specific evidence |
 | [#109 and #134–#141 external pilot](https://github.com/mojtaba-arvin/prefetchguard/issues/109) | Authorized external RAG/MCP operator, agreed scope, deployment access controlled by that operator, raw evidence and report | No external pilot may be inferred from local demos |
 
-The production Collector profile umbrella [#189](https://github.com/mojtaba-arvin/prefetchguard/issues/189) remains open for its complete acceptance criteria. Do not reopen or duplicate its already-merged tenant, identity, retention, archive, and synthetic reliability increments. Use its current issue history as the detailed implementation/evidence ledger.
+The production Collector profile [#364](https://github.com/mojtaba-arvin/prefetchguard/issues/364) remains a deferred post-v1 workstream, separate from the current Langflow priority. Its deployment-owner filesystem, capacity/soak, and PostgreSQL HA qualification children are not planned. Do not reopen or duplicate its already-merged tenant, identity, retention, archive, and synthetic reliability increments.
 
 ## Execution order
 
-1. **Review R3/R5 only for concrete uncovered lifecycle/security gaps** — reuse the merged backup, archive, grant, Compose, dashboard, and OCI controls rather than creating duplicate work.
-2. **Keep R6 bounded** — preserve the completed synthetic baseline and CI evidence; do not turn benchmark results into host-capacity promises.
-3. **Resume external qualification only when authorized** — #272/#276/#283 and the pilot issues remain independently gated. An approved release owner must also set GHCR package visibility appropriately after the first image publication.
+1. **Prioritize the Langflow consumer path** — complete [#363](https://github.com/mojtaba-arvin/prefetchguard/issues/363), the reproducible self-hosted image, and its exact-head Docker/API acceptance.
+2. **Keep R6 bounded** — preserve the completed repository-owned synthetic baseline; use platform-native tools for deployment-owner filesystem, host-capacity, and database-HA operations.
+3. **Resume independent pilot qualification only after operator opt-in** — #130/#131/#193 remain separate admission gates. An approved release owner must also set GHCR package visibility appropriately after the first Collector image publication.
 
 ## Change control
 
