@@ -1,10 +1,10 @@
 # PrefetchGuard Langflow Integration
 
-This is an optional Langflow host integration. It adds a trusted server-side component that owns the actual retriever call and evaluates a local PrefetchGuard policy immediately before retrieval.
+This is an optional Langflow host integration. It adds a trusted server-side component that owns the actual retriever call and evaluates a local PrefetchGuard policy immediately before retrieval. For a reproducible self-hosted image, use the [Langflow deployment guide](../../../../deploy/langflow/README.md).
 
 It is not a global Langflow middleware and does not intercept other components, direct vector-store calls, custom code, or alternate retrieval paths. Every retrieval path that needs governance must be wired through this component and separately reviewed.
 
-## Install the packages
+## Development install from a source checkout
 
 Install the framework-neutral core, policy evaluator, and LangChain adapter into the Langflow host environment, then install this optional package:
 
@@ -17,7 +17,7 @@ python -m pip install -e "packages/adapters/python/langflow[langflow]"
 
 The `prefetchguard_langflow` package can be imported without Langflow installed. Only `component.py`, loaded by the Langflow host, imports the Langflow component API.
 
-## Trusted server-side registration
+## Development-only trusted server-side registration
 
 Copy the package's trusted loader shim into a server-owned category directory in the Langflow image:
 
