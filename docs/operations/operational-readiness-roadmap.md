@@ -47,14 +47,16 @@ These are eligible for implementation by repository contributors using code, fix
 
 ### R3 — Make operator lifecycle actions repeatable
 
-**Verified backup export implemented:** [#317](https://github.com/mojtaba-arvin/prefetchguard/issues/317), merged in PR #318.
+**Verified backup export implemented:** [#317](https://github.com/mojtaba-arvin/prefetchguard/issues/317), merged by [PR #318](https://github.com/mojtaba-arvin/prefetchguard/pull/318) as `bcc37620a0ffdb2ceddfc740f5bce1e2595a7b27`. Exact PR-head checks passed.
 
-**Guarded local restore implemented:** [#319](https://github.com/mojtaba-arvin/prefetchguard/issues/319), implementation in progress on its dedicated branch.
+**Guarded local restore implemented:** [#319](https://github.com/mojtaba-arvin/prefetchguard/issues/319), merged by [PR #320](https://github.com/mojtaba-arvin/prefetchguard/pull/320) as `3f63bdf0f796bcd811050456db6d9aab752da65c`. Exact PR-head checks passed.
 
-- The host-side `scripts/compose/backup.py` command uses SQLite's online backup API against the running Compose Collector, exports the temporary snapshot, verifies the exact copied file read-only with `PRAGMA integrity_check`, and atomically publishes it without overwriting an existing destination.
+**Restore lifecycle regression fixed:** [PR #327](https://github.com/mojtaba-arvin/prefetchguard/pull/327) merged as `7138b66abfdbbc82feece4ed5219006c9e234e6a`; it preserves the Collector's initial running/stopped state and fails closed if that state cannot be determined.
+
+- The host-side `scripts/compose/backup.py` command uses SQLite's online backup API against the running Compose Collector, verifies the exact copied file read-only with `PRAGMA integrity_check`, and atomically publishes it without overwriting an existing destination.
 - The backup command emits JSON metadata including SHA-256, byte size, page count, and SQLite user version; it uses only Python 3 standard library plus Docker Compose v2.
-- The proposed `scripts/compose/restore.py` verifies the exact input file before stopping the Collector, mounts it read-only into a one-off service container, creates and verifies a pre-restore snapshot in the data volume, stages and checks the replacement before publication, and attempts to restart the service on both success and failure.
-- Backup/restore unit tests and the Compose operator guide cover the local workflow. Exact-head CI is required before merge.
+- The host-side `scripts/compose/restore.py` verifies the input backup before mutation, stops only the Compose Collector service, creates and verifies a retained pre-restore snapshot, stages and checks the replacement before publication, and attempts to restore the original service state after success or failure.
+- Backup/restore tests and the Compose operator guide cover the local workflow. PRs #318, #320, and #327 passed their exact-head required checks.
 - These are local operator lifecycle helpers. They are not target-filesystem fault qualification, off-host disaster recovery, a filesystem fault test, or RPO/RTO evidence; deployment-owner recovery qualification remains #272.
 
 ### R4 — Close release and image-consumption gaps
