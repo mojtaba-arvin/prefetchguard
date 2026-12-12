@@ -30,6 +30,8 @@ Use only offline bundles produced by the repository's verified workflow for the 
 
 For an independently operated, explicitly authorized application, follow the [external pilot protocol](operations/external-pilot-protocol.md) and complete the [pilot report template](operations/external-pilot-report-template.md). Repository fixtures and local demos do not count as an external pilot. Keep application content, prompts, credentials and personal data out of evidence bundles.
 
+The latest admission assessment is recorded in the [2026-12-12 external pilot status report](operations/external-pilot-status-2026-12-12.md). It records a not-admitted outcome; it is not a completed pilot or performance report.
+
 ## Security and privacy
 
 Read the [threat model](security/threat-model.md), [security checklist](security/security-checklist.md) and [data classification guide](privacy/data-classification.md). A green CI scan is not a penetration test or certification. Deployment owners remain responsible for secrets, TLS, backup, host/network controls and vulnerability response.
