@@ -71,7 +71,7 @@ These are eligible for implementation by repository contributors using code, fix
 
 ### R5 — Operator security and data-lifecycle hardening
 
-**Existing ownership:** [#189](https://github.com/mojtaba-arvin/prefetchguard/issues/189), its completed retention/archive increments, and the merged Compose/dashboard controls. No separate implementation issue is justified by the current evidence. Reopen this area only for a specific uncovered control with an independently testable acceptance criterion; do not duplicate token, archive, retention, or container-hardening work.
+**Existing ownership:** [#364](https://github.com/mojtaba-arvin/prefetchguard/issues/364), its completed retention/archive increments, and the merged Compose/dashboard controls. No separate implementation issue is justified by the current evidence. Reopen this area only for a specific uncovered control with an independently testable acceptance criterion; do not duplicate token, archive, retention, or container-hardening work.
 
 The remaining external responsibilities are documented in the relevant operator runbooks. They are not claims of a deployed identity provider, host-level secret management, or compliance certification.
 
