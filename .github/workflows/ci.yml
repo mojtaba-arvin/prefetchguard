@@ -226,7 +226,7 @@ jobs:
             exit 0
           fi
           changed_files="$(git diff --name-only "$BASE_SHA" "$HEAD_SHA")"
-          if printf '%s\n' "$changed_files" | grep -Eq '^(packages/adapters/python/langflow/|packages/adapters/python/langchain/|packages/python/prefetchguard_(core|policy)/|tests/integration/langflow/|\.github/workflows/ci\.yml$|README\.md$|docs/compatibility\.md$|docs/pilot/alternative-host-qualification\.md$|\.dockerignore$)'; then
+          if printf '%s\n' "$changed_files" | grep -Eq '^(deploy/langflow/|packages/adapters/python/langflow/|packages/adapters/python/langchain/|packages/python/prefetchguard_(core|policy)/|tests/integration/langflow/|\.github/workflows/ci\.yml$|README\.md$|docs/compatibility\.md$|docs/pilot/alternative-host-qualification\.md$|\.dockerignore$)'; then
             echo "relevant=true" >> "$GITHUB_OUTPUT"
           else
             echo "relevant=false" >> "$GITHUB_OUTPUT"
@@ -252,8 +252,8 @@ jobs:
           python -m py_compile tests/integration/langflow/synthetic_bypass_probe.py
       - name: Build local PrefetchGuard wheels without installing them on the runner
         run: |
-          mkdir -p tests/integration/langflow/.work/wheelhouse
-          python -m pip wheel --no-deps --wheel-dir tests/integration/langflow/.work/wheelhouse \
+          mkdir -p deploy/langflow/.work/wheelhouse
+          python -m pip wheel --no-deps --wheel-dir deploy/langflow/.work/wheelhouse \
             packages/python/prefetchguard_core \
             packages/python/prefetchguard_policy \
             packages/adapters/python/langchain \
@@ -268,9 +268,14 @@ jobs:
             echo "Pulled Langflow image did not resolve to the pinned manifest digest."
             exit 1
           fi
-          image_tag="prefetchguard-langflow-ci:$GITHUB_SHA"
-          docker build --file tests/integration/langflow/Dockerfile --tag "$image_tag" .
-          docker run --rm --entrypoint python "$image_tag" -c 'import os; assert os.getuid() == 1000'
+          production_image="prefetchguard-langflow:ci"
+          test_image_tag="prefetchguard-langflow-tests:$GITHUB_SHA"
+          docker build --file deploy/langflow/Dockerfile --tag "$production_image" .
+          docker run --rm --entrypoint python "$production_image" -c 'import os; assert os.getuid() == 1000'
+          docker run --rm --entrypoint sh "$production_image" -c 'test -f "$LANGFLOW_COMPONENTS_PATH/prefetchguard/prefetchguard_retriever.py" && test ! -f "$LANGFLOW_COMPONENTS_PATH/prefetchguard/synthetic_retriever.py" && test ! -f "$LANGFLOW_COMPONENTS_PATH/prefetchguard/synthetic_bypass_probe.py"'
+          docker build --file tests/integration/langflow/Dockerfile --tag "$test_image_tag" .
+          docker run --rm --entrypoint python "$test_image_tag" -c 'import os; assert os.getuid() == 1000'
+          docker run --rm --entrypoint sh "$test_image_tag" -c 'test -f "$LANGFLOW_COMPONENTS_PATH/prefetchguard/synthetic_retriever.py" && test -f "$LANGFLOW_COMPONENTS_PATH/prefetchguard/synthetic_bypass_probe.py"'
       - name: Start authenticated Langflow and execute the real flow API
         env:
           LANGFLOW_ADAPTER_REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -278,7 +283,7 @@ jobs:
         run: |
           set -euo pipefail
           name="prefetchguard-langflow-$GITHUB_RUN_ID"
-          image_tag="prefetchguard-langflow-ci:$GITHUB_SHA"
+          image_tag="prefetchguard-langflow-tests:$GITHUB_SHA"
           base_url="http://127.0.0.1:7860"
           password="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
           secret_key="$(python -c 'from secrets import token_urlsafe; print(token_urlsafe(32))')"
