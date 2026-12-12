@@ -2,10 +2,10 @@
 
 Status: **synthetic CI integration verified; conditional candidate, not approved for live integration**
 
-Date: 2026-12-09 (static candidate comparison retained below as 2026-12-01 evidence)
+Date: 2026-12-12 (static candidate comparison retained below as 2026-12-01 evidence)
 
 Parent: #109  
-Tracking issue: #177  
+Static screen: #177 (closed as completed)  
 Operator admission gate: #130
 
 ## Why a replacement is needed
@@ -16,7 +16,7 @@ The inspected AnythingLLM path was recorded as no-go in #133 because the require
 
 | Candidate | Evidence reviewed | Preliminary decision | Remaining proof |
 |---|---|---|---|
-| Langflow | Official component/API docs plus merged PR #334: pinned Docker CI against Langflow 1.13.2 base-image digest. | **Synthetic host integration verified; live candidate remains conditional.** A server-installed guarded-retriever component executes through the authenticated Langflow API. | Inspect the operator's exact deployment and flow; prove every retrieval path is guarded; repeat invocation, cancellation, failure, and rollback acceptance in the operator environment. |
+| Langflow | Official component/API docs, PR #334 pinned Docker/API CI, and PR #363 self-hosted image build. | **Repository-owned consumer integration verified; live candidate remains conditional.** A server-installed guarded-retriever component executes through the authenticated Langflow API, and a reproducible self-hosted image installs the local PrefetchGuard wheels. | Inspect the operator's exact deployment and flow; prove every retrieval path is guarded; repeat invocation, cancellation, failure, and rollback acceptance in the operator environment. |
 | AnythingLLM | Existing no-go decision in #133 for the inspected pre-execution hook path. | No-go for the inspected path. | Reconsider only if a new version/path provides concrete pre-execution evidence. |
 | Vincio | Existing no-go prescreen in #162. | No-go for the previously inspected candidate. | Reconsider only with materially new operator and technical evidence. |
 
@@ -38,7 +38,7 @@ These sources establish an extension mechanism, not that any existing deployment
 5. PR #334 proves the invocation contract with an independent test counter on the pinned synthetic host flow. Repeat the counter-based proof against the operator-approved flow and deployment.
 6. Enumerate every retrieval entrypoint and prove no bypass path exists. If any path cannot be covered, record no-go.
 7. Test collector unavailable/slow/error, redaction, cancellation, bounded resource use, and rollback with primary application behavior preserved.
-8. Only after these checks may the live pilot work under #134/#135 be started or revised and #177 be resolved. Retain #133 as the historical no-go for the inspected AnythingLLM path.
+8. Only after these checks may the live pilot work under #134/#135 be started or revised. The static candidate screen #177 is already closed as completed; it is not a live-deployment gate. Retain #133 as the historical no-go for the inspected AnythingLLM path.
 
 ## Safety and evidence rules
 
@@ -50,7 +50,7 @@ These sources establish an extension mechanism, not that any existing deployment
 
 ## Decision
 
-Langflow remains the strongest candidate because it documents operator-installed custom components and explicit component-to-component execution. The project-owned synthetic host path is now verified by #334 on the exact pinned image. Langflow is still **not qualified for a live pilot**: the operator deployment, version, topology, and every retrieval entrypoint remain unverified. Keep #177, #130, #131, and #193 open. Do not start live integration until the admission and technical proof gates pass.
+Langflow remains the strongest candidate because it documents operator-installed custom components and explicit component-to-component execution. The project-owned synthetic host path is verified by #334, and the reproducible self-hosted image is merged in #363. Langflow is still **not qualified for an independent live pilot**: the operator deployment, version, topology, and every retrieval entrypoint remain unverified. The static screen #177 is closed as completed; #130, #131, and #193 remain separate operator/deployment acceptance records. Do not start live integration until the admission and technical proof gates pass.
 
 
 ## Expanded public-doc candidate comparison — 2026-12-01
@@ -119,3 +119,10 @@ The implementation is merged on main at commit `36e5e9d18b8d2f44bef8ea4bc0a3b35f
 The test host uses server-installed component modules, administrator-only custom component authoring, public custom components disabled, and `LANGFLOW_TWEAKS_POLICY=off`. API credentials and the database-backed API key are generated only inside the ephemeral CI container. The artifact contains a sanitized summary, not prompts, documents, embeddings, or credentials.
 
 This verifies the pinned server-installed component and synthetic flow only. It does not prove global interception of arbitrary Langflow flows or operator deployment compatibility. #193 remains the live qualification gate after #130 and #131. Host-driven cancellation and rollback are still part of live operator qualification; the framework-neutral async adapter suite separately tests cancellation propagation.
+
+
+## Self-hosted image update — 2026-12-12
+
+[PR #363](https://github.com/mojtaba-arvin/prefetchguard/pull/363) adds the reproducible `deploy/langflow` image. It builds from the exact pinned Langflow 1.13.2 base-image digest used by the synthetic API acceptance, installs the four local PrefetchGuard wheels without contacting a package registry during the image build, and includes only the reviewed server-side loader. CI derives a separate test overlay for synthetic retriever and bypass-probe modules; those modules are not shipped in the deployment image.
+
+PR #363 merged at `b37cc0689d94a5272af8b966b5ca834e64527e4`. Its exact-head CI required aggregate passed, including the Docker/API acceptance. This establishes a repository-owned build and synthetic integration path; it does not qualify an independently operated deployment or every flow topology.
