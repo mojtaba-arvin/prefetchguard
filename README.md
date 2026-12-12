@@ -26,6 +26,7 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md) before making
 - [Troubleshooting](docs/troubleshooting.md): installation, policy, adapter, collector, dashboard and benchmark diagnostics.
 - [LangChain adapter](packages/adapters/python/langchain/README.md)
 - [Langflow integration](packages/adapters/python/langflow/README.md)
+- [Self-hosted Langflow image](deploy/langflow/README.md)
 - [MCP middleware](packages/adapters/typescript/mcp/README.md)
 - [Collector API](services/collector/README.md)
 - [Read-only dashboard](apps/dashboard/README.md)
