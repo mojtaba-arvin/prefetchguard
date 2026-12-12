@@ -71,7 +71,7 @@ These are eligible for implementation by repository contributors using code, fix
 
 ### R5 — Operator security and data-lifecycle hardening
 
-**Existing ownership:** [#189](https://github.com/mojtaba-arvin/prefetchguard/issues/189), its completed retention/archive increments, and the merged Compose/dashboard controls. No separate implementation issue is justified by the current evidence. Reopen this area only for a specific uncovered control with an independently testable acceptance criterion; do not duplicate token, archive, retention, or container-hardening work.
+**Existing ownership:** the completed retention/archive increments and merged Compose/dashboard controls are preserved in the historical record of [#189](https://github.com/mojtaba-arvin/prefetchguard/issues/189). The future production Collector profile is deferred under [#364](https://github.com/mojtaba-arvin/prefetchguard/issues/364), not an active Langflow or OSS v1 dependency. No separate implementation issue is justified by the current evidence. Reopen this area only for a specific uncovered control with an independently testable acceptance criterion; do not duplicate token, archive, retention, or container-hardening work.
 
 The remaining external responsibilities are documented in the relevant operator runbooks. They are not claims of a deployed identity provider, host-level secret management, or compliance certification.
 
@@ -81,23 +81,23 @@ The remaining external responsibilities are documented in the relevant operator 
 
 No additional synthetic workstream is opened without a demonstrated actionable regression. Deployment-owner filesystem recovery, host capacity/soak, and managed PostgreSQL HA qualification are not PrefetchGuard product deliverables; the related Issues #272, #276, and #283 are closed as not planned. Use the storage, infrastructure, and database provider's operational tooling when those qualifications are needed. Do not convert hosted-runner measurements into target-host capacity, SLA, HA, or RPO/RTO promises.
 
-## Work that is not unblocked by repository access alone
+## Optional independent Langflow/RAG pilot acceptance
 
-Only the independent Langflow/RAG pilot prerequisites remain gated by the real operator. Do not create synthetic substitutes or mark them complete without target evidence.
+The repository-owned Langflow consumer implementation is complete: the optional adapter and pinned Docker/API integration are merged, and [PR #363](https://github.com/mojtaba-arvin/prefetchguard/pull/363) adds the reproducible self-hosted image. The remaining records below concern a separate independent-operator pilot, not repository-owned implementation or the OSS v1 software-completion boundary. They must not be used to hold the Langflow package/image or unrelated software work open. Do not create synthetic substitutes or mark external acceptance complete without target evidence.
 
 | Existing issue | Required external input/evidence | Current boundary |
 | --- | --- | --- |
-| [#130/#131 pilot consent and environment](https://github.com/mojtaba-arvin/prefetchguard/issues/130) / [#131](https://github.com/mojtaba-arvin/prefetchguard/issues/131) | Actual operator's written opt-in and completed environment inventory | No affirmative opt-in recorded |
-| [#193 exact Langflow deployment boundary](https://github.com/mojtaba-arvin/prefetchguard/issues/193) | Exact independently operated deployment and guarded-retriever evidence | Blocked on deployment-specific evidence |
-| [#109 and #134–#141 external pilot](https://github.com/mojtaba-arvin/prefetchguard/issues/109) | Authorized external RAG/MCP operator, agreed scope, deployment access controlled by that operator, raw evidence and report | No external pilot may be inferred from local demos |
+| [#130/#131 pilot consent and environment](https://github.com/mojtaba-arvin/prefetchguard/issues/130) / [#131](https://github.com/mojtaba-arvin/prefetchguard/issues/131) | Actual independent operator's written opt-in and completed environment inventory | Third-party/owner-controlled; no affirmative opt-in recorded |
+| [#193 exact Langflow deployment boundary](https://github.com/mojtaba-arvin/prefetchguard/issues/193) | Exact independently operated deployment and guarded-retriever evidence | Post-completion pilot acceptance; no deployment-specific evidence recorded |
+| [#109 and #134–#141 external pilot](https://github.com/mojtaba-arvin/prefetchguard/issues/109) | Authorized external RAG/MCP operator, agreed scope, deployment access controlled by that operator, raw evidence and report | Separate pilot outcome only; no external pilot may be inferred from local demos |
 
 The production Collector profile [#364](https://github.com/mojtaba-arvin/prefetchguard/issues/364) remains a deferred post-v1 workstream, separate from the current Langflow priority. Its deployment-owner filesystem, capacity/soak, and PostgreSQL HA qualification children are not planned. Do not reopen or duplicate its already-merged tenant, identity, retention, archive, and synthetic reliability increments.
 
 ## Execution order
 
-1. **Prioritize the Langflow consumer path** — complete [#363](https://github.com/mojtaba-arvin/prefetchguard/issues/363), the reproducible self-hosted image, and its exact-head Docker/API acceptance.
+1. **Langflow repository delivery — completed:** [PR #363](https://github.com/mojtaba-arvin/prefetchguard/pull/363) merged the reproducible self-hosted image; its exact-head Docker/API acceptance passed. Maintain the pinned image and rerun acceptance when the adapter, packages, or base-image digest changes.
 2. **Keep R6 bounded** — preserve the completed repository-owned synthetic baseline; use platform-native tools for deployment-owner filesystem, host-capacity, and database-HA operations.
-3. **Resume independent pilot qualification only after operator opt-in** — #130/#131/#193 remain separate admission gates. An approved release owner must also set GHCR package visibility appropriately after the first Collector image publication.
+3. **Independent pilot — optional post-completion acceptance:** proceed through #130 → #131 → #193 only if an actual independent operator opts in. This does not block repository-owned Langflow software completion. An approved release owner must also set GHCR package visibility appropriately after the first Collector image publication.
 
 ## Change control
 
