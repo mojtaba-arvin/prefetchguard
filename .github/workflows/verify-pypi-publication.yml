@@ -68,14 +68,14 @@ jobs:
           REF_NAME: ${{ github.ref_name }}
           REF_PROTECTED: ${{ github.ref_protected }}
         run: |
-          python scripts/release/verify_existing_pypi_publication.py validate-source-run \\
-            --release-tag "$RELEASE_TAG" \\
-            --source-run-id "$SOURCE_RUN_ID" \\
-            --source-run-sha "$SOURCE_RUN_SHA" \\
-            --source-request-id "$SOURCE_REQUEST_ID" \\
-            --release-source .release-source \\
-            --event-name "$EVENT_NAME" \\
-            --ref-name "$REF_NAME" \\
+          python scripts/release/verify_existing_pypi_publication.py validate-source-run \
+            --release-tag "$RELEASE_TAG" \
+            --source-run-id "$SOURCE_RUN_ID" \
+            --source-run-sha "$SOURCE_RUN_SHA" \
+            --source-request-id "$SOURCE_REQUEST_ID" \
+            --release-source .release-source \
+            --event-name "$EVENT_NAME" \
+            --ref-name "$REF_NAME" \
             --ref-protected "$REF_PROTECTED"
       - name: Download exact original distributions
         uses: actions/download-artifact@v4
@@ -86,8 +86,8 @@ jobs:
           path: dist
       - name: Verify exact PyPI artifact hashes
         run: |
-          python scripts/release/verify_existing_pypi_publication.py verify-artifacts \\
-            --release-source .release-source \\
+          python scripts/release/verify_existing_pypi_publication.py verify-artifacts \
+            --release-source .release-source \
             --dist-dir dist
       - name: Verify clean PyPI installation of prefetchguard-core
         run: |
