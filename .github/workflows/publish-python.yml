@@ -335,7 +335,7 @@ jobs:
           rm -rf "$venv"
   publish-policy:
     name: Publish prefetchguard-policy to PyPI
-    needs: [build, approve]
+    needs: build
     runs-on: ubuntu-latest
     environment:
       name: pypi-policy
