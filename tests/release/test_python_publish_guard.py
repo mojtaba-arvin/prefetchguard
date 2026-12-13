@@ -64,6 +64,16 @@ class ReleaseReferenceTests(unittest.TestCase):
                 ref_protected=False,
             )
 
+    def test_rejects_unprotected_published_release_tag(self):
+        with self.assertRaises(ValueError):
+            validate_release_ref(
+                release_tag="v1.1.1",
+                package_version="1.1.1",
+                event_name="release",
+                ref_name="v1.1.1",
+                ref_protected=False,
+            )
+
     def test_rejects_manual_dispatch_from_non_main(self):
         with self.assertRaises(ValueError):
             validate_release_ref(
