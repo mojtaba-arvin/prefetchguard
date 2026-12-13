@@ -91,9 +91,18 @@ def verify_environment(
     if not isinstance(deployment, Mapping) or deployment.get("custom_branch_policies") is not True:
         raise ValueError("custom deployment branch policies are required")
 
-    policies = {(item.get("name"), item.get("type")) for item in branch_policies}
-    if ("main", "branch") not in policies or ("v*", "tag") not in policies:
-        raise ValueError("deployment policies must include protected main and v* tags")
+    # GitHub's list deployment branch policies response currently exposes only
+    # id/name, even though create accepts an explicit branch/tag type. Validate the
+    # required patterns from the API read-back and validate types when a provider
+    # response does include them; do not require undocumented response fields.
+    policy_names = {item.get("name") for item in branch_policies}
+    if not {"main", "v*"}.issubset(policy_names):
+        raise ValueError("deployment policies must include main and v* patterns")
+    for item in branch_policies:
+        if item.get("name") == "main" and item.get("type") not in (None, "branch"):
+            raise ValueError("main deployment policy must target branches")
+        if item.get("name") == "v*" and item.get("type") not in (None, "tag"):
+            raise ValueError("v* deployment policy must target tags")
 
     if require_reviewers:
         rules = environment.get("protection_rules") or []
