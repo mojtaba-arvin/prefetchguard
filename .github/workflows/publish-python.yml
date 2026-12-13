@@ -30,11 +30,19 @@ jobs:
     outputs:
       package_version: ${{ steps.release.outputs.package_version }}
       source_sha: ${{ steps.release.outputs.source_sha }}
+      workflow_sha: ${{ steps.release.outputs.workflow_sha }}
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
+          persist-credentials: false
+      - name: Check out exact release source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name || inputs.release_tag }}
+          path: .release-source
+          fetch-depth: 1
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
@@ -62,28 +70,22 @@ jobs:
           from python_publish_guard import validate_exact_sha, validate_project_manifests, validate_release_ref
           
           release_tag = os.environ["RELEASE_TAG"]
-          checked_out_sha = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
-          validate_exact_sha(os.environ["GITHUB_SHA"], checked_out_sha)
+          workflow_sha = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+          validate_exact_sha(os.environ["GITHUB_SHA"], workflow_sha)
+          source_sha = subprocess.check_output(["git", "-C", ".release-source", "rev-parse", "HEAD"], text=True).strip()
+          tag_sha = subprocess.check_output(["git", "rev-parse", "--verify", f"refs/tags/{release_tag}^{{commit}}"], text=True).strip()
+          validate_exact_sha(tag_sha, source_sha)
           if not release_tag or release_tag.startswith("-") or "/" in release_tag:
               raise SystemExit("A valid existing release tag is required.")
           
-          result = subprocess.run(
-              ["git", "rev-parse", "--verify", f"refs/tags/{release_tag}^{{commit}}"],
-              check=False,
-              capture_output=True,
-          )
-          if result.returncode != 0:
-              raise SystemExit(f"Required existing tag {release_tag} was not found.")
-          
-          metadata = json.loads(Path("release/versions.json").read_text(encoding="utf-8"))
+          metadata = json.loads(Path(".release-source/release/versions.json").read_text(encoding="utf-8"))
           version = metadata["packageVersion"]
           projects = {
-              "prefetchguard-core": Path("packages/python/prefetchguard_core/pyproject.toml"),
-              "prefetchguard-policy": Path("packages/python/prefetchguard_policy/pyproject.toml"),
+              "prefetchguard-core": Path(".release-source/packages/python/prefetchguard_core/pyproject.toml"),
+              "prefetchguard-policy": Path(".release-source/packages/python/prefetchguard_policy/pyproject.toml"),
           }
           validate_project_manifests(projects, version)
           
-          changed = []
           release_is_draft = False
           release_is_prerelease = False
           if os.environ["EVENT_NAME"] == "workflow_dispatch":
@@ -99,10 +101,6 @@ jobs:
                   release = json.load(response)
               if release.get("draft") or release.get("prerelease"):
                   raise SystemExit("The referenced GitHub release must be published and stable.")
-              changed = subprocess.check_output(
-                  ["git", "diff", "--name-only", f"{release_tag}...HEAD"],
-                  text=True,
-              ).splitlines()
           elif os.environ["EVENT_NAME"] == "release":
               event_payload = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
               release_event = event_payload.get("release", {})
@@ -115,14 +113,15 @@ jobs:
               event_name=os.environ["EVENT_NAME"],
               ref_name=os.environ["REF_NAME"],
               ref_protected=os.environ["REF_PROTECTED"] == "true",
-              changed_paths=changed,
+              changed_paths=(),
               release_is_draft=release_is_draft,
               release_is_prerelease=release_is_prerelease,
           )
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
               output.write(f"package_version={version}\n")
-              output.write(f"source_sha={os.environ['GITHUB_SHA']}\n")
-          print(f"Validated P0 release {version} from {os.environ['GITHUB_SHA']}.")
+              output.write(f"source_sha={source_sha}\n")
+              output.write(f"workflow_sha={workflow_sha}\n")
+          print(f"Validated P0 release {version} from tag {release_tag} at source SHA {source_sha}; workflow SHA {workflow_sha}.")
           print(f"Gateway request correlation: {os.environ.get('GATEWAY_REQUEST_ID') or 'not supplied'}")
           PY
       - name: Run adversarial release guard tests
@@ -133,8 +132,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p dist/prefetchguard-core dist/prefetchguard-policy
-          python -m build --wheel --sdist --outdir dist/prefetchguard-core packages/python/prefetchguard_core
-          python -m build --wheel --sdist --outdir dist/prefetchguard-policy packages/python/prefetchguard_policy
+          python -m build --wheel --sdist --outdir dist/prefetchguard-core .release-source/packages/python/prefetchguard_core
+          python -m build --wheel --sdist --outdir dist/prefetchguard-policy .release-source/packages/python/prefetchguard_policy
           python -m twine check dist/prefetchguard-core/* dist/prefetchguard-policy/*
       - name: Install wheel and sdist artifacts in isolated environments
         env:
@@ -155,12 +154,12 @@ jobs:
               if [[ "$artifact" == *.whl ]]; then
                 if [[ "$distribution" == "prefetchguard-core" ]]; then
                   "$venv/bin/python" -m pip install "jsonschema==4.25.1"
-                  "$venv/bin/python" -m unittest discover -s packages/python/prefetchguard_core/tests -p 'test_*.py' -v
+                  "$venv/bin/python" -m unittest discover -s .release-source/packages/python/prefetchguard_core/tests -p 'test_*.py' -v
                 else
                   core_wheel="$(find dist/prefetchguard-core -maxdepth 1 -name '*.whl' -print -quit)"
                   test -n "$core_wheel"
                   "$venv/bin/python" -m pip install --no-deps "$core_wheel"
-                  "$venv/bin/python" -m unittest discover -s packages/python/prefetchguard_policy/tests -p 'test_*.py' -v
+                  "$venv/bin/python" -m unittest discover -s .release-source/packages/python/prefetchguard_policy/tests -p 'test_*.py' -v
                 fi
               fi
               "$venv/bin/python" -m pip check
@@ -190,13 +189,21 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
+      - name: Check out exact release source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.build.outputs.source_sha }}
+          path: .release-source
+          fetch-depth: 1
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Confirm release approval uses the exact workflow SHA
+      - name: Confirm release approval uses the exact workflow and source SHAs
         env:
           SOURCE_SHA: ${{ needs.build.outputs.source_sha }}
-        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA" && test "$GITHUB_SHA" = "$SOURCE_SHA"
+          WORKFLOW_SHA: ${{ needs.build.outputs.workflow_sha }}
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA" && test "$GITHUB_SHA" = "$WORKFLOW_SHA" && test "$(git -C .release-source rev-parse HEAD)" = "$SOURCE_SHA"
       - name: Require protected release-approval Environment
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -244,6 +251,13 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
+      - name: Check out exact release source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.build.outputs.source_sha }}
+          path: .release-source
+          fetch-depth: 1
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -251,10 +265,11 @@ jobs:
         with:
           name: python-distributions
           path: dist
-      - name: Confirm publication uses the exact workflow SHA
+      - name: Confirm publication uses the exact workflow and source SHAs
         env:
           SOURCE_SHA: ${{ needs.build.outputs.source_sha }}
-        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA" && test "$GITHUB_SHA" = "$SOURCE_SHA"
+          WORKFLOW_SHA: ${{ needs.build.outputs.workflow_sha }}
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA" && test "$GITHUB_SHA" = "$WORKFLOW_SHA" && test "$(git -C .release-source rev-parse HEAD)" = "$SOURCE_SHA"
       - name: Require protected PyPI OIDC Environment
         env:
           GITHUB_TOKEN: ${{ github.token }}
