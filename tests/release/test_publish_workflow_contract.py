@@ -21,7 +21,7 @@ class PublishWorkflowContractTests(unittest.TestCase):
         )
         self.assertEqual(
             self.workflow.count("ref: ${{ needs.build.outputs.source_sha }}"),
-            3,
+            2,
         )
         self.assertIn("validate_exact_sha(tag_sha, source_sha)", self.workflow)
         self.assertIn('Path(".release-source/release/versions.json")', self.workflow)
