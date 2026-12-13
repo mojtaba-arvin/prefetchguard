@@ -80,20 +80,24 @@ The Gateway mints a short-lived, least-privilege App installation token for the 
 
 ### GH-019 — Repository Environment lifecycle
 
-- Supported operations are only `rest.environments.list`, `rest.environments.get`, and `rest.environments.delete`; there is no Environment create/update operation.
+- Supported operations are typed `rest.environments.list`, `rest.environments.get`, `rest.environments.create`, `rest.environments.update`, and guarded `rest.environments.delete`.
 - List/get require Actions: read and return metadata plus visible protection configuration only. Secret and variable values are never read or returned.
+- Create/update require Actions: read and target-scoped Administration: write. Inputs are bounded reviewer, wait-timer, self-review, bypass, deployment-policy, and branch/tag-pattern fields; update additionally requires exact `updated_at`, visible-configuration SHA-256, and expected policy-name preconditions.
+- Branch/tag types are submitted explicitly. GitHub's policy-list response may expose only IDs and names; when type is omitted on read-back, report it as unverified and do not claim full verification.
 - Delete requires Actions: read, Administration: write, Deployments: read, and Contents: read on the exact target repository installation.
 - Before deletion, inspect the Environment and supply its exact `updated_at` and `config_sha256`, plus both explicit confirmations: `confirm_delete_protection_rules: true` and `confirm_delete_environment_secrets: true`.
 - Deletion removes the Environment, protection rules, deployment-branch restrictions, and all Environment secrets/variables. Never use it to remove an active approval gate; migrate and verify the replacement boundary first.
 - The Gateway scans the target default branch's `.github/workflows/` and `templates/` paths and refuses deletion if the name is referenced or the scan is incomplete. It also refuses while any Deployment records remain.
 - Verify post-delete absence with a GET returning 404. A successful DELETE response alone is not proof of success.
 
-## Optional Python/PyPI release
+## Python/PyPI Trusted Publishing
 
-- Status: `RELEASE_NOT_IMPLEMENTED` until the target-specific release workflow, independent `release-approval` Environment, protected tag rules, single-repository Release App, adversarial checks, and exact publication read-back are verified.
-- Release workflows are not part of standard task-v1 and must be installed only after explicit user authorization.
-- Qualification and approval must bind the exact current protected default-branch SHA; never move or overwrite an existing tag.
-- A template, preview, or successful qualification alone does not prove a published release.
+- The repository-owned `publish-python.yml` workflow publishes through GitHub Actions OIDC. It does not require a dedicated Release App, a PyPI API token, or an independent `release-approval` Environment.
+- Pending Publisher mapping: `prefetchguard-core` uses Environment `pypi`; `prefetchguard-policy` uses Environment `pypi-policy`. Both use workflow `publish-python.yml`.
+- Each Environment must have custom deployment policies for `main` (branch) and `v*` (tag). Do not create a reviewer gate or `release-approval` Environment.
+- A separate active tag ruleset for `v*` must prevent tag updates and deletion without blocking creation; do not add bypass actors or modify the existing default-branch ruleset.
+- The existing GitHub Release `v1.1.1` predates the publishing workflow. Dispatch that exact tag once from protected `main`; never recreate or move the tag or overwrite the existing release.
+- Verify both package publications, artifact hashes/provenance, and clean-index installation before marking release complete.
 
 
 <!-- github-agent-gateway:required-operation-routing:start -->
