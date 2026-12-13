@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: "Existing published GitHub release tag to publish (initial release: v1.1.1)"
+        description: "Existing stable GitHub release tag to publish (must match release/versions.json)"
         required: true
         type: string
       gateway_request_id:
@@ -114,7 +114,6 @@ jobs:
               event_name=os.environ["EVENT_NAME"],
               ref_name=os.environ["REF_NAME"],
               ref_protected=os.environ["REF_PROTECTED"] == "true",
-              changed_paths=(),
               release_is_draft=release_is_draft,
               release_is_prerelease=release_is_prerelease,
           )
