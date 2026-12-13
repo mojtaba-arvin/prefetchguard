@@ -178,6 +178,18 @@ class ArtifactTests(unittest.TestCase):
             self.assertTrue(any(name.endswith(".whl") for name in hashes))
             self.assertTrue(any(name.endswith(".tar.gz") for name in hashes))
 
+    def test_ignores_pypi_publish_attestation_sidecars(self):
+        with tempfile.TemporaryDirectory() as temp:
+            directory = Path(temp)
+            self._artifacts(directory)
+            (directory / "prefetchguard_core-1.1.1-py3-none-any.whl.publish.attestation").write_text("signed wheel provenance")
+            (directory / "prefetchguard_core-1.1.1.tar.gz.publish.attestation").write_text("signed sdist provenance")
+            hashes = expected_artifact_hashes(directory)
+            self.assertEqual(set(hashes), {
+                "prefetchguard_core-1.1.1-py3-none-any.whl",
+                "prefetchguard_core-1.1.1.tar.gz",
+            })
+
     def test_rejects_missing_wheel(self):
         with tempfile.TemporaryDirectory() as temp:
             directory = Path(temp)
