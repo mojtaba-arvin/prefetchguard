@@ -78,14 +78,6 @@ jobs:
           if not release_tag or release_tag.startswith("-") or "/" in release_tag:
               raise SystemExit("A valid existing release tag is required.")
           
-          result = subprocess.run(
-              ["git", "rev-parse", "--verify", f"refs/tags/{release_tag}^{{commit}}"],
-              check=False,
-              capture_output=True,
-          )
-          if result.returncode != 0:
-              raise SystemExit(f"Required existing tag {release_tag} was not found.")
-          
           metadata = json.loads(Path(".release-source/release/versions.json").read_text(encoding="utf-8"))
           version = metadata["packageVersion"]
           projects = {
@@ -109,10 +101,6 @@ jobs:
                   release = json.load(response)
               if release.get("draft") or release.get("prerelease"):
                   raise SystemExit("The referenced GitHub release must be published and stable.")
-              changed = subprocess.check_output(
-                  ["git", "diff", "--name-only", f"{release_tag}...HEAD"],
-                  text=True,
-              ).splitlines()
           elif os.environ["EVENT_NAME"] == "release":
               event_payload = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
               release_event = event_payload.get("release", {})
