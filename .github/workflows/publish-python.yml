@@ -237,7 +237,7 @@ jobs:
           import os
           import sys
           import urllib.request
-          sys.path.insert(0, "scripts/release")
+          sys.path.insert(0, ".release-guard/scripts/release")
           from python_publish_guard import verify_environment
 
           base = f"{os.environ['GITHUB_API_URL']}/repos/{os.environ['GITHUB_REPOSITORY']}/environments"
@@ -307,7 +307,7 @@ jobs:
           import os
           import sys
           import urllib.request
-          sys.path.insert(0, "scripts/release")
+          sys.path.insert(0, ".release-guard/scripts/release")
           from python_publish_guard import verify_environment
 
           base = f"{os.environ['GITHUB_API_URL']}/repos/{os.environ['GITHUB_REPOSITORY']}/environments"
@@ -338,7 +338,7 @@ jobs:
           import urllib.request
           from pathlib import Path
           
-          sys.path.insert(0, "scripts/release")
+          sys.path.insert(0, ".release-guard/scripts/release")
           from python_publish_guard import expected_artifact_hashes, should_publish
           
           name = "prefetchguard-core"
@@ -382,7 +382,7 @@ jobs:
           import urllib.request
           from pathlib import Path
           
-          sys.path.insert(0, "scripts/release")
+          sys.path.insert(0, ".release-guard/scripts/release")
           from python_publish_guard import expected_artifact_hashes, verify_published_hashes
           
           name = "prefetchguard-core"
@@ -433,7 +433,7 @@ jobs:
           import urllib.request
           from pathlib import Path
           
-          sys.path.insert(0, "scripts/release")
+          sys.path.insert(0, ".release-guard/scripts/release")
           from python_publish_guard import expected_artifact_hashes, should_publish
           
           name = "prefetchguard-policy"
@@ -477,7 +477,7 @@ jobs:
           import urllib.request
           from pathlib import Path
           
-          sys.path.insert(0, "scripts/release")
+          sys.path.insert(0, ".release-guard/scripts/release")
           from python_publish_guard import expected_artifact_hashes, verify_published_hashes
           
           name = "prefetchguard-policy"
