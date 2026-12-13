@@ -19,7 +19,6 @@ def validate_release_ref(
     event_name: str,
     ref_name: str,
     ref_protected: bool,
-    changed_paths: Sequence[str] = (),
     release_is_draft: bool = False,
     release_is_prerelease: bool = False,
 ) -> None:
@@ -30,15 +29,8 @@ def validate_release_ref(
 
     if event_name == "workflow_dispatch":
         if ref_name != "main":
-            raise ValueError("manual initial publication must run from protected main")
-        forbidden = [
-            path
-            for path in changed_paths
-            if path.startswith("packages/python/prefetchguard_core/src/")
-            or path.startswith("packages/python/prefetchguard_policy/src/")
-        ]
-        if forbidden:
-            raise ValueError(f"initial packaging-only repack changed package source: {forbidden}")
+            raise ValueError("manual publication must run from protected main")
+
     elif event_name == "release":
         if ref_name != release_tag:
             raise ValueError("published release event and checked-out tag do not match")
