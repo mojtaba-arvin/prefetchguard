@@ -90,7 +90,7 @@ Do not silently rewrite an accepted decision. Supersede it with a new ADR that l
 
 ### ADR-012: Publish Python libraries through PyPI and runtime images through GHCR
 **Record:** [ADR-012](adr/adr-012-pypi-python-distribution.md)  
-**Status:** Accepted  
+**Status:** Accepted; release authorization superseded in part by ADR-013  
 **Date:** 2026-12-13  
 **Decision owner:** Repository owner  
 **Related issue:** [#377](https://github.com/mojtaba-arvin/prefetchguard/issues/377)  
@@ -102,7 +102,7 @@ Do not silently rewrite an accepted decision. Supersede it with a new ADR that l
 - **P1:** `prefetchguard-provenance`, `prefetchguard-privacy`, `prefetchguard-langchain`, `prefetchguard-otel`, after independent build, dependency, and compatibility qualification.
 - **P2:** `prefetchguard-metrics`, `prefetchguard-audit`, `prefetchguard-alerts`, `prefetchguard-langflow`, after artifact, CLI, framework, and host compatibility qualification.
 
-**Release security:** Use GitHub Actions OIDC Trusted Publishing with short-lived credentials; do not store PyPI API tokens. Build and verify artifacts before a separate publish job. A separate `release-approval` GitHub Environment requires human reviewers and explicit protected `main`/`v*` deployment policies. The OIDC-bound `pypi` Environment has its own `main`/`v*` deployment policies and is separate from human approval. The workflow rejects an unprotected source branch/tag. The target release policy also requires a dedicated single-repository Release App; do not infer or substitute the central Gateway App. The workflow publishes only the P0 projects, refuses mismatching existing versions, and permits a retry no-op only after exact artifact filename and SHA-256 equality is verified. Adversarial release-guard tests cover wrong tags/versions, unprotected refs, non-main manual dispatch, changed P0 source, incomplete artifacts, mismatched published hashes, and missing environment protections. Publisher configuration is an owner-controlled PyPI account action and must match owner `mojtaba-arvin`, repository `prefetchguard`, workflow `publish-python.yml`, and environment `pypi`.
+**Release security:** See ADR-013 for the current exact-tag source-binding and per-project OIDC model. Use GitHub Actions OIDC Trusted Publishing with no long-lived PyPI API tokens. The `pypi` and `pypi-policy` Environments have separate protected `main`/`v*` deployment policies. No independent `release-approval` Environment or dedicated Release App is required. Gateway GH-001 dispatch and GH-014 ruleset mutation remain conditional on exact live permissions; never broaden the central App or bypass Gateway. The workflow publishes only P0 projects, refuses mismatching existing versions, and permits a retry no-op only after exact artifact filename and SHA-256 equality is verified.
 
 **Alternatives considered:** GitHub Release assets alone do not provide the standard Python package installation experience; publishing the Collector to PyPI would conflate a deployable service with an importable library; a monolithic package would force optional integrations on core users; long-lived API-token secrets increase credential exposure and rotation burden.
 
@@ -111,6 +111,18 @@ Do not silently rewrite an accepted decision. Supersede it with a new ADR that l
 **Security, privacy, and operations:** Core remains offline-capable and dependency-free. Optional extras are lazy and explicit. Build jobs have read-only repository access; only the publish job receives `id-token: write`. A successful CI build is repository-owned evidence, not proof of production deployment or external acceptance.
 
 **Validation and review triggers:** The P0 distribution workflow builds wheel and sdist artifacts on Python 3.10–3.13, validates metadata, installs each artifact into isolated environments, and runs the existing package tests. Revisit this decision if package boundaries, versioning, license, publisher trust model, or runtime distribution responsibilities change.
+
+### ADR-013: Exact-tag PyPI publication and per-project OIDC controls
+**Record:** [ADR-013](adr/adr-013-pypi-release-authorization.md)  
+**Status:** Accepted  
+**Date:** 2026-12-13  
+**Decision owner:** Repository owner  
+**Related issues:** [#377](https://github.com/mojtaba-arvin/prefetchguard/issues/377), [#391](https://github.com/mojtaba-arvin/prefetchguard/issues/391)  
+**Supersedes:** The release-source and release-authorization portions of ADR-012 only; the PyPI/GHCR distribution boundary and P0/P1/P2 tiers remain current.
+
+**Decision:** Build P0 distributions from their exact existing version tag and bind workflow/source SHAs. Use separate OIDC Environments (`pypi` and `pypi-policy`) with protected `main`/`v*` deployment policies. Do not add a separate `release-approval` Environment or dedicated Release App. Use Gateway GH-001/GH-014 only when exact live permissions authorize the operation; never broaden the central App or bypass Gateway. Preserve published versions and fail closed on artifact-hash mismatches.
+
+**Current evidence:** PyPI 1.1.1 base packages match the original uploaded artifacts and install successfully, but the published policy artifact lacks the `[core]` extra because the immutable `v1.1.1` tag predates it. A new unused patch version is tracked in #391. No protected `v*` tag ruleset was found in GH-013 inventory #4952.
 
 ## Product and technical decisions still requiring explicit resolution
 
