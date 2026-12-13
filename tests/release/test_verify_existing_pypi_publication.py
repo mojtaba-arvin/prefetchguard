@@ -9,6 +9,8 @@ from verify_existing_pypi_publication import validate_source_run
 
 class SourceRunValidationTests(unittest.TestCase):
     def setUp(self):
+        source_request_id = "prefetchguard-pypi-dispatch-v111-retry-20261213-01"
+        source_run_name = f"Publish Python distributions ({source_request_id})"
         self.run = {
             "id": 49135355618,
             "status": "completed",
@@ -17,7 +19,7 @@ class SourceRunValidationTests(unittest.TestCase):
             "head_sha": "2a81abdada7e29802f8ef516087604c6b81630e5",
             "event": "workflow_dispatch",
             "workflow_id": 452324642,
-            "name": "Publish Python distributions (prefetchguard-pypi-dispatch-v111-retry-20261213-01)",
+            "name": source_run_name,
         }
         self.jobs = [
             {
