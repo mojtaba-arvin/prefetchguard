@@ -80,20 +80,20 @@ The Gateway mints a short-lived, least-privilege App installation token for the 
 
 ### GH-019 — Repository Environment lifecycle
 
-- Supported operations are only `rest.environments.list`, `rest.environments.get`, and `rest.environments.delete`; there is no Environment create/update operation.
+- Supported operations include typed `rest.environments.list`, `rest.environments.get`, `rest.environments.create`, `rest.environments.update`, and guarded `rest.environments.delete`; consult the live Gateway operation registry for the current contract.
 - List/get require Actions: read and return metadata plus visible protection configuration only. Secret and variable values are never read or returned.
-- Delete requires Actions: read, Administration: write, Deployments: read, and Contents: read on the exact target repository installation.
-- Before deletion, inspect the Environment and supply its exact `updated_at` and `config_sha256`, plus both explicit confirmations: `confirm_delete_protection_rules: true` and `confirm_delete_environment_secrets: true`.
-- Deletion removes the Environment, protection rules, deployment-branch restrictions, and all Environment secrets/variables. Never use it to remove an active approval gate; migrate and verify the replacement boundary first.
-- The Gateway scans the target default branch's `.github/workflows/` and `templates/` paths and refuses deletion if the name is referenced or the scan is incomplete. It also refuses while any Deployment records remain.
-- Verify post-delete absence with a GET returning 404. A successful DELETE response alone is not proof of success.
+- Create/update require target-scoped Administration: write and Actions: read for read-after-write. Inputs are typed and bounded; update requires the expected Environment `updated_at`, configuration SHA-256, and expected deployment-policy inventory.
+- Branch/tag deployment policy creation submits the explicit type. GitHub's list response may expose only policy `id` and `name`; when type is omitted on read-back, report it as unverified and do not claim full verification.
+- Delete requires its exact operation-specific permissions and explicit stale-state/confirmation fields. Deletion removes protection rules, deployment-branch restrictions, and all Environment secrets/variables; never use it to remove an active protection boundary without a verified replacement.
+- Verify every mutation by read-back. An accepted mutation response alone is not proof of success.
 
 ## Optional Python/PyPI release
 
-- Status: `RELEASE_NOT_IMPLEMENTED` until the target-specific release workflow, independent `release-approval` Environment, protected tag rules, single-repository Release App, adversarial checks, and exact publication read-back are verified.
-- Release workflows are not part of standard task-v1 and must be installed only after explicit user authorization.
-- Qualification and approval must bind the exact current protected default-branch SHA; never move or overwrite an existing tag.
-- A template, preview, or successful qualification alone does not prove a published release.
+- PyPI Trusted Publishing uses the GitHub Actions OIDC identity and the package's matching protected Environment. It does not require a dedicated GitHub App, a PyPI API token, or an independent human-approval Environment unless the repository owner explicitly chooses those controls.
+- For PrefetchGuard P0, the Pending Publishers map `prefetchguard-core` to `pypi` and `prefetchguard-policy` to `pypi-policy`. Both Environments must exist with custom deployment policies for protected `main` and `v*` refs; the workflow validates those policies before upload.
+- Protected version-tag rules remain required by the release guard. Never move or overwrite an existing tag or recreate an already-published release.
+- Workflow dispatch and repository-administration mutations through Gateway remain subject to the live operation registry and the exact permissions already granted to the central App installation. Do not create a dedicated Release App or broaden the central all-repository App as an assumed prerequisite or workaround.
+- A manual initial dispatch from protected `main` may be needed when the GitHub Release predates the publishing workflow. A successful build/dispatch alone does not prove publication; verify both PyPI projects, artifact hashes, provenance, and clean-index installation.
 
 
 <!-- github-agent-gateway:required-operation-routing:start -->
