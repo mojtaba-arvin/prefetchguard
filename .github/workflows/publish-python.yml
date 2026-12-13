@@ -168,9 +168,38 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  approve:
+    name: Require independent release approval
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: release-approval
+      url: https://github.com/${{ github.repository }}/releases/tag/${{ github.event.release.tag_name || inputs.release_tag }}
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Require protected release-approval Environment
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_API_URL: ${{ github.api_url }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error \
+            -H "Authorization: Bearer $GITHUB_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/environments/release-approval" > environment.json
+          jq -e '.deployment_branch_policy.custom_branch_policies == true' environment.json >/dev/null
+          curl --fail --silent --show-error \
+            -H "Authorization: Bearer $GITHUB_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/environments/release-approval/deployment-branch-policies" > policies.json
+          jq -e '.branch_policies | any(.name == "main" and .type == "branch") and any(.name == "v*" and .type == "tag")' policies.json >/dev/null
+
   publish:
     name: Publish P0 packages to PyPI
-    needs: build
+    needs: [build, approve]
     runs-on: ubuntu-latest
     environment:
       name: pypi
