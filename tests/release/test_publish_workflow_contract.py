@@ -34,7 +34,8 @@ class PublishWorkflowContractTests(unittest.TestCase):
         )
         self.assertNotIn('sys.path.insert(0, "scripts/release")', self.workflow)
         guard_check = (
-            'test "$(git -C .release-guard rev-parse HEAD)" = "$RELEASE_GUARD_SHA"'
+            'test "$(git -C .release-guard rev-parse HEAD)" = '
+            '"$RELEASE_GUARD_SHA"'
         )
         self.assertEqual(self.workflow.count(guard_check), 2)
 
