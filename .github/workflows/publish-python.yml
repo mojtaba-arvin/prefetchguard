@@ -1,0 +1,484 @@
+name: Publish Python distributions
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Existing published GitHub release tag to publish (initial release: v1.1.1)"
+        required: true
+        type: string
+      gateway_request_id:
+        description: "Gateway request correlation ID; injected by the configured Gateway. Leave blank for a manual dispatch."
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pypi-publication-${{ github.repository }}-${{ github.event.release.tag_name || inputs.release_tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build and verify P0 distributions
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      package_version: ${{ steps.release.outputs.package_version }}
+      source_sha: ${{ steps.release.outputs.source_sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate release identity
+        id: release
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.release_tag }}
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          REF_PROTECTED: ${{ github.ref_protected }}
+          REPOSITORY: ${{ github.repository }}
+          GITHUB_TOKEN: ${{ github.token }}
+          GATEWAY_REQUEST_ID: ${{ inputs.gateway_request_id || '' }}
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          import subprocess
+          import sys
+          import urllib.request
+          from pathlib import Path
+          
+          sys.path.insert(0, "scripts/release")
+          from python_publish_guard import validate_exact_sha, validate_project_manifests, validate_release_ref
+          
+          release_tag = os.environ["RELEASE_TAG"]
+          checked_out_sha = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+          validate_exact_sha(os.environ["GITHUB_SHA"], checked_out_sha)
+          if not release_tag or release_tag.startswith("-") or "/" in release_tag:
+              raise SystemExit("A valid existing release tag is required.")
+          
+          result = subprocess.run(
+              ["git", "rev-parse", "--verify", f"refs/tags/{release_tag}^{{commit}}"],
+              check=False,
+              capture_output=True,
+          )
+          if result.returncode != 0:
+              raise SystemExit(f"Required existing tag {release_tag} was not found.")
+          
+          metadata = json.loads(Path("release/versions.json").read_text(encoding="utf-8"))
+          version = metadata["packageVersion"]
+          projects = {
+              "prefetchguard-core": Path("packages/python/prefetchguard_core/pyproject.toml"),
+              "prefetchguard-policy": Path("packages/python/prefetchguard_policy/pyproject.toml"),
+          }
+          validate_project_manifests(projects, version)
+          
+          changed = []
+          release_is_draft = False
+          release_is_prerelease = False
+          if os.environ["EVENT_NAME"] == "workflow_dispatch":
+              request = urllib.request.Request(
+                  f"https://api.github.com/repos/{os.environ['REPOSITORY']}/releases/tags/{release_tag}",
+                  headers={
+                      "Accept": "application/vnd.github+json",
+                      "Authorization": f"Bearer {os.environ['GITHUB_TOKEN']}",
+                      "X-GitHub-Api-Version": "2022-11-28",
+                  },
+              )
+              with urllib.request.urlopen(request, timeout=20) as response:
+                  release = json.load(response)
+              if release.get("draft") or release.get("prerelease"):
+                  raise SystemExit("The referenced GitHub release must be published and stable.")
+              changed = subprocess.check_output(
+                  ["git", "diff", "--name-only", f"{release_tag}...HEAD"],
+                  text=True,
+              ).splitlines()
+          elif os.environ["EVENT_NAME"] == "release":
+              event_payload = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
+              release_event = event_payload.get("release", {})
+              release_is_draft = bool(release_event.get("draft"))
+              release_is_prerelease = bool(release_event.get("prerelease"))
+          
+          validate_release_ref(
+              release_tag=release_tag,
+              package_version=version,
+              event_name=os.environ["EVENT_NAME"],
+              ref_name=os.environ["REF_NAME"],
+              ref_protected=os.environ["REF_PROTECTED"] == "true",
+              changed_paths=changed,
+              release_is_draft=release_is_draft,
+              release_is_prerelease=release_is_prerelease,
+          )
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write(f"package_version={version}\n")
+              output.write(f"source_sha={os.environ['GITHUB_SHA']}\n")
+          print(f"Validated P0 release {version} from {os.environ['GITHUB_SHA']}.")
+          print(f"Gateway request correlation: {os.environ.get('GATEWAY_REQUEST_ID') or 'not supplied'}")
+          PY
+      - name: Run adversarial release guard tests
+        run: python -m unittest discover -s tests/release -p 'test_*.py' -v
+      - name: Install build and upload validation tools
+        run: python -m pip install --upgrade build twine
+      - name: Build both P0 distributions
+        run: |
+          set -euo pipefail
+          mkdir -p dist/prefetchguard-core dist/prefetchguard-policy
+          python -m build --wheel --sdist --outdir dist/prefetchguard-core packages/python/prefetchguard_core
+          python -m build --wheel --sdist --outdir dist/prefetchguard-policy packages/python/prefetchguard_policy
+          python -m twine check dist/prefetchguard-core/* dist/prefetchguard-policy/*
+      - name: Install wheel and sdist artifacts in isolated environments
+        env:
+          PACKAGE_VERSION: ${{ steps.release.outputs.package_version }}
+        run: |
+          set -euo pipefail
+          for distribution in prefetchguard-core prefetchguard-policy; do
+            for artifact in dist/"$distribution"/*.whl dist/"$distribution"/*.tar.gz; do
+              venv="$(mktemp -d)"
+              python -m venv "$venv"
+              "$venv/bin/python" -m pip install --upgrade pip
+              "$venv/bin/python" -m pip install "$artifact"
+              if [[ "$distribution" == "prefetchguard-core" ]]; then
+                "$venv/bin/python" -c "import prefetchguard_core; assert prefetchguard_core.__version__ == '$PACKAGE_VERSION'"
+              else
+                "$venv/bin/python" -c "import prefetchguard_policy; assert prefetchguard_policy.__version__ == '$PACKAGE_VERSION' and callable(prefetchguard_policy.parse_policy)"
+              fi
+              if [[ "$artifact" == *.whl ]]; then
+                if [[ "$distribution" == "prefetchguard-core" ]]; then
+                  "$venv/bin/python" -m pip install "jsonschema==4.25.1"
+                  "$venv/bin/python" -m unittest discover -s packages/python/prefetchguard_core/tests -p 'test_*.py' -v
+                else
+                  core_wheel="$(find dist/prefetchguard-core -maxdepth 1 -name '*.whl' -print -quit)"
+                  test -n "$core_wheel"
+                  "$venv/bin/python" -m pip install --no-deps "$core_wheel"
+                  "$venv/bin/python" -m unittest discover -s packages/python/prefetchguard_policy/tests -p 'test_*.py' -v
+                fi
+              fi
+              "$venv/bin/python" -m pip check
+              rm -rf "$venv"
+            done
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: python-distributions
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  approve:
+    name: Require independent release approval
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: release-approval
+      url: https://github.com/${{ github.repository }}/commit/${{ github.sha }}
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Confirm release approval uses the exact workflow SHA
+        env:
+          SOURCE_SHA: ${{ needs.build.outputs.source_sha }}
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA" && test "$GITHUB_SHA" = "$SOURCE_SHA"
+      - name: Require protected release-approval Environment
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_API_URL: ${{ github.api_url }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          import sys
+          import urllib.request
+          sys.path.insert(0, "scripts/release")
+          from python_publish_guard import verify_environment
+
+          base = f"{os.environ['GITHUB_API_URL']}/repos/{os.environ['GITHUB_REPOSITORY']}/environments"
+          headers = {
+              "Accept": "application/vnd.github+json",
+              "Authorization": f"Bearer {os.environ['GITHUB_TOKEN']}",
+              "X-GitHub-Api-Version": "2022-11-28",
+          }
+          def get_json(url):
+              request = urllib.request.Request(url, headers=headers)
+              with urllib.request.urlopen(request, timeout=20) as response:
+                  return json.load(response)
+
+          environment = get_json(f"{base}/release-approval")
+          policies = get_json(f"{base}/release-approval/deployment-branch-policies")["branch_policies"]
+          verify_environment(environment, policies, require_reviewers=True)
+          PY
+
+  publish:
+    name: Publish P0 packages to PyPI
+    needs: [build, approve]
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/prefetchguard-core/
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          name: python-distributions
+          path: dist
+      - name: Confirm publication uses the exact workflow SHA
+        env:
+          SOURCE_SHA: ${{ needs.build.outputs.source_sha }}
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA" && test "$GITHUB_SHA" = "$SOURCE_SHA"
+      - name: Require protected PyPI OIDC Environment
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_API_URL: ${{ github.api_url }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          import sys
+          import urllib.request
+          sys.path.insert(0, "scripts/release")
+          from python_publish_guard import verify_environment
+
+          base = f"{os.environ['GITHUB_API_URL']}/repos/{os.environ['GITHUB_REPOSITORY']}/environments"
+          headers = {
+              "Accept": "application/vnd.github+json",
+              "Authorization": f"Bearer {os.environ['GITHUB_TOKEN']}",
+              "X-GitHub-Api-Version": "2022-11-28",
+          }
+          def get_json(url):
+              request = urllib.request.Request(url, headers=headers)
+              with urllib.request.urlopen(request, timeout=20) as response:
+                  return json.load(response)
+
+          environment = get_json(f"{base}/pypi")
+          policies = get_json(f"{base}/pypi/deployment-branch-policies")["branch_policies"]
+          verify_environment(environment, policies, require_reviewers=False)
+          PY
+      - name: Verify core version is new or already identical
+        id: core
+        env:
+          PACKAGE_VERSION: ${{ needs.build.outputs.package_version }}
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          import sys
+          import urllib.error
+          import urllib.request
+          from pathlib import Path
+          
+          sys.path.insert(0, "scripts/release")
+          from python_publish_guard import expected_artifact_hashes, should_publish
+          
+          name = "prefetchguard-core"
+          version = os.environ["PACKAGE_VERSION"]
+          expected = expected_artifact_hashes(Path("dist") / name)
+          url = f"https://pypi.org/pypi/{name}/{version}/json"
+          published_files = None
+          try:
+              with urllib.request.urlopen(url, timeout=20) as response:
+                  published = json.load(response)
+          except urllib.error.HTTPError as error:
+              if error.code != 404:
+                  raise
+              print(f"{name} {version} is not on PyPI; upload is required.")
+          else:
+              published_files = {
+                  item["filename"]: item["digests"]["sha256"]
+                  for item in published.get("urls", [])
+              }
+          publish = should_publish(expected, published_files)
+          if not publish:
+              print(f"{name} {version} already has the exact expected artifact hashes; verified idempotent retry.")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write(f"should_publish={'true' if publish else 'false'}\n")
+          PY
+      - name: Publish prefetchguard-core
+        if: steps.core.outputs.should_publish == 'true'
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist/prefetchguard-core
+      - name: Verify prefetchguard-core on PyPI
+        env:
+          PACKAGE_VERSION: ${{ needs.build.outputs.package_version }}
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          import sys
+          import time
+          import urllib.error
+          import urllib.request
+          from pathlib import Path
+          
+          sys.path.insert(0, "scripts/release")
+          from python_publish_guard import expected_artifact_hashes, verify_published_hashes
+          
+          name = "prefetchguard-core"
+          version = os.environ["PACKAGE_VERSION"]
+          expected = expected_artifact_hashes(Path("dist") / name)
+          url = f"https://pypi.org/pypi/{name}/{version}/json"
+          for attempt in range(12):
+              try:
+                  with urllib.request.urlopen(url, timeout=20) as response:
+                      published = json.load(response)
+                  actual = {
+                      item["filename"]: item["digests"]["sha256"]
+                      for item in published.get("urls", [])
+                  }
+                  verify_published_hashes(expected, actual)
+                  print(f"Verified {name} {version}: exact wheel/sdist SHA-256 values match.")
+                  break
+              except urllib.error.HTTPError as error:
+                  if error.code != 404:
+                      raise
+              if attempt == 11:
+                  raise SystemExit(f"PyPI read-back did not become available for {name} {version}.")
+              time.sleep(5)
+          PY
+
+      - name: Verify clean PyPI installation of prefetchguard-core
+        env:
+          PACKAGE_VERSION: ${{ needs.build.outputs.package_version }}
+        run: |
+          set -euo pipefail
+          venv="$(mktemp -d)"
+          python -m venv "$venv"
+          "$venv/bin/python" -m pip install --upgrade pip
+          "$venv/bin/python" -m pip install --no-cache-dir --index-url https://pypi.org/simple "prefetchguard-core==$PACKAGE_VERSION"
+          "$venv/bin/python" -c "import prefetchguard_core; assert prefetchguard_core.__version__ == '$PACKAGE_VERSION'"
+          "$venv/bin/python" -m pip check
+          rm -rf "$venv"
+      - name: Verify policy version is new or already identical
+        id: policy
+        env:
+          PACKAGE_VERSION: ${{ needs.build.outputs.package_version }}
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          import sys
+          import urllib.error
+          import urllib.request
+          from pathlib import Path
+          
+          sys.path.insert(0, "scripts/release")
+          from python_publish_guard import expected_artifact_hashes, should_publish
+          
+          name = "prefetchguard-policy"
+          version = os.environ["PACKAGE_VERSION"]
+          expected = expected_artifact_hashes(Path("dist") / name)
+          url = f"https://pypi.org/pypi/{name}/{version}/json"
+          published_files = None
+          try:
+              with urllib.request.urlopen(url, timeout=20) as response:
+                  published = json.load(response)
+          except urllib.error.HTTPError as error:
+              if error.code != 404:
+                  raise
+              print(f"{name} {version} is not on PyPI; upload is required.")
+          else:
+              published_files = {
+                  item["filename"]: item["digests"]["sha256"]
+                  for item in published.get("urls", [])
+              }
+          publish = should_publish(expected, published_files)
+          if not publish:
+              print(f"{name} {version} already has the exact expected artifact hashes; verified idempotent retry.")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write(f"should_publish={'true' if publish else 'false'}\n")
+          PY
+      - name: Publish prefetchguard-policy
+        if: steps.policy.outputs.should_publish == 'true'
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist/prefetchguard-policy
+      - name: Verify prefetchguard-policy on PyPI
+        env:
+          PACKAGE_VERSION: ${{ needs.build.outputs.package_version }}
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          import sys
+          import time
+          import urllib.error
+          import urllib.request
+          from pathlib import Path
+          
+          sys.path.insert(0, "scripts/release")
+          from python_publish_guard import expected_artifact_hashes, verify_published_hashes
+          
+          name = "prefetchguard-policy"
+          version = os.environ["PACKAGE_VERSION"]
+          expected = expected_artifact_hashes(Path("dist") / name)
+          url = f"https://pypi.org/pypi/{name}/{version}/json"
+          for attempt in range(12):
+              try:
+                  with urllib.request.urlopen(url, timeout=20) as response:
+                      published = json.load(response)
+                  actual = {
+                      item["filename"]: item["digests"]["sha256"]
+                      for item in published.get("urls", [])
+                  }
+                  verify_published_hashes(expected, actual)
+                  print(f"Verified {name} {version}: exact wheel/sdist SHA-256 values match.")
+                  break
+              except urllib.error.HTTPError as error:
+                  if error.code != 404:
+                      raise
+              if attempt == 11:
+                  raise SystemExit(f"PyPI read-back did not become available for {name} {version}.")
+              time.sleep(5)
+          PY
+
+      - name: Verify clean PyPI installation of prefetchguard-policy
+        env:
+          PACKAGE_VERSION: ${{ needs.build.outputs.package_version }}
+        run: |
+          set -euo pipefail
+          base_venv="$(mktemp -d)"
+          python -m venv "$base_venv"
+          "$base_venv/bin/python" -m pip install --upgrade pip
+          "$base_venv/bin/python" -m pip install --no-cache-dir --index-url https://pypi.org/simple "prefetchguard-policy==$PACKAGE_VERSION"
+          "$base_venv/bin/python" -c "import prefetchguard_policy; assert prefetchguard_policy.__version__ == '$PACKAGE_VERSION'"
+          "$base_venv/bin/python" -m pip check
+          rm -rf "$base_venv"
+
+          extra_venv="$(mktemp -d)"
+          python -m venv "$extra_venv"
+          "$extra_venv/bin/python" -m pip install --upgrade pip
+          "$extra_venv/bin/python" -m pip install --no-cache-dir --index-url https://pypi.org/simple "prefetchguard-policy[core]==$PACKAGE_VERSION"
+          "$extra_venv/bin/python" -c "import prefetchguard_core, prefetchguard_policy; assert prefetchguard_policy.__version__ == '$PACKAGE_VERSION' and prefetchguard_core.__version__ == '$PACKAGE_VERSION'"
+          "$extra_venv/bin/python" -m pip check
+          rm -rf "$extra_venv"
