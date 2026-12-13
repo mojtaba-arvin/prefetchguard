@@ -65,10 +65,7 @@ def expected_artifact_hashes(directory: Path) -> dict[str, str]:
     sdists = [path for path in files if path.name.endswith(".tar.gz")]
     if len(files) != 2 or len(wheels) != 1 or len(sdists) != 1:
         raise ValueError("exactly one wheel and one source distribution are required")
-    return {
-        path.name: hashlib.sha256(path.read_bytes()).hexdigest()
-        for path in files
-    }
+    return {path.name: hashlib.sha256(path.read_bytes()).hexdigest() for path in files}
 
 
 def should_publish(expected: Mapping[str, str], published: Mapping[str, str] | None) -> bool:
@@ -101,8 +98,7 @@ def verify_environment(
     if require_reviewers:
         rules = environment.get("protection_rules") or []
         if not any(
-            rule.get("type") == "required_reviewers"
-            and bool(rule.get("reviewers"))
+            rule.get("type") == "required_reviewers" and bool(rule.get("reviewers"))
             for rule in rules
         ):
             raise ValueError("release-approval Environment requires at least one reviewer")
