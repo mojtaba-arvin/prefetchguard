@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import hashlib
-import tomllib
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
@@ -50,6 +49,8 @@ def validate_release_ref(
 
 
 def validate_project_manifests(manifests: Mapping[str, Path], version: str) -> None:
+    import tomllib
+
     for distribution, manifest in manifests.items():
         project = tomllib.loads(Path(manifest).read_text(encoding="utf-8")).get("project", {})
         if project.get("name") != distribution or project.get("version") != version:
