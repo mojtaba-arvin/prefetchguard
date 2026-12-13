@@ -39,6 +39,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Validate protected workflow and exact release source
+        id: validate
         env:
           RELEASE_TAG: ${{ inputs.release_tag }}
           GATEWAY_REQUEST_ID: ${{ inputs.gateway_request_id || '' }}
