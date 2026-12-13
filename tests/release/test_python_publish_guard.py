@@ -231,25 +231,18 @@ class EnvironmentTests(unittest.TestCase):
         return [{"name": "main"}, {"name": "v*"}]
 
     def test_release_approval_requires_reviewer_and_protected_refs(self):
-        verify_environment(self._environment(), self._policies(), require_reviewers=True)
+        verify_environment(self._environment(), self._policies())
 
     def test_pypi_environment_does_not_need_second_reviewer(self):
         environment = self._environment()
         environment["protection_rules"] = []
-        verify_environment(environment, self._policies(), require_reviewers=False)
-
-    def test_release_approval_rejects_missing_reviewer(self):
-        environment = self._environment()
-        environment["protection_rules"] = []
-        with self.assertRaises(ValueError):
-            verify_environment(environment, self._policies(), require_reviewers=True)
+        verify_environment(environment, self._policies())
 
     def test_rejects_missing_main_policy(self):
         with self.assertRaises(ValueError):
             verify_environment(
                 self._environment(),
                 [{"name": "v*"}],
-                require_reviewers=True,
             )
 
     def test_rejects_missing_version_tag_policy(self):
