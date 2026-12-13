@@ -96,10 +96,11 @@ The Gateway mints a short-lived, least-privilege App installation token for the 
 - Pending Publisher mapping: `prefetchguard-core` uses Environment `pypi`; `prefetchguard-policy` uses Environment `pypi-policy`. Both use workflow `publish-python.yml`.
 - Each Environment must have custom deployment policies for `main` (branch) and `v*` (tag). Do not create a reviewer gate or `release-approval` Environment.
 - A separate active tag ruleset for `v*` must prevent tag updates and deletion without blocking creation; do not add bypass actors or modify the existing default-branch ruleset.
-- The existing GitHub Release `v1.1.1` predates the publishing workflow. Dispatch that exact tag once from protected `main`; never recreate or move the tag or overwrite the existing release.
-- Verify both package publications, artifact hashes/provenance, and clean-index installation before marking release complete.
-
-
+- Current stable P0 release: `v1.1.2`, targeting exact source commit `1ddd48d053c2a75e62960a78d68e26b6a67f287c`. The historical `v1.1.1` tag/release and PyPI files remain immutable.
+- Create version tags and GitHub Releases only through Gateway GH-007/GH-008 after exact-target GH-022 qualification. The current qualification is [Gateway issue #5244](https://github.com/mojtaba-arvin/github-agent-gateway/issues/5244), which verified `contents:write`, `actions:write`, and `administration:write` for this target.
+- Use GH-001 to dispatch `publish-python.yml` only from protected `main` for an existing stable release tag when the release event was missed or a safe idempotent retry is explicitly intended. Never bypass the existing artifact filename/SHA-256 guard. A rebuilt artifact mismatch must fail closed; do not overwrite or re-upload a published version.
+- `publish-python.yml` retries clean installs for bounded PyPI Simple-index propagation delays. For read-only post-publication installation verification without rebuilding or uploading, dispatch `verify-pypi-install.yml` from protected `main` through GH-001 with the exact `release_tag` input. It verifies tag/source SHA, canonical package metadata, clean installs of core, policy, and policy `[core]`, package versions, and `pip check`.
+- v1.1.2 publication and clean-index installation are verified by publish run [#49153888375](https://github.com/mojtaba-arvin/prefetchguard/actions/runs/49153888375) and standalone verifier [#49155418332](https://github.com/mojtaba-arvin/prefetchguard/actions/runs/49155418332). P1/P2 packages remain deferred.
 <!-- github-agent-gateway:required-operation-routing:start -->
 ## Required operation routing — do not stop at Connector capability gaps
 
