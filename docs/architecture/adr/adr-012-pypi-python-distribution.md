@@ -38,7 +38,7 @@ Only P0 is authorized by this decision for the initial publication. P1/P2 remain
 - Publish only from a version-matched, already-existing GitHub release tag, or for the initial `1.1.1` publication, from protected `main` after verifying that the P0 package source trees are unchanged since the existing `v1.1.1` release tag.
 - The `pypi` GitHub Environment must have required-reviewer protection and custom deployment policies for protected `main` and version tags matching `v*`. The workflow checks these settings and fails closed before invoking the PyPI publisher.
 - Each PyPI Trusted Publisher must be bound to owner `mojtaba-arvin`, repository `prefetchguard`, workflow `publish-python.yml`, and environment `pypi`.
-- Refuse to upload if the exact project version already exists. Never overwrite, skip, or silently reuse an existing release.
+- Never overwrite an existing version. A retry may be a no-op only when the exact expected wheel and sdist filenames and SHA-256 hashes already match PyPI; mismatches fail closed.
 - After upload, verify PyPI project metadata, release files, hashes, provenance, and clean-index installation before claiming publication.
 
 ## Alternatives considered

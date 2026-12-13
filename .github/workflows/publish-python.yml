@@ -23,6 +23,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    outputs:
+      package_version: ${{ steps.release.outputs.package_version }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -32,7 +34,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Validate release identity and PyPI version availability
+      - name: Validate release identity
+        id: release
         env:
           RELEASE_TAG: ${{ github.event.release.tag_name || inputs.release_tag }}
           EVENT_NAME: ${{ github.event_name }}
@@ -44,7 +47,6 @@ jobs:
           import json
           import os
           import subprocess
-          import urllib.error
           import urllib.request
           from pathlib import Path
 
@@ -105,14 +107,8 @@ jobs:
                       f"package source changed since the release tag: {forbidden}"
                   )
 
-          for name in projects:
-              url = f"https://pypi.org/pypi/{name}/{version}/json"
-              try:
-                  with urllib.request.urlopen(url, timeout=20):
-                      raise SystemExit(f"{name} {version} already exists on PyPI; refusing overwrite.")
-              except urllib.error.HTTPError as error:
-                  if error.code != 404:
-                      raise
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write(f"package_version={version}\n")
           print(f"Validated P0 release {version} from {os.environ['GITHUB_SHA']}.")
           PY
       - name: Install build and upload validation tools
@@ -125,6 +121,8 @@ jobs:
           python -m build --wheel --sdist --outdir dist/prefetchguard-policy packages/python/prefetchguard_policy
           python -m twine check dist/prefetchguard-core/* dist/prefetchguard-policy/*
       - name: Install wheel and sdist artifacts in isolated environments
+        env:
+          PACKAGE_VERSION: ${{ steps.release.outputs.package_version }}
         run: |
           set -euo pipefail
           for distribution in prefetchguard-core prefetchguard-policy; do
@@ -134,9 +132,9 @@ jobs:
               "$venv/bin/python" -m pip install --upgrade pip
               "$venv/bin/python" -m pip install "$artifact"
               if [[ "$distribution" == "prefetchguard-core" ]]; then
-                "$venv/bin/python" -c 'import prefetchguard_core; assert prefetchguard_core.__version__ == "1.1.1"'
+                "$venv/bin/python" -c "import prefetchguard_core; assert prefetchguard_core.__version__ == '$PACKAGE_VERSION'"
               else
-                "$venv/bin/python" -c 'import prefetchguard_policy; assert callable(prefetchguard_policy.parse_policy)'
+                "$venv/bin/python" -c "import prefetchguard_policy; assert prefetchguard_policy.__version__ == '$PACKAGE_VERSION' and callable(prefetchguard_policy.parse_policy)"
               fi
               "$venv/bin/python" -m pip check
               if [[ "$artifact" == *.whl ]]; then
@@ -157,18 +155,12 @@ jobs:
           retention-days: 7
 
   publish:
-    name: Publish ${{ matrix.distribution }} to PyPI
+    name: Publish P0 packages to PyPI
     needs: build
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - distribution: prefetchguard-core
-          - distribution: prefetchguard-policy
     environment:
       name: pypi
-      url: https://pypi.org/project/${{ matrix.distribution }}/
+      url: https://pypi.org/project/prefetchguard-core/
     permissions:
       actions: read
       contents: read
@@ -196,7 +188,175 @@ jobs:
             -H "Accept: application/vnd.github+json" \
             "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/environments/pypi/deployment-branch-policies" > policies.json
           jq -e '.branch_policies | any(.name == "main" and .type == "branch") and any(.name == "v*" and .type == "tag")' policies.json >/dev/null
-      - name: Publish with PyPI Trusted Publishing
+      - name: Verify core version is new or already identical
+        id: core
+        env:
+          PACKAGE_VERSION: ${{ needs.build.outputs.package_version }}
+        run: |
+          python - <<'PY'
+          import hashlib
+          import json
+          import os
+          import urllib.error
+          import urllib.request
+          from pathlib import Path
+
+          name = "prefetchguard-core"
+          version = os.environ["PACKAGE_VERSION"]
+          directory = Path("dist") / name
+          expected = {
+              path.name: hashlib.sha256(path.read_bytes()).hexdigest()
+              for path in directory.iterdir()
+              if path.is_file()
+          }
+          if len(expected) != 2 or not any(name.endswith(".whl") for name in expected) or not any(name.endswith(".tar.gz") for name in expected):
+              raise SystemExit(f"Expected exactly one wheel and one sdist for {name}: {sorted(expected)}")
+          url = f"https://pypi.org/pypi/{name}/{version}/json"
+          try:
+              with urllib.request.urlopen(url, timeout=20) as response:
+                  published = json.load(response)
+          except urllib.error.HTTPError as error:
+              if error.code != 404:
+                  raise
+              publish = True
+              print(f"{name} {version} is not on PyPI; upload is required.")
+          else:
+              actual = {
+                  item["filename"]: item["digests"]["sha256"]
+                  for item in published.get("urls", [])
+              }
+              if actual != expected:
+                  raise SystemExit(f"{name} {version} exists with different artifacts; refusing overwrite: {actual}")
+              publish = False
+              print(f"{name} {version} already has the exact expected artifact hashes; verified idempotent retry.")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write(f"should_publish={'true' if publish else 'false'}\n")
+          PY
+      - name: Publish prefetchguard-core
+        if: steps.core.outputs.should_publish == 'true'
         uses: pypa/gh-action-pypi-publish@release/v1
         with:
-          packages-dir: dist/${{ matrix.distribution }}
+          packages-dir: dist/prefetchguard-core
+      - name: Verify prefetchguard-core on PyPI
+        env:
+          PACKAGE_VERSION: ${{ needs.build.outputs.package_version }}
+        run: |
+          python - <<'PY'
+          import hashlib
+          import json
+          import os
+          import time
+          import urllib.error
+          import urllib.request
+          from pathlib import Path
+
+          name = "prefetchguard-core"
+          version = os.environ["PACKAGE_VERSION"]
+          expected = {
+              path.name: hashlib.sha256(path.read_bytes()).hexdigest()
+              for path in (Path("dist") / name).iterdir()
+              if path.is_file()
+          }
+          url = f"https://pypi.org/pypi/{name}/{version}/json"
+          for attempt in range(12):
+              try:
+                  with urllib.request.urlopen(url, timeout=20) as response:
+                      published = json.load(response)
+                  actual = {item["filename"]: item["digests"]["sha256"] for item in published.get("urls", [])}
+                  if actual == expected:
+                      print(f"Verified {name} {version}: exact wheel/sdist SHA-256 values match.")
+                      break
+                  raise SystemExit(f"PyPI artifact hashes differ for {name} {version}: {actual}")
+              except urllib.error.HTTPError as error:
+                  if error.code != 404:
+                      raise
+              if attempt == 11:
+                  raise SystemExit(f"PyPI read-back did not become available for {name} {version}.")
+              time.sleep(5)
+          PY
+      - name: Verify policy version is new or already identical
+        id: policy
+        env:
+          PACKAGE_VERSION: ${{ needs.build.outputs.package_version }}
+        run: |
+          python - <<'PY'
+          import hashlib
+          import json
+          import os
+          import urllib.error
+          import urllib.request
+          from pathlib import Path
+
+          name = "prefetchguard-policy"
+          version = os.environ["PACKAGE_VERSION"]
+          directory = Path("dist") / name
+          expected = {
+              path.name: hashlib.sha256(path.read_bytes()).hexdigest()
+              for path in directory.iterdir()
+              if path.is_file()
+          }
+          if len(expected) != 2 or not any(name.endswith(".whl") for name in expected) or not any(name.endswith(".tar.gz") for name in expected):
+              raise SystemExit(f"Expected exactly one wheel and one sdist for {name}: {sorted(expected)}")
+          url = f"https://pypi.org/pypi/{name}/{version}/json"
+          try:
+              with urllib.request.urlopen(url, timeout=20) as response:
+                  published = json.load(response)
+          except urllib.error.HTTPError as error:
+              if error.code != 404:
+                  raise
+              publish = True
+              print(f"{name} {version} is not on PyPI; upload is required.")
+          else:
+              actual = {
+                  item["filename"]: item["digests"]["sha256"]
+                  for item in published.get("urls", [])
+              }
+              if actual != expected:
+                  raise SystemExit(f"{name} {version} exists with different artifacts; refusing overwrite: {actual}")
+              publish = False
+              print(f"{name} {version} already has the exact expected artifact hashes; verified idempotent retry.")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write(f"should_publish={'true' if publish else 'false'}\n")
+          PY
+      - name: Publish prefetchguard-policy
+        if: steps.policy.outputs.should_publish == 'true'
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist/prefetchguard-policy
+      - name: Verify prefetchguard-policy on PyPI
+        env:
+          PACKAGE_VERSION: ${{ needs.build.outputs.package_version }}
+        run: |
+          python - <<'PY'
+          import hashlib
+          import json
+          import os
+          import time
+          import urllib.error
+          import urllib.request
+          from pathlib import Path
+
+          name = "prefetchguard-policy"
+          version = os.environ["PACKAGE_VERSION"]
+          expected = {
+              path.name: hashlib.sha256(path.read_bytes()).hexdigest()
+              for path in (Path("dist") / name).iterdir()
+              if path.is_file()
+          }
+          url = f"https://pypi.org/pypi/{name}/{version}/json"
+          for attempt in range(12):
+              try:
+                  with urllib.request.urlopen(url, timeout=20) as response:
+                      published = json.load(response)
+                  actual = {item["filename"]: item["digests"]["sha256"] for item in published.get("urls", [])}
+                  if actual == expected:
+                      print(f"Verified {name} {version}: exact wheel/sdist SHA-256 values match.")
+                      break
+                  raise SystemExit(f"PyPI artifact hashes differ for {name} {version}: {actual}")
+              except urllib.error.HTTPError as error:
+                  if error.code != 404:
+                      raise
+              if attempt == 11:
+                  raise SystemExit(f"PyPI read-back did not become available for {name} {version}.")
+              time.sleep(5)
+          PY

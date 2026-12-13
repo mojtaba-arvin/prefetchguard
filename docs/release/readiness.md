@@ -63,7 +63,7 @@ python -m pip install prefetchguard-policy
 python -m pip install "prefetchguard-policy[core]"
 ```
 
-The `Publish Python distributions` workflow supports the initial `v1.1.1` publication from protected `main` only as a packaging-only repack: it verifies the existing published GitHub release, requires both P0 package source trees to be unchanged since the release tag, and builds from the exact current main SHA. The resulting PyPI attestations identify that actual source SHA. Future releases publish from their matching, already-published version tags. Existing PyPI versions are never overwritten or skipped.
+The `Publish Python distributions` workflow supports the initial `v1.1.1` publication from protected `main` only as a packaging-only repack: it verifies the existing published GitHub release, requires both P0 package source trees to be unchanged since the release tag, and builds from the exact current main SHA. The resulting PyPI attestations identify that actual source SHA. Future releases publish from their matching, already-published version tags. Existing PyPI versions are never overwritten; a retry is a no-op only after both expected artifact filenames and SHA-256 hashes match exactly.
 
 ### Owner-controlled publication setup
 
