@@ -81,6 +81,18 @@ The remaining external responsibilities are documented in the relevant operator 
 
 No additional synthetic workstream is opened without a demonstrated actionable regression. Deployment-owner filesystem recovery, host capacity/soak, and managed PostgreSQL HA qualification are not PrefetchGuard product deliverables; the related Issues #272, #276, and #283 are closed as not planned. Use the storage, infrastructure, and database provider's operational tooling when those qualifications are needed. Do not convert hosted-runner measurements into target-host capacity, SLA, HA, or RPO/RTO promises.
 
+### R7 — P0 Python package distribution and publication
+
+**Status: PARTIALLY PUBLISHED; NOT COMPLETE.** Tracking: [#377](https://github.com/mojtaba-arvin/prefetchguard/issues/377), follow-up [#391](https://github.com/mojtaba-arvin/prefetchguard/issues/391), [release readiness](../release/readiness.md), and ADR-013.
+
+- The P0 `prefetchguard-core==1.1.1` and `prefetchguard-policy==1.1.1` artifacts were uploaded in run [#49135355618](https://github.com/mojtaba-arvin/prefetchguard/actions/runs/49135355618). Read-only verification [#49138508236](https://github.com/mojtaba-arvin/prefetchguard/actions/runs/49138508236) matched both published artifact hash sets and passed clean installation/import of both base packages.
+- The same verifier failed the policy `[core]` extra check because immutable tag `v1.1.1` predates the extra now present on `main`. Preserve the existing tag and PyPI files; do not overwrite 1.1.1. A new unused patch version is required and is tracked in #391.
+- The per-project OIDC Environments (`pypi`, `pypi-policy`) passed their workflow deployment-policy checks. GH-013 read-back [#5211](https://github.com/mojtaba-arvin/github-agent-gateway/issues/5211) verified active `protect-version-tags` ruleset 29419317 for `refs/tags/v*`, blocking updates and deletion with `current_user_can_bypass: never`.
+- GH-022 qualification [#5100](https://github.com/mojtaba-arvin/github-agent-gateway/issues/5100) qualifies GH-001 dispatch and GH-014 ruleset operations. The central installation grants `contents:read`, not `contents:write`; GH-007/GH-008 tag and release creation therefore remain blocked. Do not broaden the all-repository App or bypass Gateway.
+- P1/P2 Python distributions remain deferred. The Collector and dashboard remain OCI/GHCR components; do not publish runtime images to PyPI.
+
+This is repository-owned packaging and release evidence only. It does not establish an external production deployment, SLA, HA, compliance, or customer acceptance.
+
 ## Repository-owned acceptance path — no external operator required
 
 OSS implementation, tests, documentation, release preparation, and engineering-quality acceptance are repository-owned activities. They do **not** require written consent, access to a third-party host, or an independent operator. The following evidence path is already present in the repository and can be run/repeated by contributors and CI:
