@@ -124,6 +124,7 @@ fi
 
 export LANGFLOW_ADAPTER_REVISION
 export LANGFLOW_CI_CHECKOUT_SHA
+export LANGFLOW_IMAGE_REF
 export LANGFLOW_ACCESS_TOKEN="$access_token"
 export LANGFLOW_API_KEY="$api_key"
 export LANGFLOW_BASE_URL="$base_url"
