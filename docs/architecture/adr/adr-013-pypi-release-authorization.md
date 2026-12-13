@@ -42,6 +42,8 @@ The build job retains read-only repository permissions. Only the two publish job
 - PR #384 removed the independent approval gate.
 - PR #386 updated the consumer Gateway contract and removed the dedicated Release App prerequisite.
 - GH-013 inventory in Gateway issue #4952 found no protected `v*` tag ruleset; this remains an owner-controlled prerequisite.
-- The current central Gateway App qualification does not include `actions:write` or `administration:write`; requalify before any future workflow dispatch or ruleset mutation.
+- GH-022 qualification [#5100](https://github.com/mojtaba-arvin/github-agent-gateway/issues/5100) verified this public target, Gateway pin `c12ccf84905e40ab645cc883d153374b1e21260f`, App installation `189590100`, and grants `actions:write`, `administration:write`, `contents:read`, and `metadata:read`. GH-001 workflow dispatch and GH-014 ruleset mutation are permission-qualified.
+- GH-013 inventory [#5209](https://github.com/mojtaba-arvin/github-agent-gateway/issues/5209) and read-back [#5211](https://github.com/mojtaba-arvin/github-agent-gateway/issues/5211) verified active `protect-version-tags` ruleset ID `29419317`, target `tag`, include `refs/tags/v*`, update/deletion rules, and `current_user_can_bypass: never`.
+- GH-005 branch deletion and GH-007 tag / GH-008 release creation require `contents:write`, which is not granted (the current installation has `contents:read`). GH-005 also requires `pull_requests:read`, `issues:read`, and `actions:read`. Do not broaden the central all-repository App; branch deletion and new release-tag creation remain blocked until an explicitly authorized contents-write route exists.
 
 Revisit this ADR if the package distribution boundary, publisher identity model, OIDC Environment model, Gateway permission contract, or version/tag immutability policy changes.
