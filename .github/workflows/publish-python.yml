@@ -121,6 +121,8 @@ jobs:
           print(f"Validated P0 release {version} from {os.environ['GITHUB_SHA']}.")
           print(f"Gateway request correlation: {os.environ.get('GATEWAY_REQUEST_ID') or 'not supplied'}")
           PY
+      - name: Run adversarial release guard tests
+        run: python -m unittest discover -s tests/release -p 'test_*.py' -v
       - name: Install build and upload validation tools
         run: python -m pip install --upgrade build twine
       - name: Build both P0 distributions

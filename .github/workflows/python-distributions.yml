@@ -10,6 +10,8 @@ on:
       - "docs/architecture/adr/adr-012-pypi-python-distribution.md"
       - "docs/architecture/architecture-decisions.md"
       - "docs/release/readiness.md"
+      - "scripts/release/python_publish_guard.py"
+      - "tests/release/test_python_publish_guard.py"
   push:
     branches: [main]
     paths:
@@ -20,11 +22,24 @@ on:
       - "docs/architecture/adr/adr-012-pypi-python-distribution.md"
       - "docs/architecture/architecture-decisions.md"
       - "docs/release/readiness.md"
+      - "scripts/release/python_publish_guard.py"
+      - "tests/release/test_python_publish_guard.py"
 
 permissions:
   contents: read
 
 jobs:
+  adversarial-release-guard:
+    name: Adversarial PyPI release guard tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Exercise negative release and publication paths
+        run: python -m unittest discover -s tests/release -p 'test_*.py' -v
+
   qualify:
     name: ${{ matrix.distribution }} / Python ${{ matrix.python-version }}
     runs-on: ubuntu-latest
