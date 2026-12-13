@@ -109,6 +109,18 @@ jobs:
           node tests/integration/verify_synthetic_erp_mcp.mjs /tmp/prefetchguard-synthetic-erp-decisions.jsonl
           python tests/integration/verify_collector_audit_metrics.py
           node tests/integration/verify_synthetic_erp_dashboard.mjs
+      - name: Re-run pinned Langflow Docker/API acceptance
+        env:
+          LANGFLOW_ADAPTER_REVISION: ${{ github.sha }}
+          LANGFLOW_CI_CHECKOUT_SHA: ${{ github.sha }}
+        run: bash scripts/integration/run_langflow_docker_acceptance.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: langflow-docker-api-acceptance
+          path: tests/integration/langflow/.work/summary.json
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Re-run security, dependency and license audits
         run: |
           bash scripts/security/test_collector_container.sh
