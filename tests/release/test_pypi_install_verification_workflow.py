@@ -15,7 +15,7 @@ class PublishedPyPIInstallWorkflowTests(unittest.TestCase):
     def test_verification_uses_protected_main_and_exact_release_tag_source(self):
         self.assertIn("workflow_dispatch:", self.workflow)
         self.assertIn("GITHUB_REF_PROTECTED", self.workflow)
-        self.assertIn('git -C", ".release-source", "rev-parse", "HEAD"', self.workflow)
+        self.assertIn('"git", "-C", ".release-source", "rev-parse", "HEAD"', self.workflow)
         self.assertIn("Release tag and source checkout do not match.", self.workflow)
         self.assertIn("release/versions.json", self.workflow)
 
