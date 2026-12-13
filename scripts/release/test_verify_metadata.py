@@ -40,7 +40,7 @@ class ReleaseMetadataTests(unittest.TestCase):
             f"[project]\nname='prefetchguard-core'\nversion='{package_version}'\nlicense='MIT'\n",
             encoding="utf-8",
         )
-        policy = root / "packages" / "python" / "policy"
+        policy = root / "packages" / "python" / "prefetchguard_policy"
         policy.mkdir(parents=True)
         (policy / "pyproject.toml").write_text(
             "[project]\nname='prefetchguard-policy'\nversion='0.1.0'\nlicense='MIT'\n"
@@ -140,7 +140,7 @@ class ReleaseMetadataTests(unittest.TestCase):
     def test_rejects_missing_policy_core_extra(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = self._root(temporary)
-            policy = root / "packages" / "python" / "policy" / "pyproject.toml"
+            policy = root / "packages" / "python" / "prefetchguard_policy" / "pyproject.toml"
             policy.write_text(
                 "[project]\nname='prefetchguard-policy'\nversion='0.1.0'\nlicense='MIT'\n",
                 encoding="utf-8",
@@ -151,7 +151,7 @@ class ReleaseMetadataTests(unittest.TestCase):
     def test_rejects_policy_core_extra_version_drift(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = self._root(temporary)
-            policy = root / "packages" / "python" / "policy" / "pyproject.toml"
+            policy = root / "packages" / "python" / "prefetchguard_policy" / "pyproject.toml"
             source = policy.read_text(encoding="utf-8").replace(
                 "prefetchguard-core>=0.1.0,<2",
                 "prefetchguard-core>=0.2.0,<2",
