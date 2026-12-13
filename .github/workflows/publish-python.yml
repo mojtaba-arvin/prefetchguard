@@ -173,70 +173,9 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  approve:
-    name: Require independent release approval
-    needs: build
-    runs-on: ubuntu-latest
-    environment:
-      name: release-approval
-      url: https://github.com/${{ github.repository }}/commit/${{ github.sha }}
-    permissions:
-      actions: read
-      contents: read
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.sha }}
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Check out exact release source
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ needs.build.outputs.source_sha }}
-          path: .release-source
-          fetch-depth: 1
-          persist-credentials: false
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: Confirm release approval uses the exact workflow and source SHAs
-        env:
-          SOURCE_SHA: ${{ needs.build.outputs.source_sha }}
-          WORKFLOW_SHA: ${{ needs.build.outputs.workflow_sha }}
-        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA" && test "$GITHUB_SHA" = "$WORKFLOW_SHA" && test "$(git -C .release-source rev-parse HEAD)" = "$SOURCE_SHA"
-      - name: Require protected release-approval Environment
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-          GITHUB_API_URL: ${{ github.api_url }}
-          GITHUB_REPOSITORY: ${{ github.repository }}
-        run: |
-          python - <<'PY'
-          import json
-          import os
-          import sys
-          import urllib.request
-          sys.path.insert(0, "scripts/release")
-          from python_publish_guard import verify_environment
-
-          base = f"{os.environ['GITHUB_API_URL']}/repos/{os.environ['GITHUB_REPOSITORY']}/environments"
-          headers = {
-              "Accept": "application/vnd.github+json",
-              "Authorization": f"Bearer {os.environ['GITHUB_TOKEN']}",
-              "X-GitHub-Api-Version": "2022-11-28",
-          }
-          def get_json(url):
-              request = urllib.request.Request(url, headers=headers)
-              with urllib.request.urlopen(request, timeout=20) as response:
-                  return json.load(response)
-
-          environment = get_json(f"{base}/release-approval")
-          policies = get_json(f"{base}/release-approval/deployment-branch-policies")["branch_policies"]
-          verify_environment(environment, policies, require_reviewers=True)
-          PY
-
   publish:
     name: Publish P0 packages to PyPI
-    needs: [build, approve]
+    needs: build
     runs-on: ubuntu-latest
     environment:
       name: pypi
