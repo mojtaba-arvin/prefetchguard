@@ -43,6 +43,52 @@ The current metadata is:
 | Release status | `released` |
 | License | MIT |
 
+## Python package distribution — ADR-012
+
+**Distribution boundary:** reusable Python libraries are published to PyPI; the Collector and other deployable runtime components remain OCI images on GHCR. PyPI is not the Collector deployment channel.
+
+**Current PyPI status:** `NOT PUBLISHED / NOT VERIFIED`. The current GitHub release and package metadata version is `1.1.1`; this does not imply that any package is present on PyPI.
+
+### Initial P0 publication
+
+Only these two distributions are in the first PyPI release:
+- `prefetchguard-core` — dependency-free framework-neutral SDK.
+- `prefetchguard-policy` — deterministic policy evaluator; PyYAML and jsonschema are runtime dependencies. The optional `[core]` extra installs `prefetchguard-core` for callers using `evaluate_policy_core`.
+
+Install commands after PyPI publication is independently verified:
+
+```sh
+python -m pip install prefetchguard-core
+python -m pip install prefetchguard-policy
+python -m pip install "prefetchguard-policy[core]"
+```
+
+The `Publish Python distributions` workflow supports the initial `v1.1.1` publication from protected `main` only as a packaging-only repack: it verifies the existing published GitHub release, requires both P0 package source trees to be unchanged since the release tag, and builds from the exact current main SHA. The resulting PyPI attestations identify that actual source SHA. Future releases publish from their matching, already-published version tags. Existing PyPI versions are never overwritten or skipped.
+
+### Owner-controlled publication setup
+
+Before dispatching the initial workflow, verify both PyPI project names are available and configure a Trusted Publisher for each project (or a pending publisher for a not-yet-created project) with:
+
+| Setting | Value |
+| --- | --- |
+| PyPI project | `prefetchguard-core` and `prefetchguard-policy` |
+| Publisher | GitHub Actions |
+| Owner | `mojtaba-arvin` |
+| Repository | `prefetchguard` |
+| Workflow filename | `publish-python.yml` |
+| Environment | `pypi` |
+
+Configure the repository's `pypi` Environment with required-reviewer protection and custom deployment policies for the protected `main` branch and version tags matching `v*`. The workflow independently checks these protections before requesting an OIDC token. Do not create or store a PyPI API token.
+
+For existing projects, configure publishers from [PyPI project publishing settings](https://pypi.org/manage/project/prefetchguard-core/settings/publishing/) and [policy publishing settings](https://pypi.org/manage/project/prefetchguard-policy/settings/publishing/). For new projects, use [PyPI account-level pending publisher settings](https://pypi.org/manage/account/publishing/). A project-name lookup and publisher setup are owner-controlled; no publication is claimed until PyPI read-back confirms it.
+
+### Deferred Python distributions
+
+- **P1:** `prefetchguard-provenance`, `prefetchguard-privacy`, `prefetchguard-langchain`, `prefetchguard-otel`.
+- **P2:** `prefetchguard-metrics`, `prefetchguard-audit`, `prefetchguard-alerts`, `prefetchguard-langflow`.
+
+These remain unpublished until separate artifact, dependency, compatibility, and clean-install qualification is complete. Do not infer PyPI readiness from the presence of a `pyproject.toml`.
+
 ## Validation commands
 
 Run:

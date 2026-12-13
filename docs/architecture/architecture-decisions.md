@@ -88,10 +88,33 @@ Do not silently rewrite an accepted decision. Supersede it with a new ADR that l
 **Evidence:** Langflow 1.13.2 base image digest `sha256:3c08da866809d5d9f3b6825b8aec67b5b7b6011764d2677102587fc859793f5c`; exact PR head `9fe8fc260002a8ef0c2fae88390ad989268ba320`, merged main commit `36e5e9d18b8d2f44bef8ea4bc0a3b35f8e9f7059`; PR-head CI run [48256103289](https://github.com/mojtaba-arvin/prefetchguard/actions/runs/48256103289); post-merge main CI [48256539954](https://github.com/mojtaba-arvin/prefetchguard/actions/runs/48256539954) and cross-language acceptance [48256539945](https://github.com/mojtaba-arvin/prefetchguard/actions/runs/48256539945).  
 **Evidence boundary:** This proves only the pinned image, server-installed modules, tested synthetic flow, and listed cases. It does not qualify arbitrary deployments, prove every possible Langflow flow is guarded, or satisfy the independent operator pilot. #193 remains separate and follows written opt-in #130 and environment inventory #131. No live access or provisioning is authorized. See [ADR-011](adr/adr-011-langflow-synthetic-consumer.md).
 
+### ADR-012: Publish Python libraries through PyPI and runtime images through GHCR
+**Status:** Accepted  
+**Date:** 2026-12-13  
+**Decision owner:** Repository owner  
+**Related issue:** [#377](https://github.com/mojtaba-arvin/prefetchguard/issues/377)  
+
+**Decision:** Distribute reusable Python SDKs and framework adapters through PyPI as wheels and source distributions. Keep the Collector, dashboard runtime, and other deployable container components on GHCR/OCI. PyPI installation must not become a prerequisite for container deployment. Preserve framework-neutral, dependency-free `prefetchguard-core`; publish `prefetchguard-policy` as a separate P0 package and expose its optional core-type adapter through the `[core]` extra rather than a mandatory dependency.
+
+**Staged package adoption:**
+- **P0:** `prefetchguard-core`, `prefetchguard-policy`.
+- **P1:** `prefetchguard-provenance`, `prefetchguard-privacy`, `prefetchguard-langchain`, `prefetchguard-otel`, after independent build, dependency, and compatibility qualification.
+- **P2:** `prefetchguard-metrics`, `prefetchguard-audit`, `prefetchguard-alerts`, `prefetchguard-langflow`, after artifact, CLI, framework, and host compatibility qualification.
+
+**Release security:** Use GitHub Actions OIDC Trusted Publishing with short-lived credentials; do not store PyPI API tokens. Build and verify artifacts before a separate publish job. The publish job uses a protected `pypi` GitHub Environment with required reviewers and explicit `main` and `v*` deployment policies. The workflow publishes only the P0 projects and refuses an already-published project version. Publisher configuration is an owner-controlled PyPI account action and must match owner `mojtaba-arvin`, repository `prefetchguard`, workflow `publish-python.yml`, and environment `pypi`.
+
+**Alternatives considered:** GitHub Release assets alone do not provide the standard Python package installation experience; publishing the Collector to PyPI would conflate a deployable service with an importable library; a monolithic package would force optional integrations on core users; long-lived API-token secrets increase credential exposure and rotation burden.
+
+**Consequences:** Users install the P0 SDKs with `pip install prefetchguard-core` and `pip install prefetchguard-policy`; users invoking the policy adapter to core types install `prefetchguard-policy[core]`. Container users continue to pull the verified Collector image from GHCR. P1/P2 distributions remain unpublished until their own gates pass. All published package metadata and artifacts must match the repository's canonical release version and MIT license.
+
+**Security, privacy, and operations:** Core remains offline-capable and dependency-free. Optional extras are lazy and explicit. Build jobs have read-only repository access; only the publish job receives `id-token: write`. A successful CI build is repository-owned evidence, not proof of production deployment or external acceptance.
+
+**Validation and review triggers:** The P0 distribution workflow builds wheel and sdist artifacts on Python 3.10–3.13, validates metadata, installs each artifact into isolated environments, and runs the existing package tests. Revisit this decision if package boundaries, versioning, license, publisher trust model, or runtime distribution responsibilities change.
+
 ## Product and technical decisions still requiring explicit resolution
 
 - Final repository/package layout and dependency direction: resolve in the architecture RFC issue #6.
-- License choice and notices: resolve in issue #11 before publishing distributables.
+- License choice and notices: resolved as MIT under completed issue #11; preserve the repository license notice in every published distribution.
 - Exact public API and error taxonomy: resolve alongside issues #6, #8, and #9.
 - Collector storage backend and deployment topology: resolve in issue #21; embedded core remains independent.
 - Supported Python, TypeScript/Node, LangChain, and MCP version ranges: define from tested compatibility matrices, not guesses.
