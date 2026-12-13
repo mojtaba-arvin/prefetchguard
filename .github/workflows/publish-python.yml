@@ -288,6 +288,19 @@ jobs:
                   raise SystemExit(f"PyPI read-back did not become available for {name} {version}.")
               time.sleep(5)
           PY
+
+      - name: Verify clean PyPI installation of prefetchguard-core
+        env:
+          PACKAGE_VERSION: ${{ needs.build.outputs.package_version }}
+        run: |
+          set -euo pipefail
+          venv="$(mktemp -d)"
+          python -m venv "$venv"
+          "$venv/bin/python" -m pip install --upgrade pip
+          "$venv/bin/python" -m pip install --no-cache-dir --index-url https://pypi.org/simple "prefetchguard-core==$PACKAGE_VERSION"
+          "$venv/bin/python" -c "import prefetchguard_core; assert prefetchguard_core.__version__ == '$PACKAGE_VERSION'"
+          "$venv/bin/python" -m pip check
+          rm -rf "$venv"
       - name: Verify policy version is new or already identical
         id: policy
         env:
@@ -374,3 +387,24 @@ jobs:
                   raise SystemExit(f"PyPI read-back did not become available for {name} {version}.")
               time.sleep(5)
           PY
+
+      - name: Verify clean PyPI installation of prefetchguard-policy
+        env:
+          PACKAGE_VERSION: ${{ needs.build.outputs.package_version }}
+        run: |
+          set -euo pipefail
+          base_venv="$(mktemp -d)"
+          python -m venv "$base_venv"
+          "$base_venv/bin/python" -m pip install --upgrade pip
+          "$base_venv/bin/python" -m pip install --no-cache-dir --index-url https://pypi.org/simple "prefetchguard-policy==$PACKAGE_VERSION"
+          "$base_venv/bin/python" -c "import prefetchguard_policy; assert prefetchguard_policy.__version__ == '$PACKAGE_VERSION'"
+          "$base_venv/bin/python" -m pip check
+          rm -rf "$base_venv"
+
+          extra_venv="$(mktemp -d)"
+          python -m venv "$extra_venv"
+          "$extra_venv/bin/python" -m pip install --upgrade pip
+          "$extra_venv/bin/python" -m pip install --no-cache-dir --index-url https://pypi.org/simple "prefetchguard-policy[core]==$PACKAGE_VERSION"
+          "$extra_venv/bin/python" -c "import prefetchguard_core, prefetchguard_policy; assert prefetchguard_policy.__version__ == '$PACKAGE_VERSION' and prefetchguard_core.__version__ == '$PACKAGE_VERSION'"
+          "$extra_venv/bin/python" -m pip check
+          rm -rf "$extra_venv"
