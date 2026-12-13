@@ -35,6 +35,9 @@ Only P0 is authorized by this decision for the initial publication. P1/P2 remain
 
 ### Release and publication security
 
+> **Historical record:** the controls in this section describe ADR-012's original accepted model. The release-source and release-authorization requirements were superseded in part by [ADR-013](adr-013-pypi-release-authorization.md); consult ADR-013 for the current model.
+
+
 - Require a dedicated single-repository Release App for release authorization under the repository's existing capability policy. Its installation and permission scope are owner-controlled; the central Gateway App is not a substitute and must not be broadened implicitly.
 - Use GitHub Actions OIDC Trusted Publishing; do not create or store long-lived PyPI API tokens.
 - Build and verify artifacts before a separate publish job. The build job has read-only repository permission. Only the publish job receives `id-token: write`.
@@ -63,7 +66,7 @@ Only P0 is authorized by this decision for the initial publication. P1/P2 remain
 
 ## Security, privacy, and operational implications
 
-The core package remains offline-capable and has no runtime dependencies. Policy evaluation uses only its declared PyYAML/jsonschema dependencies. The publisher workflow uses read-only permissions for build and narrowly scoped OIDC permission for upload. Required reviewer approval and explicit deployment branch policies reduce the chance of an unreviewed workflow publishing a package. No secrets, prompts, document contents, embeddings, or customer data are introduced into package metadata or release artifacts.
+The core package remains offline-capable and has no runtime dependencies. Policy evaluation uses only its declared PyYAML/jsonschema dependencies. The publisher workflow uses read-only permissions for build and narrowly scoped OIDC permission for upload. The original reviewer-approval model described here was removed by ADR-013; the current per-project OIDC deployment controls are recorded there. No secrets, prompts, document contents, embeddings, or customer data are introduced into package metadata or release artifacts.
 
 ## Validation evidence and review triggers
 
@@ -71,4 +74,4 @@ Adversarial guard tests reject mismatched release tags, unprotected refs, non-ma
 
 The P0 qualification workflow builds wheels and source distributions on Python 3.10–3.13, validates metadata, installs both artifact types in isolated environments, and runs the existing package tests. This is repository-owned package evidence only.
 
-At ADR acceptance time, PyPI publication is **not yet verified**. GH-013 inventory (#4952) found only the active branch ruleset `default-branch-protection` (ID `28369706`) and no protected `v*` tag ruleset; GH-014 mutation is unavailable under the current central App permission set. The target release policy also requires a dedicated single-repository Release App; its installation and permission scope remain an owner-controlled prerequisite and are not inferred from the central Gateway App. It remains contingent on owner-controlled project-name and Trusted Publisher configuration, the protected GitHub Environment, successful OIDC upload, and public PyPI read-back. Revisit this ADR if package boundaries, supported Python versions, license, version policy, or publication trust model changes.
+At ADR-012's initial acceptance time, PyPI publication was **not yet verified**; subsequent publication and read-back evidence is recorded in ADR-013. GH-013 inventory (#4952) found only the active branch ruleset `default-branch-protection` (ID `28369706`) and no protected `v*` tag ruleset; GH-014 mutation is unavailable under the current central App permission set. The target release policy also requires a dedicated single-repository Release App; its installation and permission scope remain an owner-controlled prerequisite and are not inferred from the central Gateway App. It remains contingent on owner-controlled project-name and Trusted Publisher configuration, the protected GitHub Environment, successful OIDC upload, and public PyPI read-back. Revisit this ADR if package boundaries, supported Python versions, license, version policy, or publication trust model changes.
