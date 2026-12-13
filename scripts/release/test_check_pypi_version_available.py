@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from urllib.error import HTTPError, URLError
-from unittest.mock import patch
 import unittest
+from unittest.mock import patch
+from urllib.error import HTTPError, URLError
 
 from check_pypi_version_available import require_version_absent
 
