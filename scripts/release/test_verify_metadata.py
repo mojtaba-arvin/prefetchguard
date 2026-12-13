@@ -10,9 +10,9 @@ from pathlib import Path
 from verify_metadata import (
     CONTRACT_VERSION_SOURCES,
     DASHBOARD_MANIFEST,
-    MCP_INSTALL_TEST,
     LANGFLOW_DOCKERFILE,
     LANGFLOW_DOCKER_PACKAGES,
+    MCP_INSTALL_TEST,
     POLICY_AGENT_VERSION_SOURCE,
     PYTHON_VERSION_MODULES,
     verify,
@@ -75,10 +75,14 @@ class ReleaseMetadataTests(unittest.TestCase):
         )
         langflow_dockerfile = root / LANGFLOW_DOCKERFILE
         langflow_dockerfile.parent.mkdir(parents=True, exist_ok=True)
-        dockerfile_lines = ["RUN python -m pip install --no-index --find-links=/tmp/wheelhouse \\\n"]
+        dockerfile_lines = [
+            "RUN python -m pip install --no-index --find-links=/tmp/wheelhouse \\\n"
+        ]
         for index, package_name in enumerate(LANGFLOW_DOCKER_PACKAGES):
-            suffix = " \\\n" if index < len(LANGFLOW_DOCKER_PACKAGES) - 1 else "\n"
-            dockerfile_lines.append(f"      {package_name}==0.1.0{suffix}")
+            continuation = " \\\n" if index < len(LANGFLOW_DOCKER_PACKAGES) - 1 else "\n"
+            dockerfile_lines.append(
+                f"      {package_name}==0.1.0{continuation}"
+            )
         langflow_dockerfile.write_text("".join(dockerfile_lines), encoding="utf-8")
         (root / "LICENSE").write_text("MIT License\n", encoding="utf-8")
         return root
@@ -89,10 +93,15 @@ class ReleaseMetadataTests(unittest.TestCase):
         self.assertTrue(result["valid"])
         self.assertEqual(result["packageManifestCount"], 2)
         self.assertEqual(result["contractVersionSourceCount"], len(CONTRACT_VERSION_SOURCES))
-        self.assertEqual(result["packageVersionSourceCount"], len(PYTHON_VERSION_MODULES) + 3 + len(LANGFLOW_DOCKER_PACKAGES))
+        self.assertEqual(
+            result["packageVersionSourceCount"],
+            len(PYTHON_VERSION_MODULES) + 3 + len(LANGFLOW_DOCKER_PACKAGES),
+        )
         self.assertEqual(result["contractVersion"], "1.0.0")
         self.assertTrue(result["offlineInstallerVersionAgnostic"])
-        self.assertEqual(result["langflowDockerPackagePinCount"], len(LANGFLOW_DOCKER_PACKAGES))
+        self.assertEqual(
+            result["langflowDockerPackagePinCount"], len(LANGFLOW_DOCKER_PACKAGES)
+        )
 
     def test_rejects_python_manifest_version_drift(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -185,6 +194,7 @@ class ReleaseMetadataTests(unittest.TestCase):
                 ValueError, "Langflow Dockerfile package version mismatch"
             ):
                 verify(root)
+
 
 if __name__ == "__main__":
     unittest.main()
