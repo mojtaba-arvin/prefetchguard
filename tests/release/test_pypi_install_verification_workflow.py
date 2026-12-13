@@ -20,9 +20,9 @@ class PublishedPyPIInstallWorkflowTests(unittest.TestCase):
         self.assertIn("release/versions.json", self.workflow)
 
     def test_verification_installs_all_three_public_pypi_requirements(self):
-        self.assertIn('prefetchguard-core==$PACKAGE_VERSION', self.workflow)
-        self.assertIn('prefetchguard-policy==$PACKAGE_VERSION', self.workflow)
-        self.assertIn('prefetchguard-policy[core]==$PACKAGE_VERSION', self.workflow)
+        self.assertIn("prefetchguard-core==$PACKAGE_VERSION", self.workflow)
+        self.assertIn("prefetchguard-policy==$PACKAGE_VERSION", self.workflow)
+        self.assertIn("prefetchguard-policy[core]==$PACKAGE_VERSION", self.workflow)
         self.assertIn("prefetchguard_core.__version__", self.workflow)
         self.assertIn("prefetchguard_policy.__version__", self.workflow)
 
