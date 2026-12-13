@@ -1,10 +1,12 @@
 # ADR-012: Publish Python libraries through PyPI and runtime images through GHCR
 
-- **Status:** Accepted
+- **Status:** Accepted; release authorization and source-binding superseded in part by ADR-013
 - **Date:** 2026-12-13
 - **Decision owner:** Repository owner
 - **Related issue:** [#377](https://github.com/mojtaba-arvin/prefetchguard/issues/377)
 - **Supersedes:** None
+
+> The PyPI/GHCR distribution boundary and P0/P1/P2 package tiers remain current. ADR-013 supersedes only the release-source and release-authorization model recorded below.
 
 ## Context
 
