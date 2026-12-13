@@ -85,6 +85,28 @@ class ReleaseReferenceTests(unittest.TestCase):
                 changed_paths=["packages/python/prefetchguard_core/src/prefetchguard_core/api.py"],
             )
 
+    def test_rejects_prerelease_release_event(self):
+        with self.assertRaises(ValueError):
+            validate_release_ref(
+                release_tag="v1.1.1",
+                package_version="1.1.1",
+                event_name="release",
+                ref_name="v1.1.1",
+                ref_protected=True,
+                release_is_prerelease=True,
+            )
+
+    def test_rejects_draft_release_event(self):
+        with self.assertRaises(ValueError):
+            validate_release_ref(
+                release_tag="v1.1.1",
+                package_version="1.1.1",
+                event_name="release",
+                ref_name="v1.1.1",
+                ref_protected=True,
+                release_is_draft=True,
+            )
+
     def test_rejects_mismatched_release_event_ref(self):
         with self.assertRaises(ValueError):
             validate_release_ref(

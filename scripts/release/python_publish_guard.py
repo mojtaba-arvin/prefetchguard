@@ -21,6 +21,8 @@ def validate_release_ref(
     ref_name: str,
     ref_protected: bool,
     changed_paths: Sequence[str] = (),
+    release_is_draft: bool = False,
+    release_is_prerelease: bool = False,
 ) -> None:
     if release_tag != f"v{package_version}":
         raise ValueError("release tag must exactly match the canonical package version")
@@ -41,6 +43,8 @@ def validate_release_ref(
     elif event_name == "release":
         if ref_name != release_tag:
             raise ValueError("published release event and checked-out tag do not match")
+        if release_is_draft or release_is_prerelease:
+            raise ValueError("only a published stable GitHub release may be sent to PyPI")
     else:
         raise ValueError(f"unsupported publication event: {event_name}")
 

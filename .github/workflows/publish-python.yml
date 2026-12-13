@@ -84,6 +84,8 @@ jobs:
           validate_project_manifests(projects, version)
           
           changed = []
+          release_is_draft = False
+          release_is_prerelease = False
           if os.environ["EVENT_NAME"] == "workflow_dispatch":
               request = urllib.request.Request(
                   f"https://api.github.com/repos/{os.environ['REPOSITORY']}/releases/tags/{release_tag}",
@@ -101,6 +103,11 @@ jobs:
                   ["git", "diff", "--name-only", f"{release_tag}...HEAD"],
                   text=True,
               ).splitlines()
+          elif os.environ["EVENT_NAME"] == "release":
+              event_payload = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
+              release_event = event_payload.get("release", {})
+              release_is_draft = bool(release_event.get("draft"))
+              release_is_prerelease = bool(release_event.get("prerelease"))
           
           validate_release_ref(
               release_tag=release_tag,
@@ -109,6 +116,8 @@ jobs:
               ref_name=os.environ["REF_NAME"],
               ref_protected=os.environ["REF_PROTECTED"] == "true",
               changed_paths=changed,
+              release_is_draft=release_is_draft,
+              release_is_prerelease=release_is_prerelease,
           )
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
               output.write(f"package_version={version}\n")
