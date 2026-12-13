@@ -178,7 +178,6 @@ class ReleaseMetadataTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "npm package or lockfile version mismatch"):
                 verify(root)
 
-
     def test_rejects_langflow_dockerfile_package_version_drift(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = self._root(temporary)
