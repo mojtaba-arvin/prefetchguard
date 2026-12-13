@@ -33,7 +33,7 @@ if ! printf '%s\n' "$resolved_digests" | grep -Fq "$expected_digest"; then
 fi
 
 name="prefetchguard-langflow-$GITHUB_RUN_ID"
-production_image="prefetchguard-langflow:$GITHUB_SHA"
+production_image="prefetchguard-langflow:ci"
 test_image_tag="prefetchguard-langflow-tests:$GITHUB_SHA"
 base_url="http://127.0.0.1:7860"
 password="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
