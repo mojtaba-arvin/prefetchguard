@@ -81,23 +81,42 @@ The remaining external responsibilities are documented in the relevant operator 
 
 No additional synthetic workstream is opened without a demonstrated actionable regression. Deployment-owner filesystem recovery, host capacity/soak, and managed PostgreSQL HA qualification are not PrefetchGuard product deliverables; the related Issues #272, #276, and #283 are closed as not planned. Use the storage, infrastructure, and database provider's operational tooling when those qualifications are needed. Do not convert hosted-runner measurements into target-host capacity, SLA, HA, or RPO/RTO promises.
 
-## Optional independent Langflow/RAG pilot acceptance
+## Repository-owned acceptance path — no external operator required
 
-The repository-owned Langflow consumer implementation is complete: the optional adapter and pinned Docker/API integration are merged, and [PR #363](https://github.com/mojtaba-arvin/prefetchguard/pull/363) adds the reproducible self-hosted image. The remaining records below concern a separate independent-operator pilot, not repository-owned implementation or the OSS v1 software-completion boundary. They must not be used to hold the Langflow package/image or unrelated software work open. Do not create synthetic substitutes or mark external acceptance complete without target evidence.
+OSS implementation, tests, documentation, release preparation, and engineering-quality acceptance are repository-owned activities. They do **not** require written consent, access to a third-party host, or an independent operator. The following evidence path is already present in the repository and can be run/repeated by contributors and CI:
 
-| Existing issue | Required external input/evidence | Current boundary |
+1. **Framework-neutral contract:** keep the synthetic guarded-retriever conformance tests as the fast contract layer. Allow must invoke the wrapped retriever exactly once; deny/defer/malformed/evaluator failure must invoke it zero times.
+2. **Pinned consumer integration:** run the Docker/API acceptance in `tests/integration/langflow` against the immutable Langflow 1.13.2 image digest and the reviewed server-installed component. The CI-only test overlay verifies allow/deny/defer/timeout/malformed/evaluator failure, retriever exception, policy-tweak refusal, and a separately counted bypass sentinel. The reproducible self-hosted image is under `deploy/langflow`.
+3. **Comparative behavior evaluation:** use `benchmarks/experiments` and the deterministic ERP fixture to replay the same workload through no-prefetch, ungoverned-prefetch, and governed-prefetch arms. Preserve precision/recall, unused-prefetch and outcome-observed rates, policy blocks, fixture-estimated resource costs, and measured local evaluator latency with denominators and missing outcomes visible.
+4. **Decision-path performance:** use `benchmarks/performance` to compare the canonical policy evaluator with its no-op baseline over fixed rule-count profiles. Treat the 5% overhead and 1,000 decisions/second values as targets, not pass criteria or guarantees.
+5. **Evidence integrity:** retain raw observations, exact workload/configuration/dependency hashes, source SHA, environment, commands, sample accounting, analysis code, and machine-readable summaries in immutable evidence bundles. Validate bundles with `benchmarks/validation/validate_result_bundle.py`; never overwrite earlier results.
+6. **CI qualification:** run the relevant contract, Langflow Docker/API, comparative-evaluation, performance-smoke, and evidence-validation workflows on the exact PR head SHA. A queued or skipped workflow is not a pass; path-filtered workflows run when their declared paths change.
+
+This is the alternative route to repeatable engineering results without depending on an external party. It is not a substitute for live-host evidence and must not be described as proof of production retrieval latency, host capacity, availability, HA, SLA, compliance, or RPO/RTO. Existing completed R1–R6 and Langflow work is preserved; do not open duplicate synthetic work merely to restate already-covered scenarios. Add new tests only for a demonstrated, actionable gap.
+
+## Optional independent Langflow/RAG pilot — post-completion only
+
+The independent pilot is a separate, optional validation outcome. It is **not** an OSS v1 completion, release, or engineering-quality gate. No written operator opt-in is needed to build, test, document, package, release, or improve PrefetchGuard within this repository.
+
+The existing pilot issues remain useful only if an actual independent operator later volunteers to validate a specific deployment:
+
+| Existing issue | Purpose if an external pilot is pursued | Boundary |
 | --- | --- | --- |
-| [#130/#131 pilot consent and environment](https://github.com/mojtaba-arvin/prefetchguard/issues/130) / [#131](https://github.com/mojtaba-arvin/prefetchguard/issues/131) | Actual independent operator's written opt-in and completed environment inventory | Third-party/owner-controlled; no affirmative opt-in recorded |
-| [#193 exact Langflow deployment boundary](https://github.com/mojtaba-arvin/prefetchguard/issues/193) | Exact independently operated deployment and guarded-retriever evidence | Post-completion pilot acceptance; no deployment-specific evidence recorded |
-| [#109 and #134–#141 external pilot](https://github.com/mojtaba-arvin/prefetchguard/issues/109) | Authorized external RAG/MCP operator, agreed scope, deployment access controlled by that operator, raw evidence and report | Separate pilot outcome only; no external pilot may be inferred from local demos |
+| [#130](https://github.com/mojtaba-arvin/prefetchguard/issues/130) | Record the actual operator's authorization and bounded scope | Required only before accessing or instrumenting that operator's environment |
+| [#131](https://github.com/mojtaba-arvin/prefetchguard/issues/131) | Inventory the authorized target environment | Optional pilot preparation; not product implementation |
+| [#193](https://github.com/mojtaba-arvin/prefetchguard/issues/193) | Qualify the exact deployed Langflow retrieval paths | Optional deployment-specific acceptance; not OSS release acceptance |
+| [#109 and #134–#141](https://github.com/mojtaba-arvin/prefetchguard/issues/109) | Track a separately authorized external RAG/MCP pilot and its raw evidence | Optional post-completion outcome only |
 
-The production Collector profile [#364](https://github.com/mojtaba-arvin/prefetchguard/issues/364) remains a deferred post-v1 workstream, separate from the current Langflow priority. Its deployment-owner filesystem, capacity/soak, and PostgreSQL HA qualification children are not planned. Do not reopen or duplicate its already-merged tenant, identity, retention, archive, and synthetic reliability increments.
+Authorization remains mandatory before accessing, provisioning, or instrumenting someone else's environment. It does not restrict repository-owned synthetic testing or delivery. Do not claim that a live independent pilot occurred unless its actual target evidence exists.
+
+The production Collector profile [#364](https://github.com/mojtaba-arvin/prefetchguard/issues/364) remains deferred post-v1 work, separate from the current OSS completion path. Deployment-owner filesystem, capacity/soak, and PostgreSQL HA qualification are not OSS v1 deliverables. Do not reopen or duplicate already-merged tenant, identity, retention, archive, and synthetic reliability increments.
 
 ## Execution order
 
-1. **Langflow repository delivery — completed:** [PR #363](https://github.com/mojtaba-arvin/prefetchguard/pull/363) merged the reproducible self-hosted image; its exact-head Docker/API acceptance passed. Maintain the pinned image and rerun acceptance when the adapter, packages, or base-image digest changes.
-2. **Keep R6 bounded** — preserve the completed repository-owned synthetic baseline; use platform-native tools for deployment-owner filesystem, host-capacity, and database-HA operations.
-3. **Independent pilot — optional post-completion acceptance:** proceed through #130 → #131 → #193 only if an actual independent operator opts in. This does not block repository-owned Langflow software completion. An approved release owner must also set GHCR package visibility appropriately after the first Collector image publication.
+1. **Repository-owned OSS delivery and acceptance:** continue implementation, tests, docs, packaging, and release using repository fixtures, pinned integrations, reproducible benchmarks, and exact-head CI. No external operator dependency.
+2. **Maintain existing evidence:** rerun the pinned Langflow acceptance when its image, adapter, or package inputs change; run comparative/performance harnesses when their code or methodology changes; retain immutable evidence bundles.
+3. **Optional independent pilot:** pursue #130 → #131 → #193 only if an independent operator volunteers and grants authorization. This path cannot block OSS completion or release.
+4. **Release-owner operational action:** GHCR package visibility must be set appropriately by an authorized package owner after first Collector image publication before anonymous pulls are advertised.
 
 ## Change control
 
