@@ -101,4 +101,3 @@ def verify_environment(
             raise ValueError("main deployment policy must target branches")
         if item.get("name") == "v*" and item.get("type") not in (None, "tag"):
             raise ValueError("v* deployment policy must target tags")
-
