@@ -80,9 +80,7 @@ class ReleaseMetadataTests(unittest.TestCase):
         ]
         for index, package_name in enumerate(LANGFLOW_DOCKER_PACKAGES):
             continuation = " \\\n" if index < len(LANGFLOW_DOCKER_PACKAGES) - 1 else "\n"
-            dockerfile_lines.append(
-                f"      {package_name}==0.1.0{continuation}"
-            )
+            dockerfile_lines.append(f"      {package_name}==0.1.0{continuation}")
         langflow_dockerfile.write_text("".join(dockerfile_lines), encoding="utf-8")
         (root / "LICENSE").write_text("MIT License\n", encoding="utf-8")
         return root
@@ -99,9 +97,7 @@ class ReleaseMetadataTests(unittest.TestCase):
         )
         self.assertEqual(result["contractVersion"], "1.0.0")
         self.assertTrue(result["offlineInstallerVersionAgnostic"])
-        self.assertEqual(
-            result["langflowDockerPackagePinCount"], len(LANGFLOW_DOCKER_PACKAGES)
-        )
+        self.assertEqual(result["langflowDockerPackagePinCount"], len(LANGFLOW_DOCKER_PACKAGES))
 
     def test_rejects_python_manifest_version_drift(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -190,9 +186,7 @@ class ReleaseMetadataTests(unittest.TestCase):
                 "prefetchguard-core==0.1.0", "prefetchguard-core==0.2.0"
             )
             dockerfile.write_text(source, encoding="utf-8")
-            with self.assertRaisesRegex(
-                ValueError, "Langflow Dockerfile package version mismatch"
-            ):
+            with self.assertRaisesRegex(ValueError, "Langflow Dockerfile package version mismatch"):
                 verify(root)
 
 
