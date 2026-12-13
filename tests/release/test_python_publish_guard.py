@@ -257,13 +257,11 @@ class EnvironmentTests(unittest.TestCase):
             verify_environment(
                 self._environment(),
                 [{"name": "main", "type": "tag"}, {"name": "v*", "type": "tag"}],
-                require_reviewers=True,
             )
         with self.assertRaises(ValueError):
             verify_environment(
                 self._environment(),
                 [{"name": "main", "type": "branch"}, {"name": "v*", "type": "branch"}],
-                require_reviewers=True,
             )
 
     def test_rejects_non_custom_branch_policy(self):
