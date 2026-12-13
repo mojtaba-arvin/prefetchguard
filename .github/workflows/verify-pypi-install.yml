@@ -1,0 +1,133 @@
+name: Verify published Python distributions
+run-name: Verify published Python distributions (${{ inputs.gateway_request_id || inputs.release_tag || github.run_number }})
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Existing stable release tag to verify from PyPI"
+        required: true
+        type: string
+      gateway_request_id:
+        description: "Gateway request correlation ID; injected by the configured Gateway."
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Verify clean PyPI installs
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check out exact release source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.release_tag }}
+          path: .release-source
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate protected workflow and exact release source
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          GATEWAY_REQUEST_ID: ${{ inputs.gateway_request_id || '' }}
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          import subprocess
+          import tomllib
+          from pathlib import Path
+
+          if os.environ["GITHUB_REF_NAME"] != "main" or os.environ["GITHUB_REF_PROTECTED"] != "true":
+              raise SystemExit("PyPI verification must run from protected main.")
+          release_tag = os.environ["RELEASE_TAG"]
+          if not release_tag.startswith("v") or "/" in release_tag:
+              raise SystemExit("A stable v-prefixed release tag is required.")
+          workflow_sha = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+          if workflow_sha != os.environ["GITHUB_SHA"]:
+              raise SystemExit("Workflow checkout does not match the dispatched SHA.")
+          source_sha = subprocess.check_output(
+              ["git", "-C", ".release-source", "rev-parse", "HEAD"], text=True
+          ).strip()
+          tag_sha = subprocess.check_output(
+              ["git", "rev-parse", "--verify", f"refs/tags/{release_tag}^{{commit}}"],
+              text=True,
+          ).strip()
+          if source_sha != tag_sha:
+              raise SystemExit("Release tag and source checkout do not match.")
+          metadata = json.loads(
+              Path(".release-source/release/versions.json").read_text(encoding="utf-8")
+          )
+          version = metadata["packageVersion"]
+          if release_tag != f"v{version}":
+              raise SystemExit("Release tag and canonical package version do not match.")
+          for manifest in (
+              ".release-source/packages/python/prefetchguard_core/pyproject.toml",
+              ".release-source/packages/python/prefetchguard_policy/pyproject.toml",
+          ):
+              project = tomllib.loads(Path(manifest).read_text(encoding="utf-8"))["project"]
+              if project["version"] != version:
+                  raise SystemExit(f"{manifest} does not match package version {version}.")
+          print(
+              f"Verifying PyPI packages {version} from source SHA {source_sha}; "
+              f"workflow SHA {workflow_sha}."
+          )
+          print(f"Gateway request correlation: {os.environ.get('GATEWAY_REQUEST_ID') or 'not supplied'}")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write(f"package_version={version}\n")
+          PY
+      - name: Verify clean core, policy, and policy core-extra installs
+        env:
+          PACKAGE_VERSION: ${{ steps.validate.outputs.package_version }}
+        run: |
+          set -euo pipefail
+          install_from_pypi() {
+            local python_bin="$1"
+            local requirement="$2"
+            for attempt in $(seq 1 36); do
+              if "$python_bin" -m pip install --no-cache-dir --index-url https://pypi.org/simple "$requirement"; then
+                return 0
+              fi
+              if [[ "$attempt" -eq 36 ]]; then
+                echo "PyPI Simple index did not expose $requirement after 36 attempts." >&2
+                return 1
+              fi
+              sleep 5
+            done
+          }
+
+          core_venv="$(mktemp -d)"
+          python -m venv "$core_venv"
+          "$core_venv/bin/python" -m pip install --upgrade pip
+          install_from_pypi "$core_venv/bin/python" "prefetchguard-core==$PACKAGE_VERSION"
+          "$core_venv/bin/python" -c "import prefetchguard_core; assert prefetchguard_core.__version__ == '$PACKAGE_VERSION'"
+          "$core_venv/bin/python" -m pip check
+          rm -rf "$core_venv"
+
+          policy_venv="$(mktemp -d)"
+          python -m venv "$policy_venv"
+          "$policy_venv/bin/python" -m pip install --upgrade pip
+          install_from_pypi "$policy_venv/bin/python" "prefetchguard-policy==$PACKAGE_VERSION"
+          "$policy_venv/bin/python" -c "import prefetchguard_policy; assert prefetchguard_policy.__version__ == '$PACKAGE_VERSION'"
+          "$policy_venv/bin/python" -m pip check
+          rm -rf "$policy_venv"
+
+          extra_venv="$(mktemp -d)"
+          python -m venv "$extra_venv"
+          "$extra_venv/bin/python" -m pip install --upgrade pip
+          install_from_pypi "$extra_venv/bin/python" "prefetchguard-policy[core]==$PACKAGE_VERSION"
+          "$extra_venv/bin/python" -c "import prefetchguard_core, prefetchguard_policy; assert prefetchguard_policy.__version__ == '$PACKAGE_VERSION' and prefetchguard_core.__version__ == '$PACKAGE_VERSION'"
+          "$extra_venv/bin/python" -m pip check
+          rm -rf "$extra_venv"
