@@ -47,7 +47,7 @@ The current metadata is:
 
 **Distribution boundary:** reusable Python libraries are published to PyPI; the Collector and other deployable runtime components remain OCI images on GHCR. PyPI is not the Collector deployment channel.
 
-**Current PyPI status:** `NOT PUBLISHED / NOT VERIFIED`. The current GitHub release and package metadata version is `1.1.1`; this does not imply that any package is present on PyPI.
+**Current PyPI status: `PARTIALLY PUBLISHED / NOT FULLY VERIFIED` (2026-12-13).** Both P0 projects have `1.1.1` files on PyPI. The original upload run completed both upload steps, and the original-artifact verifier matched the published wheel/sdist hashes and passed clean installation/import of both base packages. The documented `prefetchguard-policy[core]` extra is **not available** in the published `1.1.1` metadata because the immutable `v1.1.1` source tag predates that extra. See the exact evidence and follow-up in [#377](https://github.com/mojtaba-arvin/prefetchguard/issues/377) and [#391](https://github.com/mojtaba-arvin/prefetchguard/issues/391). Do not overwrite or recreate `1.1.1`.
 
 ### Initial P0 publication
 
@@ -55,7 +55,7 @@ Only these two distributions are in the first PyPI release:
 - `prefetchguard-core` — dependency-free framework-neutral SDK.
 - `prefetchguard-policy` — deterministic policy evaluator; PyYAML and jsonschema are runtime dependencies. The optional `[core]` extra installs `prefetchguard-core` for callers using `evaluate_policy_core`.
 
-Install commands after PyPI publication is independently verified:
+Base installation of both `1.1.1` packages is verified. The optional-extra command remains unsupported for `1.1.1`; use it only after follow-up #391 is released and verified:
 
 ```sh
 python -m pip install prefetchguard-core
@@ -63,24 +63,36 @@ python -m pip install prefetchguard-policy
 python -m pip install "prefetchguard-policy[core]"
 ```
 
-The `Publish Python distributions` workflow supports the initial `v1.1.1` publication from protected `main` only as a packaging-only repack: it verifies the existing published GitHub release, requires both P0 package source trees to be unchanged since the release tag, and builds from the exact current main SHA. The resulting PyPI attestations identify that actual source SHA. Future releases publish from their matching, already-published version tags. Existing PyPI versions are never overwritten; a retry is a no-op only after both expected artifact filenames and SHA-256 hashes match exactly.
+The `Publish Python distributions` workflow checks out and builds from the exact existing release tag, while separately binding the workflow implementation to the exact dispatch SHA. The `v1.1.1` tag's policy manifest does not declare the `[core]` extra even though current `main` does; the published artifact therefore cannot satisfy that extra without changing an immutable version. The next release must use a new, unused patch version and its exact tag (tracked by #391). Existing PyPI versions are never overwritten; a retry is a no-op only after both expected artifact filenames and SHA-256 hashes match exactly.
 
-### Owner-controlled publication setup
+### Current publication controls and remaining owner gates
 
-Before dispatching the initial workflow, verify both PyPI project names are available and configure a Trusted Publisher for each project (or a pending publisher for a not-yet-created project) with:
+The two PyPI Trusted Publisher mappings have been confirmed for owner `mojtaba-arvin`, repository `prefetchguard`, and workflow `publish-python.yml`:
 
-| Setting | Value |
+| PyPI project | OIDC Environment |
 | --- | --- |
-| PyPI project | `prefetchguard-core` and `prefetchguard-policy` |
-| Publisher | GitHub Actions |
-| Owner | `mojtaba-arvin` |
-| Repository | `prefetchguard` |
-| Workflow filename | `publish-python.yml` |
-| Environment | `pypi` |
+| `prefetchguard-core` | `pypi` |
+| `prefetchguard-policy` | `pypi-policy` |
 
-Dispatch eligibility is currently **BLOCKED**. The existing central Gateway App qualification (#4893) does not include `actions:write` or `administration:write`, so GH-001 workflow dispatch and GH-014 ruleset mutation are not authorized. The repository policy requires a dedicated single-repository Release App; its installation and exact permission scope are not verified. Do not broaden the central all-repository App or substitute a raw REST dispatch. Once the release identity and Gateway route are explicitly qualified, dispatch through GH-001 using workflow path `.github/workflows/publish-python.yml`, ref `main`, input `release_tag=v1.1.1`, and `request_id_input=gateway_request_id`; correlate the exact target run and read its terminal result. Read-only GH-013 inventory completed in Gateway issue #4952. It found only the active `default-branch-protection` ruleset (ID `28369706`, target `branch`); no version-tag ruleset exists. The `v*` tag-protection prerequisite is therefore **NOT SATISFIED**. GH-014 ruleset mutation requires `administration:write`, which the central Gateway App does not have; do not broaden that all-repository App. Create a separate `release-approval` Environment with required reviewers and custom deployment policies for protected `main` and protected version tags matching `v*`. Create the OIDC-bound `pypi` Environment separately, with its own `main`/`v*` deployment policies. The workflow checks both configurations, refuses to publish from an unprotected ref, and binds build, human approval, and publication to the exact workflow SHA captured at dispatch. The repository's release policy also requires a dedicated single-repository Release App installed only on `prefetchguard`; its owner-controlled setup and exact permission scope are still `NOT VERIFIED` and must not be inferred from the central Gateway App. Existing Gateway qualification evidence for the central App (#4893) shows `administration:read`, `contents:write`, and `pull_requests:read`, but not `actions:write` or `administration:write`; therefore GH-001 workflow dispatch and GH-014 ruleset mutation are not currently authorized. Do not broaden the central all-repository App to bypass this release boundary. The workflow independently checks these protections before requesting an OIDC token. Do not create or store a PyPI API token.
+Both publication jobs passed their runtime custom deployment-policy checks in run [#49135355618](https://github.com/mojtaba-arvin/prefetchguard/actions/runs/49135355618), and both upload steps completed successfully. The overall run remained failed because its post-upload verification did not pass.
 
-For existing projects, configure publishers from [PyPI project publishing settings](https://pypi.org/manage/project/prefetchguard-core/settings/publishing/) and [policy publishing settings](https://pypi.org/manage/project/prefetchguard-policy/settings/publishing/). For new projects, use [PyPI account-level pending publisher settings](https://pypi.org/manage/account/publishing/). A project-name lookup and publisher setup are owner-controlled; no publication is claimed until PyPI read-back confirms it.
+The independent `release-approval` Environment and dedicated single-repository Release App are **not required** under the revised, merged release contract (PRs [#384](https://github.com/mojtaba-arvin/prefetchguard/pull/384) and [#386](https://github.com/mojtaba-arvin/prefetchguard/pull/386)). Do not recreate these prerequisites. Keep the two per-project OIDC Environments separate and retain their protected `main`/`v*` deployment policies.
+
+Gateway instance qualification [#5100](https://github.com/mojtaba-arvin/github-agent-gateway/issues/5100) completed for this exact public target. It verified repository ID `1477360575`, Gateway pin `c12ccf84905e40ab645cc883d153374b1e21260f`, App installation `189590100`, and grants `actions:write`, `administration:write`, `contents:read`, and `metadata:read`. Therefore GH-001 workflow dispatch and GH-014 repository-ruleset mutation are permission-qualified for this installation; use the exact registered Gateway operations and read back their results.
+
+Fresh GH-013 inventory [#5209](https://github.com/mojtaba-arvin/github-agent-gateway/issues/5209) and ruleset read-back [#5211](https://github.com/mojtaba-arvin/github-agent-gateway/issues/5211) verified active repository ruleset `protect-version-tags` (ID `29419317`): target `tag`, include `refs/tags/v*`, active enforcement, `update` and `deletion` rules, and `current_user_can_bypass: never`. Version-tag protection is **SATISFIED**; do not create a duplicate or add bypass actors. The default-branch ruleset was not changed.
+
+The remaining permission boundary is Contents:write. The qualified installation grants only `contents:read`; GH-005 branch/ref deletion and GH-007 version-tag creation / GH-008 release creation require `contents:write`. GH-005 also requires `pull_requests:read`, `issues:read`, and `actions:read`; the current `actions:write` and `administration:write` grants satisfy the latter read levels, but `contents:write`, `pull_requests:read`, and `issues:read` are absent. These operations remain unavailable through this installation. Do not broaden the central all-repository App or bypass Gateway with raw REST/CLI. This blocks deletion of obsolete refs and creation of a new release tag/GitHub Release until an explicitly authorized contents-write route is configured.
+
+The original upload and read-only verification evidence is:
+
+- [#49135355618](https://github.com/mojtaba-arvin/prefetchguard/actions/runs/49135355618): build passed; both P0 upload steps passed; post-upload verification failed.
+- [#49138508236](https://github.com/mojtaba-arvin/prefetchguard/actions/runs/49138508236): exact source-run qualification and PyPI artifact hashes passed; both base-package clean installs passed; the `[core]` extra check failed because PyPI 1.1.1 does not advertise that extra.
+- [#49136300978](https://github.com/mojtaba-arvin/prefetchguard/actions/runs/49136300978): retry stopped at the existing-version/hash guard before either upload; no artifact was overwritten.
+
+Follow-up [#391](https://github.com/mojtaba-arvin/prefetchguard/issues/391) tracks the next unused patch version and complete optional-extra metadata. Preserve the existing `1.1.1` tag, GitHub Release, and PyPI files unchanged. Do not claim the PyPI release fully verified until the new version's exact files, provenance, metadata, base installs, and `[core]` extra all pass public-index read-back.
+
+PyPI project settings can be rechecked at [core publishing settings](https://pypi.org/manage/project/prefetchguard-core/settings/publishing/) and [policy publishing settings](https://pypi.org/manage/project/prefetchguard-policy/settings/publishing/). Do not create or store a PyPI API token.
 
 ### Deferred Python distributions
 
