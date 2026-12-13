@@ -104,10 +104,7 @@ def validate_release_and_source_run(args: argparse.Namespace) -> None:
     api_url = os.environ.get("GITHUB_API_URL", "https://api.github.com")
     repository = os.environ.get("GITHUB_REPOSITORY", "")
     if not token or not repository:
-        raise ValueError(
-            "GITHUB_TOKEN and GITHUB_REPOSITORY are required for "
-            "source-run qualification"
-        )
+        raise ValueError("GITHUB_TOKEN and GITHUB_REPOSITORY are required for source-run qualification")
 
     release_source = Path(args.release_source)
     metadata = json.loads(
@@ -188,10 +185,7 @@ def verify_artifact_hashes(args: argparse.Namespace) -> None:
         urls = metadata.get("urls", [])
         if any(item.get("yanked") for item in urls):
             raise ValueError(f"PyPI release {project} {version} contains yanked files")
-        actual = {
-            item["filename"]: item["digests"]["sha256"]
-            for item in urls
-        }
+        actual = {item["filename"]: item["digests"]["sha256"] for item in urls}
         verify_published_hashes(expected, actual)
         for filename, digest in sorted(expected.items()):
             print(f"Verified {project} {version} {filename} sha256:{digest}")
