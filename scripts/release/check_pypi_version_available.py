@@ -54,7 +54,14 @@ def main() -> int:
         for project in P0_PROJECTS:
             require_version_absent(project, version)
             print(f"{project} {version}: absent from PyPI")
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError, KeyError, ValueError, RuntimeError) as error:
+    except (
+        OSError,
+        UnicodeDecodeError,
+        json.JSONDecodeError,
+        KeyError,
+        ValueError,
+        RuntimeError,
+    ) as error:
         parser.exit(1, f"{error}\n")
     return 0
 
