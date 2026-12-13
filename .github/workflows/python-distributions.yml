@@ -100,8 +100,14 @@ jobs:
             "$venv/bin/python" -c "import importlib; module = importlib.import_module('$IMPORT_NAME'); assert module is not None"
             "$venv/bin/python" -m pip check
             if [[ "$artifact" == *.whl ]]; then
+              if [[ "$IMPORT_NAME" == "prefetchguard_core" ]]; then
+                "$venv/bin/python" -m pip install "jsonschema==4.25.1"
+              else
+                "$venv/bin/python" -m pip install --no-deps "$GITHUB_WORKSPACE/packages/python/prefetchguard_core"
+              fi
               "$venv/bin/python" -m unittest discover -s "$PACKAGE/tests" -p 'test_*.py' -v
             fi
+            "$venv/bin/python" -m pip check
             rm -rf "$venv"
           done
       - name: Verify core has no runtime dependencies

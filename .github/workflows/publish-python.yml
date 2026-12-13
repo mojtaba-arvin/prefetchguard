@@ -136,14 +136,18 @@ jobs:
               else
                 "$venv/bin/python" -c "import prefetchguard_policy; assert prefetchguard_policy.__version__ == '$PACKAGE_VERSION' and callable(prefetchguard_policy.parse_policy)"
               fi
-              "$venv/bin/python" -m pip check
               if [[ "$artifact" == *.whl ]]; then
                 if [[ "$distribution" == "prefetchguard-core" ]]; then
+                  "$venv/bin/python" -m pip install "jsonschema==4.25.1"
                   "$venv/bin/python" -m unittest discover -s packages/python/prefetchguard_core/tests -p 'test_*.py' -v
                 else
+                  core_wheel="$(find dist/prefetchguard-core -maxdepth 1 -name '*.whl' -print -quit)"
+                  test -n "$core_wheel"
+                  "$venv/bin/python" -m pip install --no-deps "$core_wheel"
                   "$venv/bin/python" -m unittest discover -s packages/python/prefetchguard_policy/tests -p 'test_*.py' -v
                 fi
               fi
+              "$venv/bin/python" -m pip check
               rm -rf "$venv"
             done
           done

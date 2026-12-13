@@ -16,6 +16,7 @@ From the repository root:
 
 ```sh
 python -m pip install -e packages/python/prefetchguard_core
+python -m pip install jsonschema==4.25.1  # test-only dependency
 python -m unittest discover -s packages/python/prefetchguard_core/tests -v
 ```
 
