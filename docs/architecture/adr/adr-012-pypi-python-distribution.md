@@ -33,6 +33,7 @@ Only P0 is authorized by this decision for the initial publication. P1/P2 remain
 
 ### Release and publication security
 
+- Require a dedicated single-repository Release App for release authorization under the repository's existing capability policy. Its installation and permission scope are owner-controlled; the central Gateway App is not a substitute and must not be broadened implicitly.
 - Use GitHub Actions OIDC Trusted Publishing; do not create or store long-lived PyPI API tokens.
 - Build and verify artifacts before a separate publish job. The build job has read-only repository permission. Only the publish job receives `id-token: write`.
 - Publish only from a version-matched, already-existing GitHub release tag, or for the initial `1.1.1` publication, from protected `main` after verifying that the P0 package source trees are unchanged since the existing `v1.1.1` release tag.
@@ -63,6 +64,8 @@ Only P0 is authorized by this decision for the initial publication. P1/P2 remain
 The core package remains offline-capable and has no runtime dependencies. Policy evaluation uses only its declared PyYAML/jsonschema dependencies. The publisher workflow uses read-only permissions for build and narrowly scoped OIDC permission for upload. Required reviewer approval and explicit deployment branch policies reduce the chance of an unreviewed workflow publishing a package. No secrets, prompts, document contents, embeddings, or customer data are introduced into package metadata or release artifacts.
 
 ## Validation evidence and review triggers
+
+Adversarial guard tests reject mismatched release tags, unprotected refs, non-main manual dispatch, P0 source changes during the initial repack, malformed project manifests, incomplete wheel/sdist pairs, mismatched existing PyPI hashes, and missing reviewer/deployment environment protections.
 
 The P0 qualification workflow builds wheels and source distributions on Python 3.10–3.13, validates metadata, installs both artifact types in isolated environments, and runs the existing package tests. This is repository-owned package evidence only.
 
