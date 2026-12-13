@@ -23,20 +23,17 @@ class PublishWorkflowContractTests(unittest.TestCase):
             self.workflow.count("ref: ${{ needs.build.outputs.source_sha }}"),
             2,
         )
-        self.assertIn('validate_exact_sha(tag_sha, source_sha)', self.workflow)
+        self.assertIn("validate_exact_sha(tag_sha, source_sha)", self.workflow)
         self.assertIn('Path(".release-source/release/versions.json")', self.workflow)
-        self.assertIn('.release-source/packages/python/prefetchguard_core', self.workflow)
-        self.assertIn('.release-source/packages/python/prefetchguard_policy', self.workflow)
+        self.assertIn(".release-source/packages/python/prefetchguard_core", self.workflow)
+        self.assertIn(".release-source/packages/python/prefetchguard_policy", self.workflow)
         self.assertIn('output.write(f"source_sha={source_sha}\\n")', self.workflow)
         self.assertIn('output.write(f"workflow_sha={workflow_sha}\\n")', self.workflow)
 
     def test_approval_and_publish_verify_both_workflow_and_source_checkouts(self):
-        source_check = (
-            'test "$(git -C .release-source rev-parse HEAD)" = '
-            '"$SOURCE_SHA"'
-        )
+        source_check = 'test "$(git -C .release-source rev-parse HEAD)" = "$SOURCE_SHA"'
         self.assertEqual(self.workflow.count(source_check), 2)
-        self.assertIn('WORKFLOW_SHA: ${{ needs.build.outputs.workflow_sha }}', self.workflow)
+        self.assertIn("WORKFLOW_SHA: ${{ needs.build.outputs.workflow_sha }}", self.workflow)
 
     def test_release_source_is_not_replaced_by_main_or_unpinned_tooling(self):
         self.assertNotIn("git diff --name-only", self.workflow)
