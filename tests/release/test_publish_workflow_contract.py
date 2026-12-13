@@ -13,7 +13,7 @@ class PublishWorkflowContractTests(unittest.TestCase):
     def test_build_uses_exact_release_tag_source_and_main_workflow_sha(self):
         self.assertEqual(
             self.workflow.count("name: Check out exact release source"),
-            4,
+            3,
         )
         self.assertIn(
             "ref: ${{ github.event.release.tag_name || inputs.release_tag }}",
@@ -32,7 +32,7 @@ class PublishWorkflowContractTests(unittest.TestCase):
 
     def test_approval_and_publish_verify_both_workflow_and_source_checkouts(self):
         source_check = 'test "$(git -C .release-source rev-parse HEAD)" = "$SOURCE_SHA"'
-        self.assertEqual(self.workflow.count(source_check), 3)
+        self.assertEqual(self.workflow.count(source_check), 2)
         self.assertIn("WORKFLOW_SHA: ${{ needs.build.outputs.workflow_sha }}", self.workflow)
 
     def test_each_pypi_project_uses_its_matching_trusted_publisher_environment(self):
@@ -44,6 +44,12 @@ class PublishWorkflowContractTests(unittest.TestCase):
         self.assertIn('get_json(f"{base}/pypi-policy/deployment-branch-policies")', self.workflow)
         self.assertIn("Publish prefetchguard-core", self.workflow)
         self.assertIn("Publish prefetchguard-policy", self.workflow)
+
+    def test_publication_has_no_independent_human_approval_gate(self):
+        self.assertNotIn("  approve:\\n", self.workflow)
+        self.assertNotIn("release-approval", self.workflow)
+        self.assertIn("needs: build", self.workflow)
+        self.assertNotIn("needs: [build, approve]", self.workflow)
 
     def test_release_source_is_not_replaced_by_main_or_unpinned_tooling(self):
         self.assertNotIn("git diff --name-only", self.workflow)
