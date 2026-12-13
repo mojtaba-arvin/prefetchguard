@@ -30,7 +30,7 @@ class PublishWorkflowContractTests(unittest.TestCase):
         self.assertIn('output.write(f"source_sha={source_sha}\\n")', self.workflow)
         self.assertIn('output.write(f"workflow_sha={workflow_sha}\\n")', self.workflow)
 
-    def test_approval_and_publish_verify_both_workflow_and_source_checkouts(self):
+    def test_publish_jobs_verify_both_workflow_and_source_checkouts(self):
         source_check = 'test "$(git -C .release-source rev-parse HEAD)" = "$SOURCE_SHA"'
         self.assertEqual(self.workflow.count(source_check), 2)
         self.assertIn("WORKFLOW_SHA: ${{ needs.build.outputs.workflow_sha }}", self.workflow)
@@ -46,7 +46,7 @@ class PublishWorkflowContractTests(unittest.TestCase):
         self.assertIn("Publish prefetchguard-policy", self.workflow)
 
     def test_publication_has_no_independent_human_approval_gate(self):
-        self.assertNotIn("  approve:\\n", self.workflow)
+        self.assertNotIn("  approve:\n", self.workflow)
         self.assertNotIn("release-approval", self.workflow)
         self.assertIn("needs: build", self.workflow)
         self.assertNotIn("needs: [build, approve]", self.workflow)
