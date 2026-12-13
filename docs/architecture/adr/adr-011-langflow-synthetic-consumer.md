@@ -84,7 +84,7 @@ This evidence qualifies only the pinned image, trusted component modules, and sy
 
 PR #363 merged at `b37cc0689d94a5272af8b966b5ca834e64527e4`. The exact PR-head required aggregate passed, including Docker/API acceptance. The post-merge roadmap reconciliation is in PR #365, merged at `e49ea908111cc2ee412c1e019a0590f7394ff747`.
 
-This completes the repository-owned adapter, pinned synthetic host integration, and reproducible self-hosted image path. It does not qualify an independently operated Langflow deployment or every possible flow topology. The independent pilot remains a separate post-completion acceptance path under #130/#131/#193; no operator opt-in, environment inventory, outreach, or live test is claimed.
+This completes the repository-owned adapter, pinned synthetic host integration, and reproducible self-hosted image path. It does not qualify an independently operated Langflow deployment or every possible flow topology. This repository-owned path is sufficient for OSS implementation and engineering acceptance; it requires no external operator opt-in. The independent pilot under #130/#131/#193 is optional post-completion deployment validation only. No operator opt-in, environment inventory, outreach, or live test is claimed.
 
 ## Alternatives considered
 
@@ -106,7 +106,7 @@ It does **not** prove:
 - production readiness, security certification, SLA, or performance characteristics;
 - acceptance by an independent operator or operation in a customer environment.
 
-The independent live deployment qualification remains separately governed by #130 (written operator opt-in), #131 (authorized environment inventory), and #193 (exact deployment and full retrieval-path qualification). Synthetic project-owned CI is not a substitute for those gates and does not close or supersede them.
+An independent live deployment qualification, if pursued, is separately governed by #130 (operator authorization before external access), #131 (authorized environment inventory), and #193 (exact deployment and retrieval-path qualification). These are gates only for that optional external pilot. They are not prerequisites for repository-owned implementation, testing, documentation, release, or OSS completion. Synthetic project-owned CI establishes bounded, reproducible repository evidence; it does not claim live deployment qualification.
 
 No live outreach, access, provisioning, instrumentation, or testing is authorized by this ADR.
 
@@ -114,7 +114,7 @@ No live outreach, access, provisioning, instrumentation, or testing is authorize
 
 - The optional Langflow adapter is implemented and merged in #332; the pinned Docker/API consumer integration is implemented and merged in #334; the reproducible self-hosted image is implemented and merged in #363.
 - Keep the generic conformance fixture (#183) as the fast, framework-neutral contract layer.
-- Keep host-specific operator qualification under #193, sequenced after #130 and #131.
+- Keep optional host-specific operator qualification under #193, sequenced after #130 and #131 only when an external pilot is actually pursued.
 - Revisit the selection only if the Langflow extension contract changes materially, its integration cannot meet the fail-closed boundary, or a stronger consumer candidate is supported by concrete evidence.
 
 ## Review triggers
