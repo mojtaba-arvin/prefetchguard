@@ -44,6 +44,7 @@ jobs:
           RELEASE_TAG: ${{ github.event.release.tag_name || inputs.release_tag }}
           EVENT_NAME: ${{ github.event_name }}
           REF_NAME: ${{ github.ref_name }}
+          REF_PROTECTED: ${{ github.ref_protected }}
           REPOSITORY: ${{ github.repository }}
           GITHUB_TOKEN: ${{ github.token }}
           GATEWAY_REQUEST_ID: ${{ inputs.gateway_request_id || '' }}
@@ -52,6 +53,7 @@ jobs:
           import json
           import os
           import subprocess
+          import tomllib
           import urllib.request
           from pathlib import Path
 
@@ -62,6 +64,8 @@ jobs:
               raise SystemExit("Initial manual publication must run from protected main.")
           if os.environ["EVENT_NAME"] != "workflow_dispatch" and os.environ["REF_NAME"] != release_tag:
               raise SystemExit("Release event tag and checked-out ref do not match.")
+          if os.environ["REF_PROTECTED"] != "true":
+              raise SystemExit("Publishing is allowed only from a protected branch or protected version tag.")
           result = subprocess.run(
               ["git", "rev-parse", "--verify", f"refs/tags/{release_tag}^{{commit}}"],
               check=False,
@@ -80,8 +84,8 @@ jobs:
               "prefetchguard-policy": Path("packages/python/prefetchguard_policy/pyproject.toml"),
           }
           for name, manifest in projects.items():
-              content = manifest.read_text(encoding="utf-8")
-              if f'name = "{name}"' not in content or f'version = "{version}"' not in content:
+              project = tomllib.loads(manifest.read_text(encoding="utf-8")).get("project", {})
+              if project.get("name") != name or project.get("version") != version:
                   raise SystemExit(f"{manifest} does not declare {name} version {version}.")
 
           if os.environ["EVENT_NAME"] == "workflow_dispatch":

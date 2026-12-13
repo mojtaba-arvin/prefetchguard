@@ -89,6 +89,7 @@ Do not silently rewrite an accepted decision. Supersede it with a new ADR that l
 **Evidence boundary:** This proves only the pinned image, server-installed modules, tested synthetic flow, and listed cases. It does not qualify arbitrary deployments, prove every possible Langflow flow is guarded, or satisfy the independent operator pilot. #193 remains separate and follows written opt-in #130 and environment inventory #131. No live access or provisioning is authorized. See [ADR-011](adr/adr-011-langflow-synthetic-consumer.md).
 
 ### ADR-012: Publish Python libraries through PyPI and runtime images through GHCR
+**Record:** [ADR-012](adr/adr-012-pypi-python-distribution.md)  
 **Status:** Accepted  
 **Date:** 2026-12-13  
 **Decision owner:** Repository owner  
@@ -101,7 +102,7 @@ Do not silently rewrite an accepted decision. Supersede it with a new ADR that l
 - **P1:** `prefetchguard-provenance`, `prefetchguard-privacy`, `prefetchguard-langchain`, `prefetchguard-otel`, after independent build, dependency, and compatibility qualification.
 - **P2:** `prefetchguard-metrics`, `prefetchguard-audit`, `prefetchguard-alerts`, `prefetchguard-langflow`, after artifact, CLI, framework, and host compatibility qualification.
 
-**Release security:** Use GitHub Actions OIDC Trusted Publishing with short-lived credentials; do not store PyPI API tokens. Build and verify artifacts before a separate publish job. The publish job uses a protected `pypi` GitHub Environment with required reviewers and explicit `main` and `v*` deployment policies. The workflow publishes only the P0 projects, refuses mismatching existing versions, and permits a retry no-op only after exact artifact filename and SHA-256 equality is verified. Publisher configuration is an owner-controlled PyPI account action and must match owner `mojtaba-arvin`, repository `prefetchguard`, workflow `publish-python.yml`, and environment `pypi`.
+**Release security:** Use GitHub Actions OIDC Trusted Publishing with short-lived credentials; do not store PyPI API tokens. Build and verify artifacts before a separate publish job. The publish job uses a protected `pypi` GitHub Environment with required reviewers and explicit `main` and `v*` deployment policies. The workflow also rejects an unprotected source branch/tag. The workflow publishes only the P0 projects, refuses mismatching existing versions, and permits a retry no-op only after exact artifact filename and SHA-256 equality is verified. Publisher configuration is an owner-controlled PyPI account action and must match owner `mojtaba-arvin`, repository `prefetchguard`, workflow `publish-python.yml`, and environment `pypi`.
 
 **Alternatives considered:** GitHub Release assets alone do not provide the standard Python package installation experience; publishing the Collector to PyPI would conflate a deployable service with an importable library; a monolithic package would force optional integrations on core users; long-lived API-token secrets increase credential exposure and rotation burden.
 
