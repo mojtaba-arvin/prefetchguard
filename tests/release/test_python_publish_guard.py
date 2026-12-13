@@ -228,7 +228,7 @@ class EnvironmentTests(unittest.TestCase):
         }
 
     def _policies(self):
-        return [{"name": "main", "type": "branch"}, {"name": "v*", "type": "tag"}]
+        return [{"name": "main"}, {"name": "v*"}]
 
     def test_release_approval_requires_reviewer_and_protected_refs(self):
         verify_environment(self._environment(), self._policies(), require_reviewers=True)
@@ -248,7 +248,7 @@ class EnvironmentTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             verify_environment(
                 self._environment(),
-                [{"name": "v*", "type": "tag"}],
+                [{"name": "v*"}],
                 require_reviewers=True,
             )
 
@@ -256,7 +256,21 @@ class EnvironmentTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             verify_environment(
                 self._environment(),
-                [{"name": "main", "type": "branch"}],
+                [{"name": "main"}],
+                require_reviewers=True,
+            )
+
+    def test_rejects_explicitly_wrong_policy_types_when_provider_returns_them(self):
+        with self.assertRaises(ValueError):
+            verify_environment(
+                self._environment(),
+                [{"name": "main", "type": "tag"}, {"name": "v*", "type": "tag"}],
+                require_reviewers=True,
+            )
+        with self.assertRaises(ValueError):
+            verify_environment(
+                self._environment(),
+                [{"name": "main", "type": "branch"}, {"name": "v*", "type": "branch"}],
                 require_reviewers=True,
             )
 
