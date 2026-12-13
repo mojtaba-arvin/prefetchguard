@@ -62,6 +62,8 @@ jobs:
           from python_publish_guard import validate_exact_sha, validate_project_manifests, validate_release_ref
           
           release_tag = os.environ["RELEASE_TAG"]
+          checked_out_sha = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+          validate_exact_sha(os.environ["GITHUB_SHA"], checked_out_sha)
           if not release_tag or release_tag.startswith("-") or "/" in release_tag:
               raise SystemExit("A valid existing release tag is required.")
           
@@ -110,6 +112,7 @@ jobs:
           )
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
               output.write(f"package_version={version}\n")
+              output.write(f"source_sha={os.environ['GITHUB_SHA']}\n")
           print(f"Validated P0 release {version} from {os.environ['GITHUB_SHA']}.")
           print(f"Gateway request correlation: {os.environ.get('GATEWAY_REQUEST_ID') or 'not supplied'}")
           PY
