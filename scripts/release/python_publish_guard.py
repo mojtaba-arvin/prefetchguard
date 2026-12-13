@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import hashlib
 import tomllib
+from collections.abc import Mapping, Sequence
 from pathlib import Path
-from typing import Mapping, Sequence
 
 
 def validate_exact_sha(expected_sha: str, checked_out_sha: str) -> None:

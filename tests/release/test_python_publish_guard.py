@@ -225,11 +225,19 @@ class EnvironmentTests(unittest.TestCase):
 
     def test_rejects_missing_main_policy(self):
         with self.assertRaises(ValueError):
-            verify_environment(self._environment(), [{"name": "v*", "type": "tag"}], require_reviewers=True)
+            verify_environment(
+                self._environment(),
+                [{"name": "v*", "type": "tag"}],
+                require_reviewers=True,
+            )
 
     def test_rejects_missing_version_tag_policy(self):
         with self.assertRaises(ValueError):
-            verify_environment(self._environment(), [{"name": "main", "type": "branch"}], require_reviewers=True)
+            verify_environment(
+                self._environment(),
+                [{"name": "main", "type": "branch"}],
+                require_reviewers=True,
+            )
 
     def test_rejects_non_custom_branch_policy(self):
         environment = self._environment()
