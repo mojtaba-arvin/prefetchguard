@@ -51,6 +51,14 @@ class PublishWorkflowContractTests(unittest.TestCase):
         self.assertIn("needs: build", self.workflow)
         self.assertNotIn("needs: [build, approve]", self.workflow)
 
+    def test_clean_install_retries_pypi_simple_index_propagation(self):
+        self.assertEqual(self.workflow.count("for attempt in $(seq 1 24)"), 3)
+        self.assertEqual(self.workflow.count("sleep 5"), 3)
+        self.assertEqual(
+            self.workflow.count("PyPI Simple index did not expose"),
+            2,
+        )
+
     def test_release_source_is_not_replaced_by_main_or_unpinned_tooling(self):
         self.assertNotIn("git diff --name-only", self.workflow)
         self.assertNotIn(".release-guard", self.workflow)
