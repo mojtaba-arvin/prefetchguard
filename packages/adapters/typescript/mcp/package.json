@@ -1,6 +1,6 @@
 {
   "name": "@prefetchguard/mcp-middleware",
-  "version": "1.0.1",
+  "version": "1.1.1",
   "description": "Metadata-only speculative MCP middleware for PrefetchGuard",
   "license": "MIT",
   "type": "module",

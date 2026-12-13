@@ -4,7 +4,7 @@ This directory builds an optional Langflow host image with the PrefetchGuard gua
 
 ## Build
 
-The base image is pinned to the exact Langflow 1.13.2 digest exercised by the repository's Docker/API acceptance workflow. Build the four local wheels first; the subsequent Docker build installs only from that local wheelhouse and does not contact a Python package registry.
+The base image is pinned to the exact Langflow 1.13.2 digest exercised by the repository's Docker/API acceptance workflow. Build the four local wheels first; the subsequent Docker build installs only from that local wheelhouse and does not contact a Python package registry. The four package versions in the Dockerfile must match `release/versions.json`; `python scripts/release/verify_metadata.py` checks this before a release.
 
 From the repository root:
 
