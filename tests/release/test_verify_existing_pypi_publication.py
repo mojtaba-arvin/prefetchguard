@@ -17,10 +17,7 @@ class SourceRunValidationTests(unittest.TestCase):
             "head_sha": "2a81abdada7e29802f8ef516087604c6b81630e5",
             "event": "workflow_dispatch",
             "workflow_id": 452324642,
-            "name": (
-                "Publish Python distributions "
-                "(prefetchguard-pypi-dispatch-v111-retry-20261213-01)"
-            ),
+            "name": "Publish Python distributions (prefetchguard-pypi-dispatch-v111-retry-20261213-01)",
         }
         self.jobs = [
             {
