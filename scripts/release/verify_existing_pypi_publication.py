@@ -104,7 +104,10 @@ def validate_release_and_source_run(args: argparse.Namespace) -> None:
     api_url = os.environ.get("GITHUB_API_URL", "https://api.github.com")
     repository = os.environ.get("GITHUB_REPOSITORY", "")
     if not token or not repository:
-        raise ValueError("GITHUB_TOKEN and GITHUB_REPOSITORY are required for source-run qualification")
+        raise ValueError(
+            "GITHUB_TOKEN and GITHUB_REPOSITORY are required for "
+            "source-run qualification"
+        )
 
     release_source = Path(args.release_source)
     metadata = json.loads(
