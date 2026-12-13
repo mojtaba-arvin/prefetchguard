@@ -6,6 +6,13 @@ This project follows Semantic Versioning for distributable packages. The decisio
 policy, provenance, collector, and evaluation schemas have their own contract
 version and are not implicitly coupled to the package release version.
 
+## 1.1.0 — Governed Langflow integration (2026-12-13)
+
+- Add the optional Python Langflow adapter with a trusted server-installed PrefetchGuard retriever component; keep the framework-neutral SDK and other adapters independently usable.
+- Add pinned Langflow 1.13.2 Docker/API synthetic acceptance and a reproducible self-hosted Langflow image built from local PrefetchGuard wheels with hardened server configuration.
+- Preserve the guarded execution contract: allowed retrieval invokes the wrapped retriever once; denied, deferred, malformed, or evaluator-failure paths do not invoke it.
+- Preserve the local-first Collector restore lifecycle by retaining the prior running/stopped state and failing closed when the state cannot be determined.
+
 ## 1.0.1 — Operational lifecycle update (2026-12-04)
 
 - Add a guarded single-node SQLite restore workflow with verified input, a retained pre-restore snapshot, staged publication, rollback handling, and operator documentation.
@@ -39,6 +46,6 @@ version and are not implicitly coupled to the package release version.
 
 ## Unreleased
 
-- Record follow-up changes after the 1.0.0-rc.1 candidate here.
+- Record follow-up changes after the 1.1.0 release here.
 - Do not interpret synthetic fixtures or local evaluator timings as production
   retrieval or deployment performance.
