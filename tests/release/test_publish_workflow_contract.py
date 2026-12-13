@@ -52,8 +52,8 @@ class PublishWorkflowContractTests(unittest.TestCase):
         self.assertNotIn("needs: [build, approve]", self.workflow)
 
     def test_clean_install_retries_pypi_simple_index_propagation(self):
-        self.assertEqual(self.workflow.count("for attempt in $(seq 1 24)"), 3)
-        self.assertEqual(self.workflow.count("sleep 5"), 3)
+        self.assertEqual(self.workflow.count("for attempt in $(seq 1 24)"), 2)
+        self.assertEqual(self.workflow.count("sleep 5"), 2)
         self.assertEqual(
             self.workflow.count("PyPI Simple index did not expose"),
             2,
