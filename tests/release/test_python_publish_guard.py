@@ -182,8 +182,12 @@ class ArtifactTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             directory = Path(temp)
             self._artifacts(directory)
-            wheel_attestation = directory / "prefetchguard_core-1.1.1-py3-none-any.whl.publish.attestation"
-            sdist_attestation = directory / "prefetchguard_core-1.1.1.tar.gz.publish.attestation"
+            wheel_attestation = (
+                directory / "prefetchguard_core-1.1.1-py3-none-any.whl.publish.attestation"
+            )
+            sdist_attestation = (
+                directory / "prefetchguard_core-1.1.1.tar.gz.publish.attestation"
+            )
             wheel_attestation.write_text("signed wheel provenance")
             sdist_attestation.write_text("signed sdist provenance")
             hashes = expected_artifact_hashes(directory)
