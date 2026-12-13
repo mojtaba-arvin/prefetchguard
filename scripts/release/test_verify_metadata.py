@@ -7,14 +7,16 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from verify_metadata import (
-    CONTRACT_VERSION_SOURCES,
-    DASHBOARD_MANIFEST,
-    MCP_INSTALL_TEST,
-    POLICY_AGENT_VERSION_SOURCE,
-    PYTHON_VERSION_MODULES,
-    verify,
-)
+import verify_metadata
+
+CONTRACT_VERSION_SOURCES = verify_metadata.CONTRACT_VERSION_SOURCES
+DASHBOARD_MANIFEST = verify_metadata.DASHBOARD_MANIFEST
+LANGFLOW_DOCKERFILE = verify_metadata.LANGFLOW_DOCKERFILE
+LANGFLOW_DOCKER_PACKAGES = verify_metadata.LANGFLOW_DOCKER_PACKAGES
+MCP_INSTALL_TEST = verify_metadata.MCP_INSTALL_TEST
+POLICY_AGENT_VERSION_SOURCE = verify_metadata.POLICY_AGENT_VERSION_SOURCE
+PYTHON_VERSION_MODULES = verify_metadata.PYTHON_VERSION_MODULES
+verify = verify_metadata.verify
 
 
 class ReleaseMetadataTests(unittest.TestCase):
@@ -71,6 +73,16 @@ class ReleaseMetadataTests(unittest.TestCase):
             'CORE_TARBALL="$(find "$BUNDLE/npm" -name \'prefetchguard-core-*.tgz\')"\n',
             encoding="utf-8",
         )
+        langflow_dockerfile = root / LANGFLOW_DOCKERFILE
+        langflow_dockerfile.parent.mkdir(parents=True, exist_ok=True)
+        langflow_dockerfile.write_text(
+            "RUN python -m pip install --no-index --find-links=/tmp/wheelhouse \\\n"
+            "      prefetchguard-core==0.1.0 \\\n"
+            "      prefetchguard-policy==0.1.0 \\\n"
+            "      prefetchguard-langchain==0.1.0 \\\n"
+            "      prefetchguard-langflow==0.1.0\n",
+            encoding="utf-8",
+        )
         (root / "LICENSE").write_text("MIT License\n", encoding="utf-8")
         return root
 
@@ -80,9 +92,13 @@ class ReleaseMetadataTests(unittest.TestCase):
         self.assertTrue(result["valid"])
         self.assertEqual(result["packageManifestCount"], 2)
         self.assertEqual(result["contractVersionSourceCount"], len(CONTRACT_VERSION_SOURCES))
-        self.assertEqual(result["packageVersionSourceCount"], len(PYTHON_VERSION_MODULES) + 3)
+        self.assertEqual(
+            result["packageVersionSourceCount"],
+            len(PYTHON_VERSION_MODULES) + 3 + len(LANGFLOW_DOCKER_PACKAGES),
+        )
         self.assertEqual(result["contractVersion"], "1.0.0")
         self.assertTrue(result["offlineInstallerVersionAgnostic"])
+        self.assertEqual(result["langflowDockerPackagePinCount"], len(LANGFLOW_DOCKER_PACKAGES))
 
     def test_rejects_python_manifest_version_drift(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -160,6 +176,17 @@ class ReleaseMetadataTests(unittest.TestCase):
                 encoding="utf-8",
             )
             with self.assertRaisesRegex(ValueError, "npm package or lockfile version mismatch"):
+                verify(root)
+
+    def test_rejects_langflow_dockerfile_package_version_drift(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = self._root(temporary)
+            dockerfile = root / LANGFLOW_DOCKERFILE
+            source = dockerfile.read_text(encoding="utf-8").replace(
+                "prefetchguard-core==0.1.0", "prefetchguard-core==0.2.0"
+            )
+            dockerfile.write_text(source, encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "Langflow Dockerfile package version mismatch"):
                 verify(root)
 
 

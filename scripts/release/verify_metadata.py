@@ -24,6 +24,13 @@ POLICY_AGENT_VERSION_SOURCE = (
 )
 DASHBOARD_MANIFEST = "apps/dashboard/package.json"
 MCP_INSTALL_TEST = "packages/adapters/typescript/mcp/test/package-install.test.mjs"
+LANGFLOW_DOCKERFILE = "deploy/langflow/Dockerfile"
+LANGFLOW_DOCKER_PACKAGES = (
+    "prefetchguard-core",
+    "prefetchguard-policy",
+    "prefetchguard-langchain",
+    "prefetchguard-langflow",
+)
 
 CONTRACT_VERSION_SOURCES = (
     "schemas/decision/decision-record.schema.json",
@@ -152,6 +159,20 @@ def verify(root: Path) -> dict[str, object]:
         raise ValueError("dashboard package version mismatch")
     checked.append(DASHBOARD_MANIFEST)
 
+    langflow_dockerfile_path = root / LANGFLOW_DOCKERFILE
+    try:
+        langflow_dockerfile = langflow_dockerfile_path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        raise ValueError("Langflow Dockerfile is missing or unreadable") from exc
+    for package_name in LANGFLOW_DOCKER_PACKAGES:
+        pins = re.findall(
+            rf"(?m)^\s+{re.escape(package_name)}==([^\s\\]+)\s*\\?$",
+            langflow_dockerfile,
+        )
+        if pins != [package_version]:
+            raise ValueError(f"Langflow Dockerfile package version mismatch: {package_name}")
+    checked.append(LANGFLOW_DOCKERFILE)
+
     mcp_test_path = root / MCP_INSTALL_TEST
     try:
         mcp_test = mcp_test_path.read_text(encoding="utf-8")
@@ -199,7 +220,10 @@ def verify(root: Path) -> dict[str, object]:
         "license": expected_license,
         "packageManifestCount": len(python_manifests) + len(npm_manifests),
         "contractVersionSourceCount": len(CONTRACT_VERSION_SOURCES),
-        "packageVersionSourceCount": len(PYTHON_VERSION_MODULES) + 3,
+        "packageVersionSourceCount": (
+            len(PYTHON_VERSION_MODULES) + 3 + len(LANGFLOW_DOCKER_PACKAGES)
+        ),
+        "langflowDockerPackagePinCount": len(LANGFLOW_DOCKER_PACKAGES),
         "offlineInstallerVersionAgnostic": True,
         "checkedPathCount": len(checked),
         "checkedPaths": checked,
