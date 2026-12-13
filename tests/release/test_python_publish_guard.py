@@ -230,7 +230,7 @@ class EnvironmentTests(unittest.TestCase):
     def _policies(self):
         return [{"name": "main"}, {"name": "v*"}]
 
-    def test_release_approval_requires_reviewer_and_protected_refs(self):
+    def test_environment_requires_protected_refs(self):
         verify_environment(self._environment(), self._policies())
 
     def test_pypi_environment_does_not_need_second_reviewer(self):
@@ -250,7 +250,6 @@ class EnvironmentTests(unittest.TestCase):
             verify_environment(
                 self._environment(),
                 [{"name": "main"}],
-                require_reviewers=True,
             )
 
     def test_rejects_explicitly_wrong_policy_types_when_provider_returns_them(self):
@@ -271,7 +270,7 @@ class EnvironmentTests(unittest.TestCase):
         environment = self._environment()
         environment["deployment_branch_policy"] = {"custom_branch_policies": False}
         with self.assertRaises(ValueError):
-            verify_environment(environment, self._policies(), require_reviewers=True)
+            verify_environment(environment, self._policies())
 
 
 if __name__ == "__main__":
