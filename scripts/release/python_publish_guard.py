@@ -8,6 +8,11 @@ from pathlib import Path
 from typing import Mapping, Sequence
 
 
+def validate_exact_sha(expected_sha: str, checked_out_sha: str) -> None:
+    if not expected_sha or expected_sha != checked_out_sha:
+        raise ValueError("approval and publication must use the exact workflow SHA")
+
+
 def validate_release_ref(
     *,
     release_tag: str,

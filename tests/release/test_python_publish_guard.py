@@ -8,11 +8,21 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts" / "releas
 from python_publish_guard import (
     expected_artifact_hashes,
     should_publish,
+    validate_exact_sha,
     validate_project_manifests,
     validate_release_ref,
     verify_environment,
     verify_published_hashes,
 )
+
+
+class ExactShaTests(unittest.TestCase):
+    def test_accepts_exact_workflow_sha(self):
+        validate_exact_sha("abc123", "abc123")
+
+    def test_rejects_moved_branch_or_tag_checkout(self):
+        with self.assertRaises(ValueError):
+            validate_exact_sha("abc123", "def456")
 
 
 class ReleaseReferenceTests(unittest.TestCase):

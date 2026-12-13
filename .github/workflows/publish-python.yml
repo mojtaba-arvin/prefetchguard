@@ -29,10 +29,11 @@ jobs:
       contents: read
     outputs:
       package_version: ${{ steps.release.outputs.package_version }}
+      source_sha: ${{ steps.release.outputs.source_sha }}
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.release.tag_name || github.ref_name }}
+          ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-python@v5
@@ -58,7 +59,7 @@ jobs:
           from pathlib import Path
           
           sys.path.insert(0, "scripts/release")
-          from python_publish_guard import validate_project_manifests, validate_release_ref
+          from python_publish_guard import validate_exact_sha, validate_project_manifests, validate_release_ref
           
           release_tag = os.environ["RELEASE_TAG"]
           if not release_tag or release_tag.startswith("-") or "/" in release_tag:
@@ -174,12 +175,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.release.tag_name || github.ref_name }}
+          ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Confirm release approval uses the exact workflow SHA
+        env:
+          SOURCE_SHA: ${{ needs.build.outputs.source_sha }}
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA" && test "$GITHUB_SHA" = "$SOURCE_SHA"
       - name: Require protected release-approval Environment
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -224,7 +229,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.release.tag_name || github.ref_name }}
+          ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-python@v5
@@ -234,6 +239,10 @@ jobs:
         with:
           name: python-distributions
           path: dist
+      - name: Confirm publication uses the exact workflow SHA
+        env:
+          SOURCE_SHA: ${{ needs.build.outputs.source_sha }}
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA" && test "$GITHUB_SHA" = "$SOURCE_SHA"
       - name: Require protected PyPI OIDC Environment
         env:
           GITHUB_TOKEN: ${{ github.token }}
