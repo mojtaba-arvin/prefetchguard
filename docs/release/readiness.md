@@ -80,9 +80,10 @@ and a new exact-tag run. In particular:
   image as deployable. Do not infer these properties from a tag name or a
   successful source build alone.
 
-The tagged release workflow re-runs package tests, cross-language synthetic
-acceptance, pinned Langflow Docker/API acceptance, security/dependency/license
-audits, and network-isolated offline installation. It publishes the verified offline archive, artifact manifest,
+For subsequent tags, the Verified Release workflow now also re-runs the pinned
+Langflow Docker/API acceptance before publication, alongside package tests,
+cross-language synthetic acceptance, security/dependency/license audits, and
+network-isolated offline installation. It publishes the verified offline archive, artifact manifest,
 a CycloneDX inventory SBOM containing the exact staged artifact hashes, Python
 and npm dependency SBOMs, license inventory, and SHA-256 checksums. The
 distribution inventory SBOM and dependency-graph SBOMs are separate artifacts
