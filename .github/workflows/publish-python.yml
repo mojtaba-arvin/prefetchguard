@@ -171,7 +171,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: release-approval
-      url: https://github.com/${{ github.repository }}/releases/tag/${{ github.event.release.tag_name || inputs.release_tag }}
+      url: https://github.com/${{ github.repository }}/commit/${{ github.sha }}
     permissions:
       actions: read
       contents: read
