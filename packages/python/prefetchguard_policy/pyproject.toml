@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "prefetchguard-policy"
-version = "1.1.1"
+version = "1.1.2"
 description = "Deterministic, side-effect-free PrefetchGuard policy evaluation"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -24,7 +24,7 @@ classifiers = [
 dependencies = ["PyYAML>=6.0,<7", "jsonschema>=4.25,<5"]
 
 [project.optional-dependencies]
-core = ["prefetchguard-core>=1.1.1,<2"]
+core = ["prefetchguard-core>=1.1.2,<2"]
 
 [project.urls]
 Homepage = "https://github.com/mojtaba-arvin/prefetchguard"
