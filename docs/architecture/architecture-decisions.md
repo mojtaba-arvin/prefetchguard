@@ -122,7 +122,7 @@ Do not silently rewrite an accepted decision. Supersede it with a new ADR that l
 
 **Decision:** Build P0 distributions from their exact existing version tag and bind workflow/source SHAs. Use separate OIDC Environments (`pypi` and `pypi-policy`) with protected `main`/`v*` deployment policies. Do not add a separate `release-approval` Environment or dedicated Release App. Use Gateway GH-001/GH-014 only when exact live permissions authorize the operation; never broaden the central App or bypass Gateway. Preserve published versions and fail closed on artifact-hash mismatches.
 
-**Current evidence:** PyPI 1.1.1 base packages match the original uploaded artifacts and install successfully, but the published policy artifact lacks the `[core]` extra because the immutable `v1.1.1` tag predates it. A new unused patch version is tracked in #391. No protected `v*` tag ruleset was found in GH-013 inventory #4952.
+**Current evidence:** PyPI 1.1.1 base packages match the original uploaded artifacts and install successfully, but the published policy artifact lacks the `[core]` extra because the immutable `v1.1.1` tag predates it. A new unused patch version is tracked in #391. GH-022 qualification #5100 confirms GH-001/GH-014 permissions; GH-013 #5211 verifies active `protect-version-tags` ruleset ID `29419317` with no bypass. GH-005/GH-007/GH-008 remain blocked because the central installation has `contents:read`, not `contents:write`.
 
 ## Product and technical decisions still requiring explicit resolution
 
