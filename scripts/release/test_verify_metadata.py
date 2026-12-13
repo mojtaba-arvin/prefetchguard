@@ -75,13 +75,14 @@ class ReleaseMetadataTests(unittest.TestCase):
         )
         langflow_dockerfile = root / LANGFLOW_DOCKERFILE
         langflow_dockerfile.parent.mkdir(parents=True, exist_ok=True)
-        dockerfile_lines = [
+        langflow_dockerfile.write_text(
             "RUN python -m pip install --no-index --find-links=/tmp/wheelhouse \\\n"
-        ]
-        for index, package_name in enumerate(LANGFLOW_DOCKER_PACKAGES):
-            continuation = " \\\n" if index < len(LANGFLOW_DOCKER_PACKAGES) - 1 else "\n"
-            dockerfile_lines.append(f"      {package_name}==0.1.0{continuation}")
-        langflow_dockerfile.write_text("".join(dockerfile_lines), encoding="utf-8")
+            "      prefetchguard-core==0.1.0 \\\n"
+            "      prefetchguard-policy==0.1.0 \\\n"
+            "      prefetchguard-langchain==0.1.0 \\\n"
+            "      prefetchguard-langflow==0.1.0\n",
+            encoding="utf-8",
+        )
         (root / "LICENSE").write_text("MIT License\n", encoding="utf-8")
         return root
 
