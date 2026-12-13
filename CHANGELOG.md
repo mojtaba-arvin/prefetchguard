@@ -6,6 +6,11 @@ This project follows Semantic Versioning for distributable packages. The decisio
 policy, provenance, collector, and evaluation schemas have their own contract
 version and are not implicitly coupled to the package release version.
 
+## 1.1.2 — P0 optional core extra alignment (2026-12-13)
+
+- Publish the P0 core and policy distributions from one immutable source revision with the policy `[core]` extra requiring the matching core package version.
+- Extend release metadata validation to reject a missing or version-mismatched policy `[core]` dependency.
+
 ## 1.1.1 — Self-hosted Langflow release alignment (2026-12-13)
 
 - Align the self-hosted Langflow image's four local PrefetchGuard package pins with the canonical package release version.
