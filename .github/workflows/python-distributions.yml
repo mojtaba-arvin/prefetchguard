@@ -56,6 +56,34 @@ jobs:
           test "$(find dist -maxdepth 1 -name '*.whl' | wc -l)" -eq 1
           test "$(find dist -maxdepth 1 -name '*.tar.gz' | wc -l)" -eq 1
           python -m twine check dist/*
+      - name: Verify wheel and sdist contents
+        env:
+          IMPORT_NAME: ${{ matrix.import_name }}
+        run: |
+          python - <<'PY'
+          import os
+          import tarfile
+          from pathlib import Path
+          from zipfile import ZipFile
+
+          module = os.environ["IMPORT_NAME"]
+          wheel = next(Path("dist").glob("*.whl"))
+          source = next(Path("dist").glob("*.tar.gz"))
+          with ZipFile(wheel) as archive:
+              names = archive.namelist()
+              assert f"{module}/__init__.py" in names, module
+              assert any(name.endswith(".dist-info/licenses/LICENSE") for name in names), "wheel license missing"
+              metadata_name = next(name for name in names if name.endswith(".dist-info/METADATA"))
+              metadata = archive.read(metadata_name).decode("utf-8")
+              assert "Description-Content-Type: text/markdown" in metadata
+              assert "License-Expression: MIT" in metadata
+              assert "\n# " in metadata, "README description missing"
+          with tarfile.open(source, "r:gz") as archive:
+              names = archive.getnames()
+              assert any(name.endswith("/README.md") for name in names), "sdist README missing"
+              assert any(name.endswith("/LICENSE") for name in names), "sdist license missing"
+              assert any(name.endswith(f"/src/{module}/__init__.py") for name in names), "sdist package source missing"
+          PY
       - name: Install each artifact in a clean environment
         env:
           PACKAGE: ${{ matrix.package }}
