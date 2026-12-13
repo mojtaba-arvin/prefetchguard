@@ -4,10 +4,10 @@ USER root
 
 COPY deploy/langflow/.work/wheelhouse /tmp/wheelhouse
 RUN python -m pip install --no-index --find-links=/tmp/wheelhouse \
-      prefetchguard-core==1.1.1 \
-      prefetchguard-policy==1.1.1 \
-      prefetchguard-langchain==1.1.1 \
-      prefetchguard-langflow==1.1.1 \
+      prefetchguard-core==1.1.2 \
+      prefetchguard-policy==1.1.2 \
+      prefetchguard-langchain==1.1.2 \
+      prefetchguard-langflow==1.1.2 \
     && python -m pip check \
     && python -c 'import langchain_core; from prefetchguard_langflow.component import PrefetchGuardRetrieverComponent' \
     && rm -rf /tmp/wheelhouse

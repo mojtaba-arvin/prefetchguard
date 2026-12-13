@@ -22,6 +22,7 @@ PYTHON_VERSION_MODULES = (
 POLICY_AGENT_VERSION_SOURCE = (
     "packages/python/prefetchguard_provenance/src/prefetchguard_provenance/builder.py"
 )
+POLICY_MANIFEST = "packages/python/prefetchguard_policy/pyproject.toml"
 DASHBOARD_MANIFEST = "apps/dashboard/package.json"
 MCP_INSTALL_TEST = "packages/adapters/typescript/mcp/test/package-install.test.mjs"
 LANGFLOW_DOCKERFILE = "deploy/langflow/Dockerfile"
@@ -100,6 +101,17 @@ def verify(root: Path) -> dict[str, object]:
         if _license(project.get("license")) != expected_license:
             raise ValueError(f"Python package license mismatch: {path.relative_to(root)}")
         checked.append(str(path.relative_to(root)))
+
+    policy_path = root / POLICY_MANIFEST
+    try:
+        policy_project = tomllib.loads(policy_path.read_text(encoding="utf-8"))["project"]
+    except (OSError, UnicodeDecodeError, KeyError, tomllib.TOMLDecodeError) as exc:
+        raise ValueError("policy package metadata is invalid") from exc
+    core_extra = policy_project.get("optional-dependencies", {}).get("core")
+    expected_core_extra = [f"prefetchguard-core>={package_version},<2"]
+    if core_extra != expected_core_extra:
+        raise ValueError("policy core extra must require the matching prefetchguard-core version")
+    checked.append(POLICY_MANIFEST)
 
     npm_manifests = sorted((root / "packages" / "typescript").glob("*/package.json")) + sorted(
         (root / "packages" / "adapters" / "typescript").glob("*/package.json")

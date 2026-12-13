@@ -40,6 +40,13 @@ class ReleaseMetadataTests(unittest.TestCase):
             f"[project]\nname='prefetchguard-core'\nversion='{package_version}'\nlicense='MIT'\n",
             encoding="utf-8",
         )
+        policy = root / "packages" / "python" / "prefetchguard_policy"
+        policy.mkdir(parents=True)
+        (policy / "pyproject.toml").write_text(
+            "[project]\nname='prefetchguard-policy'\nversion='0.1.0'\nlicense='MIT'\n"
+            "[project.optional-dependencies]\ncore=['prefetchguard-core>=0.1.0,<2']\n",
+            encoding="utf-8",
+        )
         npm = root / "packages" / "typescript" / "core"
         npm.mkdir(parents=True)
         package = {"name": "@prefetchguard/core", "version": "0.1.0", "license": "MIT"}
@@ -90,7 +97,7 @@ class ReleaseMetadataTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             result = verify(self._root(temporary))
         self.assertTrue(result["valid"])
-        self.assertEqual(result["packageManifestCount"], 2)
+        self.assertEqual(result["packageManifestCount"], 3)
         self.assertEqual(result["contractVersionSourceCount"], len(CONTRACT_VERSION_SOURCES))
         self.assertEqual(
             result["packageVersionSourceCount"],
@@ -128,6 +135,29 @@ class ReleaseMetadataTests(unittest.TestCase):
             dashboard = root / DASHBOARD_MANIFEST
             dashboard.write_text(json.dumps({"version": "0.2.0"}), encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "dashboard package version mismatch"):
+                verify(root)
+
+    def test_rejects_missing_policy_core_extra(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = self._root(temporary)
+            policy = root / "packages" / "python" / "prefetchguard_policy" / "pyproject.toml"
+            policy.write_text(
+                "[project]\nname='prefetchguard-policy'\nversion='0.1.0'\nlicense='MIT'\n",
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ValueError, "policy core extra"):
+                verify(root)
+
+    def test_rejects_policy_core_extra_version_drift(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = self._root(temporary)
+            policy = root / "packages" / "python" / "prefetchguard_policy" / "pyproject.toml"
+            source = policy.read_text(encoding="utf-8").replace(
+                "prefetchguard-core>=0.1.0,<2",
+                "prefetchguard-core>=0.2.0,<2",
+            )
+            policy.write_text(source, encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "policy core extra"):
                 verify(root)
 
     def test_rejects_mcp_package_test_version_pin(self):
