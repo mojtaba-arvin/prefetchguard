@@ -166,7 +166,7 @@ def verify(root: Path) -> dict[str, object]:
         raise ValueError("Langflow Dockerfile is missing or unreadable") from exc
     for package_name in LANGFLOW_DOCKER_PACKAGES:
         pins = re.findall(
-            rf"(?m)^\\s+{re.escape(package_name)}==([^\\s\\\\]+)\\s*\\\\?$",
+            rf"(?m)^\s+{re.escape(package_name)}==([^\s\\]+)\s*\\?$",
             langflow_dockerfile,
         )
         if pins != [package_version]:
@@ -220,7 +220,9 @@ def verify(root: Path) -> dict[str, object]:
         "license": expected_license,
         "packageManifestCount": len(python_manifests) + len(npm_manifests),
         "contractVersionSourceCount": len(CONTRACT_VERSION_SOURCES),
-        "packageVersionSourceCount": len(PYTHON_VERSION_MODULES) + 3 + len(LANGFLOW_DOCKER_PACKAGES),
+        "packageVersionSourceCount": (
+            len(PYTHON_VERSION_MODULES) + 3 + len(LANGFLOW_DOCKER_PACKAGES)
+        ),
         "langflowDockerPackagePinCount": len(LANGFLOW_DOCKER_PACKAGES),
         "offlineInstallerVersionAgnostic": True,
         "checkedPathCount": len(checked),
