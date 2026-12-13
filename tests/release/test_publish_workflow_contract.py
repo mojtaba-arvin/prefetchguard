@@ -1,5 +1,5 @@
-from pathlib import Path
 import unittest
+from pathlib import Path
 
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
@@ -33,10 +33,10 @@ class PublishWorkflowContractTests(unittest.TestCase):
             7,
         )
         self.assertNotIn('sys.path.insert(0, "scripts/release")', self.workflow)
-        self.assertEqual(
-            self.workflow.count('test "$(git -C .release-guard rev-parse HEAD)" = "$RELEASE_GUARD_SHA"'),
-            2,
+        guard_check = (
+            'test "$(git -C .release-guard rev-parse HEAD)" = "$RELEASE_GUARD_SHA"'
         )
+        self.assertEqual(self.workflow.count(guard_check), 2)
 
 
 if __name__ == "__main__":
