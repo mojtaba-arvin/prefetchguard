@@ -49,6 +49,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           GATEWAY_REQUEST_ID: ${{ inputs.gateway_request_id || '' }}
         run: |
+          python - <<'PY'
           import json
           import os
           import subprocess
@@ -267,6 +268,7 @@ jobs:
         env:
           PACKAGE_VERSION: ${{ needs.build.outputs.package_version }}
         run: |
+          python - <<'PY'
           import json
           import os
           import sys
@@ -309,6 +311,7 @@ jobs:
         env:
           PACKAGE_VERSION: ${{ needs.build.outputs.package_version }}
         run: |
+          python - <<'PY'
           import json
           import os
           import sys
@@ -360,6 +363,7 @@ jobs:
         env:
           PACKAGE_VERSION: ${{ needs.build.outputs.package_version }}
         run: |
+          python - <<'PY'
           import json
           import os
           import sys
@@ -402,6 +406,7 @@ jobs:
         env:
           PACKAGE_VERSION: ${{ needs.build.outputs.package_version }}
         run: |
+          python - <<'PY'
           import json
           import os
           import sys
