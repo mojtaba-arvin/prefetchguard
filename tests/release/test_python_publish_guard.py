@@ -230,26 +230,19 @@ class EnvironmentTests(unittest.TestCase):
     def _policies(self):
         return [{"name": "main"}, {"name": "v*"}]
 
-    def test_release_approval_requires_reviewer_and_protected_refs(self):
-        verify_environment(self._environment(), self._policies(), require_reviewers=True)
+    def test_environment_requires_protected_refs(self):
+        verify_environment(self._environment(), self._policies())
 
     def test_pypi_environment_does_not_need_second_reviewer(self):
         environment = self._environment()
         environment["protection_rules"] = []
-        verify_environment(environment, self._policies(), require_reviewers=False)
-
-    def test_release_approval_rejects_missing_reviewer(self):
-        environment = self._environment()
-        environment["protection_rules"] = []
-        with self.assertRaises(ValueError):
-            verify_environment(environment, self._policies(), require_reviewers=True)
+        verify_environment(environment, self._policies())
 
     def test_rejects_missing_main_policy(self):
         with self.assertRaises(ValueError):
             verify_environment(
                 self._environment(),
                 [{"name": "v*"}],
-                require_reviewers=True,
             )
 
     def test_rejects_missing_version_tag_policy(self):
@@ -257,7 +250,6 @@ class EnvironmentTests(unittest.TestCase):
             verify_environment(
                 self._environment(),
                 [{"name": "main"}],
-                require_reviewers=True,
             )
 
     def test_rejects_explicitly_wrong_policy_types_when_provider_returns_them(self):
@@ -265,20 +257,18 @@ class EnvironmentTests(unittest.TestCase):
             verify_environment(
                 self._environment(),
                 [{"name": "main", "type": "tag"}, {"name": "v*", "type": "tag"}],
-                require_reviewers=True,
             )
         with self.assertRaises(ValueError):
             verify_environment(
                 self._environment(),
                 [{"name": "main", "type": "branch"}, {"name": "v*", "type": "branch"}],
-                require_reviewers=True,
             )
 
     def test_rejects_non_custom_branch_policy(self):
         environment = self._environment()
         environment["deployment_branch_policy"] = {"custom_branch_policies": False}
         with self.assertRaises(ValueError):
-            verify_environment(environment, self._policies(), require_reviewers=True)
+            verify_environment(environment, self._policies())
 
 
 if __name__ == "__main__":

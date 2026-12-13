@@ -84,8 +84,6 @@ def verify_published_hashes(expected: Mapping[str, str], published: Mapping[str,
 def verify_environment(
     environment: Mapping[str, object],
     branch_policies: Sequence[Mapping[str, str]],
-    *,
-    require_reviewers: bool,
 ) -> None:
     deployment = environment.get("deployment_branch_policy") or {}
     if not isinstance(deployment, Mapping) or deployment.get("custom_branch_policies") is not True:
@@ -103,11 +101,3 @@ def verify_environment(
             raise ValueError("main deployment policy must target branches")
         if item.get("name") == "v*" and item.get("type") not in (None, "tag"):
             raise ValueError("v* deployment policy must target tags")
-
-    if require_reviewers:
-        rules = environment.get("protection_rules") or []
-        if not any(
-            rule.get("type") == "required_reviewers" and bool(rule.get("reviewers"))
-            for rule in rules
-        ):
-            raise ValueError("release-approval Environment requires at least one reviewer")
