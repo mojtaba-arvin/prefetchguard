@@ -30,11 +30,23 @@ jobs:
     outputs:
       package_version: ${{ steps.release.outputs.package_version }}
       source_sha: ${{ steps.release.outputs.source_sha }}
+      release_guard_sha: ${{ steps.release.outputs.release_guard_sha }}
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
+          persist-credentials: false
+      - name: Check out pinned release guard tooling
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository }}
+          ref: fce42e192fb0460b1bf24dc9bc43c813ad39ee25
+          path: .release-guard
+          sparse-checkout: |
+            scripts/release
+            tests/release
+          sparse-checkout-cone-mode: false
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
@@ -43,6 +55,7 @@ jobs:
         id: release
         env:
           RELEASE_TAG: ${{ github.event.release.tag_name || inputs.release_tag }}
+          RELEASE_GUARD_SHA: fce42e192fb0460b1bf24dc9bc43c813ad39ee25
           EVENT_NAME: ${{ github.event_name }}
           REF_NAME: ${{ github.ref_name }}
           REF_PROTECTED: ${{ github.ref_protected }}
@@ -58,7 +71,10 @@ jobs:
           import urllib.request
           from pathlib import Path
           
-          sys.path.insert(0, "scripts/release")
+          guard_sha = subprocess.check_output(["git", "-C", ".release-guard", "rev-parse", "HEAD"], text=True).strip()
+          if guard_sha != os.environ["RELEASE_GUARD_SHA"]:
+              raise SystemExit("Pinned release guard tooling SHA mismatch.")
+          sys.path.insert(0, ".release-guard/scripts/release")
           from python_publish_guard import validate_exact_sha, validate_project_manifests, validate_release_ref
           
           release_tag = os.environ["RELEASE_TAG"]
@@ -122,11 +138,12 @@ jobs:
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
               output.write(f"package_version={version}\n")
               output.write(f"source_sha={os.environ['GITHUB_SHA']}\n")
+              output.write(f"release_guard_sha={guard_sha}\n")
           print(f"Validated P0 release {version} from {os.environ['GITHUB_SHA']}.")
           print(f"Gateway request correlation: {os.environ.get('GATEWAY_REQUEST_ID') or 'not supplied'}")
           PY
-      - name: Run adversarial release guard tests
-        run: python -m unittest discover -s tests/release -p 'test_*.py' -v
+      - name: Run adversarial release guard tests from the pinned tooling commit
+        run: python -m unittest discover -s .release-guard/tests/release -p 'test_*.py' -v
       - name: Install build and upload validation tools
         run: python -m pip install --upgrade build twine
       - name: Build both P0 distributions
@@ -190,13 +207,25 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
+      - name: Check out pinned release guard tooling
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository }}
+          ref: fce42e192fb0460b1bf24dc9bc43c813ad39ee25
+          path: .release-guard
+          sparse-checkout: |
+            scripts/release
+            tests/release
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Confirm release approval uses the exact workflow SHA
+      - name: Confirm release approval uses the exact source and guard SHAs
         env:
           SOURCE_SHA: ${{ needs.build.outputs.source_sha }}
-        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA" && test "$GITHUB_SHA" = "$SOURCE_SHA"
+          RELEASE_GUARD_SHA: ${{ needs.build.outputs.release_guard_sha }}
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA" && test "$GITHUB_SHA" = "$SOURCE_SHA" && test "$(git -C .release-guard rev-parse HEAD)" = "$RELEASE_GUARD_SHA"
       - name: Require protected release-approval Environment
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -244,6 +273,17 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
+      - name: Check out pinned release guard tooling
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository }}
+          ref: fce42e192fb0460b1bf24dc9bc43c813ad39ee25
+          path: .release-guard
+          sparse-checkout: |
+            scripts/release
+            tests/release
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -251,10 +291,11 @@ jobs:
         with:
           name: python-distributions
           path: dist
-      - name: Confirm publication uses the exact workflow SHA
+      - name: Confirm publication uses the exact source and guard SHAs
         env:
           SOURCE_SHA: ${{ needs.build.outputs.source_sha }}
-        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA" && test "$GITHUB_SHA" = "$SOURCE_SHA"
+          RELEASE_GUARD_SHA: ${{ needs.build.outputs.release_guard_sha }}
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA" && test "$GITHUB_SHA" = "$SOURCE_SHA" && test "$(git -C .release-guard rev-parse HEAD)" = "$RELEASE_GUARD_SHA"
       - name: Require protected PyPI OIDC Environment
         env:
           GITHUB_TOKEN: ${{ github.token }}
