@@ -2,16 +2,21 @@
 
 The Collector is published as an OCI image by the verified release workflow. The release build attaches BuildKit SBOM and provenance attestations and publishes a machine-readable image record.
 
-## Verified v1.0.1 artifact
+## Verified v1.1.1 artifact
 
-- Release: [v1.0.1](https://github.com/mojtaba-arvin/prefetchguard/releases/tag/v1.0.1)
-- Source revision: `be0c545658c81abd0da5965e35df85921edd940f`
+- Release: [v1.1.1](https://github.com/mojtaba-arvin/prefetchguard/releases/tag/v1.1.1)
+- Source revision: `18b30453db9d6bb0c7b743613ced5f50b32a80d7`
 - Image: `ghcr.io/mojtaba-arvin/prefetchguard/collector`
-- Immutable manifest-list digest: `sha256:2571c99288c37384e62db571632fc868714a5f3e984e496015dd9e8770db5190`
-- Release record: [collector-image.json](https://github.com/mojtaba-arvin/prefetchguard/releases/download/v1.0.1/collector-image.json)
+- Immutable manifest-list digest: `sha256:66f6d1044e7f036bec5b67c57d282bcc6ffd10f54466ae354e740a3e9db7972f`
+- Release record: [collector-image.json](https://github.com/mojtaba-arvin/prefetchguard/releases/download/v1.1.1/collector-image.json)
 - Distribution and component SBOMs, offline bundle, manifest, and checksums are attached to the same release.
 
-The release workflow completed successfully on the exact source revision. Its log records the image manifest-list digest above, the version and source-revision tags, and successful publication of the BuildKit SBOM/provenance attestations. This proves artifact publication; it does not prove that the GHCR package is anonymously pullable. If anonymous pull fails, use an account authorized for the package as described below. Do not change package visibility or assume public access from the repository's visibility.
+The [Verified Release workflow](https://github.com/mojtaba-arvin/prefetchguard/actions/runs/49063866734) completed successfully on the exact source revision. Its log records the image manifest-list digest above, the version and source-revision tags, and successful publication of the BuildKit SBOM/provenance attestations. This proves artifact publication; it does not prove that the GHCR package is anonymously pullable. If anonymous pull fails, use an account authorized for the package as described below. Do not change package visibility or assume public access from the repository's visibility.
+
+## Historical image digests
+
+- v1.1.0: `sha256:d4523fb773e5718272e8dc2e37ab37ffc9aa4129522fb7cf7c846200383da179` (superseded release).
+- v1.0.1: `sha256:2571c99288c37384e62db571632fc868714a5f3e984e496015dd9e8770db5190`.
 
 ## Docker-only installation (no repository checkout)
 
@@ -30,7 +35,7 @@ Docker prompts for the token. Do not put the token in shell history or a command
 ### 2. Pull the verified immutable image
 
 ~~~sh
-export PREFETCHGUARD_COLLECTOR_IMAGE='ghcr.io/mojtaba-arvin/prefetchguard/collector@sha256:2571c99288c37384e62db571632fc868714a5f3e984e496015dd9e8770db5190'
+export PREFETCHGUARD_COLLECTOR_IMAGE='ghcr.io/mojtaba-arvin/prefetchguard/collector@sha256:66f6d1044e7f036bec5b67c57d282bcc6ffd10f54466ae354e740a3e9db7972f'
 docker pull "$PREFETCHGUARD_COLLECTOR_IMAGE"
 docker image inspect "$PREFETCHGUARD_COLLECTOR_IMAGE" --format '{{json .RepoDigests}}'
 ~~~

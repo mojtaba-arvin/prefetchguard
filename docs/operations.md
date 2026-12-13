@@ -24,7 +24,7 @@ The [Python alerts package](../packages/python/prefetchguard_alerts/README.md) p
 
 ## Offline installation
 
-Use only offline bundles produced by the repository's verified workflow for the exact tested source/runtime combination. Verify artifact versions, license metadata and SHA-256 values before transfer and installation. A bundle is not a signed release, a universal air-gap guarantee or a published v1 distribution. If the manifest and network-isolated checks are not present in the deployed revision, do not hand-build a bundle or bypass verification.
+Use only offline bundles produced by the repository's verified workflow for the exact tested source/runtime combination. Verify artifact versions, license metadata and SHA-256 values before transfer and installation. A bundle is not a signed release, a universal air-gap guarantee, or a substitute for exact release verification. If the manifest and network-isolated checks are not present in the deployed revision, do not hand-build a bundle or bypass verification.
 
 ## External RAG/MCP pilot
 
