@@ -1,14 +1,37 @@
 [build-system]
-requires = ["setuptools>=75,<81", "wheel"]
+requires = ["setuptools>=77,<81", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "prefetchguard-policy"
 version = "1.1.1"
 description = "Deterministic, side-effect-free PrefetchGuard policy evaluation"
+readme = "README.md"
 requires-python = ">=3.10"
-license = { text = "MIT" }
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "PrefetchGuard contributors" }]
+keywords = ["prefetch", "llm", "rag", "policy", "governance"]
+classifiers = [
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Software Development :: Libraries :: Python Modules",
+]
 dependencies = ["PyYAML>=6.0,<7", "jsonschema>=4.25,<5"]
+
+[project.optional-dependencies]
+core = ["prefetchguard-core>=1.1.1,<2"]
+
+[project.urls]
+Homepage = "https://github.com/mojtaba-arvin/prefetchguard"
+Repository = "https://github.com/mojtaba-arvin/prefetchguard"
+Issues = "https://github.com/mojtaba-arvin/prefetchguard/issues"
+Changelog = "https://github.com/mojtaba-arvin/prefetchguard/blob/main/CHANGELOG.md"
 
 [tool.setuptools]
 package-dir = {"" = "src"}
