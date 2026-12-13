@@ -60,7 +60,14 @@ def validate_project_manifests(manifests: Mapping[str, Path], version: str) -> N
 
 
 def expected_artifact_hashes(directory: Path) -> dict[str, str]:
-    files = [path for path in Path(directory).iterdir() if path.is_file()]
+    # The PyPI publish action writes signed provenance sidecars beside the
+    # distributions after upload. They are not package artifacts and must not
+    # invalidate the wheel/sdist read-back hash check.
+    files = [
+        path
+        for path in Path(directory).iterdir()
+        if path.is_file() and not path.name.endswith(".publish.attestation")
+    ]
     wheels = [path for path in files if path.name.endswith(".whl")]
     sdists = [path for path in files if path.name.endswith(".tar.gz")]
     if len(files) != 2 or len(wheels) != 1 or len(sdists) != 1:
