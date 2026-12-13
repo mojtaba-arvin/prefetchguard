@@ -142,6 +142,27 @@ class ManifestTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 validate_project_manifests({"prefetchguard-core": path}, "1.1.1")
 
+    def test_rejects_malformed_toml_manifest(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "pyproject.toml"
+            path.write_text('[project\nname = "prefetchguard-core"\n')
+            with self.assertRaises(ValueError):
+                validate_project_manifests({"prefetchguard-core": path}, "1.1.1")
+
+    def test_rejects_manifest_without_project_table(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "pyproject.toml"
+            path.write_text('[build-system]\nrequires = ["setuptools"]\n')
+            with self.assertRaises(ValueError):
+                validate_project_manifests({"prefetchguard-core": path}, "1.1.1")
+
+    def test_rejects_non_string_project_metadata(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "pyproject.toml"
+            path.write_text("[project]\nname = 42\nversion = true\n")
+            with self.assertRaises(ValueError):
+                validate_project_manifests({"prefetchguard-core": path}, "1.1.1")
+
 
 class ArtifactTests(unittest.TestCase):
     def _artifacts(self, directory):
