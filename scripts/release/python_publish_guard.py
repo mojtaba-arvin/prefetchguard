@@ -9,7 +9,7 @@ from pathlib import Path
 
 def validate_exact_sha(expected_sha: str, checked_out_sha: str) -> None:
     if not expected_sha or expected_sha != checked_out_sha:
-        raise ValueError("approval and publication must use the exact workflow SHA")
+        raise ValueError("expected and checked-out SHAs must match")
 
 
 def validate_release_ref(
