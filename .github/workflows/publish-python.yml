@@ -236,7 +236,7 @@ jobs:
 
           environment = get_json(f"{base}/pypi")
           policies = get_json(f"{base}/pypi/deployment-branch-policies")["branch_policies"]
-          verify_environment(environment, policies, require_reviewers=False)
+          verify_environment(environment, policies)
           PY
       - name: Verify core version is new or already identical
         id: core
@@ -396,7 +396,7 @@ jobs:
 
           environment = get_json(f"{base}/pypi-policy")
           policies = get_json(f"{base}/pypi-policy/deployment-branch-policies")["branch_policies"]
-          verify_environment(environment, policies, require_reviewers=False)
+          verify_environment(environment, policies)
           PY
       - name: Verify policy version is new or already identical
         id: policy
