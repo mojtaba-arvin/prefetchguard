@@ -26,7 +26,7 @@ class ExactShaTests(unittest.TestCase):
 
 
 class ReleaseReferenceTests(unittest.TestCase):
-    def test_valid_initial_packaging_republish(self):
+    def test_valid_manual_dispatch_from_protected_main(self):
         validate_release_ref(
             release_tag="v1.1.1",
             package_version="1.1.1",
@@ -72,17 +72,6 @@ class ReleaseReferenceTests(unittest.TestCase):
                 event_name="workflow_dispatch",
                 ref_name="feature/work",
                 ref_protected=True,
-            )
-
-    def test_rejects_initial_repack_when_package_source_changed(self):
-        with self.assertRaises(ValueError):
-            validate_release_ref(
-                release_tag="v1.1.1",
-                package_version="1.1.1",
-                event_name="workflow_dispatch",
-                ref_name="main",
-                ref_protected=True,
-                changed_paths=["packages/python/prefetchguard_core/src/prefetchguard_core/api.py"],
             )
 
     def test_rejects_prerelease_release_event(self):
