@@ -7,16 +7,16 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from verify_metadata import (
-    CONTRACT_VERSION_SOURCES,
-    DASHBOARD_MANIFEST,
-    LANGFLOW_DOCKERFILE,
-    LANGFLOW_DOCKER_PACKAGES,
-    MCP_INSTALL_TEST,
-    POLICY_AGENT_VERSION_SOURCE,
-    PYTHON_VERSION_MODULES,
-    verify,
-)
+import verify_metadata
+
+CONTRACT_VERSION_SOURCES = verify_metadata.CONTRACT_VERSION_SOURCES
+DASHBOARD_MANIFEST = verify_metadata.DASHBOARD_MANIFEST
+LANGFLOW_DOCKERFILE = verify_metadata.LANGFLOW_DOCKERFILE
+LANGFLOW_DOCKER_PACKAGES = verify_metadata.LANGFLOW_DOCKER_PACKAGES
+MCP_INSTALL_TEST = verify_metadata.MCP_INSTALL_TEST
+POLICY_AGENT_VERSION_SOURCE = verify_metadata.POLICY_AGENT_VERSION_SOURCE
+PYTHON_VERSION_MODULES = verify_metadata.PYTHON_VERSION_MODULES
+verify = verify_metadata.verify
 
 
 class ReleaseMetadataTests(unittest.TestCase):
