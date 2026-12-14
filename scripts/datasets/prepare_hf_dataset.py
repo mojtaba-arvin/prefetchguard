@@ -27,6 +27,11 @@ SOURCE_FILES = {
     "schema/workload-record.schema.json": "benchmarks/fixtures/erp/workload-record.schema.json",
     "generation/generate.py": "benchmarks/fixtures/erp/generate.py",
     "LICENSE": "LICENSE",
+    "docs/versioning.md": "docs/huggingface-dataset-engineering/versioning.md",
+    "docs/schema-evolution.md": "docs/huggingface-dataset-engineering/schema-evolution.md",
+    "docs/data-quality-and-benchmarks.md": "docs/huggingface-dataset-engineering/data-quality-and-benchmarks.md",
+    "docs/operations-and-governance.md": "docs/huggingface-dataset-engineering/operations-and-governance.md",
+    "dataset-version.json": "datasets/huggingface/dataset-version.json",
 }
 DATASET_ID = "mojtaba-arvin/prefetchguard-synthetic-erp-prefetch-workload"
 
@@ -133,6 +138,13 @@ python benchmarks/fixtures/erp/generate.py --count 9 --seed 42 --output data/tra
 The same generator version, seed, and count produce byte-identical output. The publication workflow
 regenerates the JSONL from source and validates each record against the workload and policy JSON
 Schemas before upload.
+
+## Engineering and operations
+
+- [Dataset versioning](docs/versioning.md)
+- [Schema evolution](docs/schema-evolution.md)
+- [Data quality and benchmark policy](docs/data-quality-and-benchmarks.md)
+- [Consumer, recovery, monitoring, and governance](docs/operations-and-governance.md)
 
 ## Interpretation and limitations
 
