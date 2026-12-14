@@ -1,4 +1,5 @@
 name: Sync Hugging Face Synthetic ERP Dataset
+run-name: Hugging Face dataset sync / ${{ inputs.gateway_request_id || github.run_id }}
 
 on:
   pull_request:
@@ -23,6 +24,11 @@ on:
       - "datasets/huggingface/**"
       - ".github/workflows/sync-huggingface-dataset.yml"
   workflow_dispatch:
+    inputs:
+      gateway_request_id:
+        description: "Gateway request ID used to correlate this exact target workflow run."
+        required: false
+        type: string
 
 permissions:
   contents: read
