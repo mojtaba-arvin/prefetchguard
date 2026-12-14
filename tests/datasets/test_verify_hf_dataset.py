@@ -78,7 +78,6 @@ class HuggingFaceReadbackTests(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("byte-size mismatch", result.stderr)
 
-
     def test_restores_verified_snapshot_from_immutable_local_backup(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -100,8 +99,7 @@ class HuggingFaceReadbackTests(unittest.TestCase):
             records = [json.loads(line) for line in data.read_text().splitlines()]
             records[0]["expected"]["outcomeStatus"] = "miss"
             serialized = (
-                json.dumps(row, separators=(",", ":"), sort_keys=True) + "\n"
-                for row in records
+                json.dumps(row, separators=(",", ":"), sort_keys=True) + "\n" for row in records
             )
             data.write_text("".join(serialized))
             self.refresh_manifest_entry(snapshot, "data/train.jsonl")
