@@ -64,7 +64,10 @@ def validate_records(root: Path, records: list[dict[str, Any]]) -> None:
             raise ValueError(f"record {index} is not explicitly synthetic")
         observed.add(record["scenario"])
     if observed != SCENARIOS:
-        raise ValueError(\n            f"scenario coverage mismatch: expected {sorted(SCENARIOS)}, " f"got {sorted(observed)}"\n        )
+        raise ValueError(
+            f"scenario coverage mismatch: expected {sorted(SCENARIOS)}, "
+            f"got {sorted(observed)}"
+        )
 
 
 def dataset_card(source_sha: str) -> str:
@@ -90,9 +93,12 @@ configs:
 
 # PrefetchGuard Synthetic ERP Prefetch Workload
 
-A deterministic, entirely synthetic ERP-style workload for testing and evaluating policy-driven\nprefetch decisions, expected outcomes, and failure scenarios.
+A deterministic, entirely synthetic ERP-style workload for testing and evaluating policy-driven
+prefetch decisions, expected outcomes, and failure scenarios.
 
-> **Scope:** This release contains the repository's 9-record CI fixture. It is a compact, schema-backed test set—not a measured performance benchmark, production ERP export, or evidence of real-world model accuracy.
+> **Scope:** This release contains the repository's 9-record CI fixture. It is a compact,
+> schema-backed test set—not a measured performance benchmark, production ERP export, or
+> evidence of real-world model accuracy.
 
 ## Dataset contents
 
@@ -104,7 +110,9 @@ A deterministic, entirely synthetic ERP-style workload for testing and evaluatin
 
 ## Scenario coverage
 
-One record per scenario: `allow_hit`, `low_confidence_deny`, `sensitive_resource_deny`,\n`data_saver_budget_deny`, `cache_miss`, `unused_prefetch`, `stale_candidate`, `cancelled`, and\n`adapter_failure`.
+One record per scenario: `allow_hit`, `low_confidence_deny`, `sensitive_resource_deny`,
+`data_saver_budget_deny`, `cache_miss`, `unused_prefetch`, `stale_candidate`, `cancelled`,
+and `adapter_failure`.
 
 ## Load
 
@@ -123,11 +131,15 @@ From the root of the source repository:
 python benchmarks/fixtures/erp/generate.py --count 9 --seed 42 --output data/train.jsonl
 ```
 
-The same generator version, seed, and count produce byte-identical output. The publication workflow\nregenerates the JSONL from source and validates each record against the workload and policy JSON\nSchemas before upload.
+The same generator version, seed, and count produce byte-identical output. The publication workflow
+regenerates the JSONL from source and validates each record against the workload and policy JSON
+Schemas before upload.
 
 ## Interpretation and limitations
 
-The `expected` fields and `groundTruthPrefetchUseful` label are synthetic fixture expectations, not\nobserved production outcomes, measured user value, or real-world prefetch quality. No external\ndataset or live ERP system is used.
+The `expected` fields and `groundTruthPrefetchUseful` label are synthetic fixture expectations, not
+observed production outcomes, measured user value, or real-world prefetch quality. No external
+dataset or live ERP system is used.
 
 ## Provenance
 
@@ -191,7 +203,8 @@ Reproduce the included fixture from the source repository root:
 python benchmarks/fixtures/erp/generate.py --count 9 --seed 42 --output data/train.jsonl
 ```
 
-The nine records are synthetic test fixtures. Expected decisions and outcome labels are generated\nby the fixture and are not empirical observations.
+The nine records are synthetic test fixtures. Expected decisions and outcome labels are generated
+by the fixture and are not empirical observations.
 """,
         encoding="utf-8",
     )
