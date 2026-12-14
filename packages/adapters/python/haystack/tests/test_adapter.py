@@ -1,9 +1,9 @@
 import asyncio
-from datetime import datetime, timezone
 import subprocess
 import sys
 import threading
 import unittest
+from datetime import datetime, timezone
 from unittest.mock import patch
 
 from haystack import Document, Pipeline, component
