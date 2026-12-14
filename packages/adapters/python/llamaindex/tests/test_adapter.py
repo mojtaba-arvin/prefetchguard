@@ -11,8 +11,8 @@ from prefetchguard_core.decision import (
     Candidate,
     Decision,
     DecisionResult,
-    PolicyContext,
     OutcomeStatus,
+    PolicyContext,
 )
 from prefetchguard_llamaindex import (
     AdapterDependencyError,
@@ -182,7 +182,11 @@ class LlamaIndexAdapterTests(unittest.TestCase):
             adapter, retriever, _records, _refs = self.make_adapter(policy_timeout_seconds=0.01)
             adapter.policy_evaluator = slow_evaluator
             with self.assertRaisesRegex(AdapterError, "timed out"):
-                await adapter.ainvoke(candidate(), policy_context(), lambda: _async_value(["must-not-run"]))
+                await adapter.ainvoke(
+                    candidate(),
+                    policy_context(),
+                    lambda: _async_value(["must-not-run"]),
+                )
             await entered.wait()
             self.assertEqual(retriever.calls, 0)
             self.assertEqual(adapter.policy_timed_out_count, 1)
