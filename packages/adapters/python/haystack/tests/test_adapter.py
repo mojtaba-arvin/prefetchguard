@@ -18,7 +18,6 @@ from prefetchguard_core.decision import (
 )
 from prefetchguard_haystack import (
     HaystackPrefetchAdapter,
-    PolicyEvaluationTimeout,
     supported_haystack_version,
 )
 
