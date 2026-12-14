@@ -151,7 +151,8 @@ class HaystackPrefetchAdapter:
             ) from exc
         if not supported_haystack_version(version):
             raise UnsupportedHaystackVersion(
-                f"unsupported haystack-ai version: {version}; supported version is =={HAYSTACK_VERSION}"
+                f"unsupported haystack-ai version: {version}; "
+                f"supported version is =={HAYSTACK_VERSION}"
             )
         return version
 
