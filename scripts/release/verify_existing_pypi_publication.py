@@ -18,6 +18,7 @@ from python_publish_guard import (
     verify_published_hashes,
 )
 
+# fmt: off
 P0_PROJECTS = ("prefetchguard-core", "prefetchguard-policy")
 PUBLISH_STEPS = {
     "Publish P0 packages to PyPI": "Publish prefetchguard-core",
@@ -278,3 +279,4 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+# fmt: on
