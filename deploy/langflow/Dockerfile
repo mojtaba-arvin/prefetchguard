@@ -1,4 +1,4 @@
-FROM langflowai/langflow:base-1.13.2@sha256:3c08da866809d5d9f3b6825b8aec67b5b7b6011764d2677102587fc859793f5c
+FROM langflowai/langflow:base-1.14.0@sha256:d61d923ad1bc8b6f785f228b14220ff40ade9236e5b64bbf840efe9fd2edc1db
 
 USER root
 

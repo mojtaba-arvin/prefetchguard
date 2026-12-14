@@ -2,9 +2,9 @@
 
 This suite builds the repository's deployment image from `deploy/langflow/Dockerfile`, then derives a CI-only test image by adding the synthetic retriever and bypass-probe modules. The deployment image itself contains only the trusted PrefetchGuard component.
 
-The deployment Dockerfile uses the immutable Langflow 1.13.2 base-image digest:
+The deployment Dockerfile uses the immutable Langflow 1.14.0 base-image digest:
 
-`langflowai/langflow:base-1.13.2@sha256:3c08da866809d5d9f3b6825b8aec67b5b7b6011764d2677102587fc859793f5c`.
+`langflowai/langflow:base-1.14.0@sha256:d61d923ad1bc8b6f785f228b14220ff40ade9236e5b64bbf840efe9fd2edc1db`.
 
 CI builds the four local PrefetchGuard wheels before Docker build. The Docker image installs from this local wheelhouse without package-registry access. It does not install model-provider extensions, use vendor API keys, or call external LLM/vector services. The container binds only to loopback and uses a generated CI superuser password, secret key, and database-backed API key.
 
