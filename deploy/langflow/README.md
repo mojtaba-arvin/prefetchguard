@@ -4,7 +4,7 @@ This directory builds an optional Langflow host image with the PrefetchGuard gua
 
 ## Build
 
-The base image is pinned to the exact Langflow 1.13.2 digest exercised by the repository's Docker/API acceptance workflow. Build the four local wheels first; the subsequent Docker build installs only from that local wheelhouse and does not contact a Python package registry. The four package versions in the Dockerfile must match `release/versions.json`; `python scripts/release/verify_metadata.py` checks this before a release.
+The base image is pinned to the exact Langflow 1.14.0 digest exercised by the repository's Docker/API acceptance workflow. Build the four local wheels first; the subsequent Docker build installs only from that local wheelhouse and does not contact a Python package registry. The four package versions in the Dockerfile must match `release/versions.json`; `python scripts/release/verify_metadata.py` checks this before a release.
 
 From the repository root:
 
@@ -16,7 +16,7 @@ python -m pip wheel --no-deps --wheel-dir deploy/langflow/.work/wheelhouse \
   packages/adapters/python/langchain \
   packages/adapters/python/langflow
 
-docker build -f deploy/langflow/Dockerfile -t prefetchguard-langflow:1.13.2 .
+docker build -f deploy/langflow/Dockerfile -t prefetchguard-langflow:1.14.0 .
 ```
 
 The wheel-building step may require the Python build backend dependencies declared by the package projects. It does not install Langflow or call an external model/vector provider. The Docker image build itself uses the already-built local wheels.
@@ -35,7 +35,7 @@ docker run --detach \
   --env LANGFLOW_SUPERUSER=admin \
   --env LANGFLOW_SUPERUSER_PASSWORD \
   --env LANGFLOW_SECRET_KEY \
-  prefetchguard-langflow:1.13.2
+  prefetchguard-langflow:1.14.0
 ```
 
 The container runs as the upstream non-root `user` account. The image defaults keep arbitrary flow-stored custom code disabled, restrict custom component authoring to administrators, disable public custom components, reject API component tweaks, disable signup, and use the server-owned component directory. Authentication secrets are runtime inputs; the image contains no credentials.
