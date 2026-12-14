@@ -10,8 +10,6 @@ on:
       - "tests/datasets/**"
       - "docs/huggingface-dataset-engineering/**"
       - "datasets/huggingface/**"
-      - "docs/huggingface-dataset-engineering/**"
-      - "datasets/huggingface/**"
       - ".github/workflows/sync-huggingface-dataset.yml"
   push:
     branches: [main]
@@ -63,7 +61,7 @@ jobs:
             --source-sha "$GITHUB_SHA"
       - name: Install Hugging Face CLI
         if: github.event_name != 'pull_request'
-        run: python -m pip install "huggingface_hub>=1.19.0"
+        run: python -m pip install "huggingface_hub==1.19.0"
       - name: Upload to the Hugging Face dataset
         if: github.event_name != 'pull_request'
         env:
@@ -73,15 +71,39 @@ jobs:
             "$RUNNER_TEMP/hf-dataset" . \
             --repo-type dataset \
             --commit-message "Sync synthetic ERP fixture from ${GITHUB_SHA::7}"
-      - name: Download the published dataset snapshot
+      - name: Resolve immutable Hub revision and record publication evidence
         if: github.event_name != 'pull_request'
         env:
-          HF_OIDC_RESOURCE: datasets/mojtaba-arvin/prefetchguard-synthetic-erp-prefetch-workload
+          HF_TOKEN: ""
+          HF_HUB_DISABLE_IMPLICIT_TOKEN: "1"
+        run: |
+          python - <<'PY' > "$RUNNER_TEMP/hf-revision"
+          from huggingface_hub import HfApi
+          info = HfApi(token=False).dataset_info(
+              "mojtaba-arvin/prefetchguard-synthetic-erp-prefetch-workload"
+          )
+          print(info.sha)
+          PY
+          HF_DATASET_REVISION="$(cat "$RUNNER_TEMP/hf-revision")"
+          test "${#HF_DATASET_REVISION}" -eq 40
+          {
+            echo "## Hugging Face dataset publication"
+            echo "- Source commit: `$GITHUB_SHA`"
+            echo "- Dataset version: `$(python -c 'import json; print(json.load(open("datasets/huggingface/dataset-version.json"))["datasetVersion"])')`"
+            echo "- Hub revision: `$HF_DATASET_REVISION`"
+            echo "- Read-back mode: anonymous, pinned to the immutable Hub revision"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Download the published dataset anonymously at the immutable revision
+        if: github.event_name != 'pull_request'
+        env:
+          HF_TOKEN: ""
+          HF_HUB_DISABLE_IMPLICIT_TOKEN: "1"
         run: |
           hf download mojtaba-arvin/prefetchguard-synthetic-erp-prefetch-workload \
             --repo-type dataset \
+            --revision "$(cat "$RUNNER_TEMP/hf-revision")" \
             --local-dir "$RUNNER_TEMP/hf-dataset-readback"
-      - name: Independently verify the downloaded dataset
+      - name: Independently verify the anonymous downloaded snapshot
         if: github.event_name != 'pull_request'
         run: |
           python scripts/datasets/verify_hf_dataset.py \
