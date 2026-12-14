@@ -444,8 +444,8 @@ def main() -> int:
     try:
         version = api.json("GET", "/api/v1/version")
         version_value = version.get("version") if isinstance(version, dict) else None
-        if version_value != "1.13.2":
-            raise RuntimeError(f"Expected Langflow 1.13.2, received {version_value!r}")
+        if version_value != "1.14.0":
+            raise RuntimeError(f"Expected Langflow 1.14.0, received {version_value!r}")
 
         registry = api.json("GET", "/api/v1/all")
         guard_definition = find_component(registry, "PrefetchGuardRetriever")
