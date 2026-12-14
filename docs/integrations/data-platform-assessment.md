@@ -152,6 +152,11 @@ Any future candidate must demonstrate:
 6. Retry, rebalance, checkpoint restore, cancellation, duplicate delivery, and concurrent candidates preserve exactly-once or explicitly documented at-least-once semantics.
 7. Mandatory stream processing and warehouse workloads continue when speculative work is denied.
 8. Telemetry separates predicted, admitted, fetched, cached, reused, evicted, and actually useful outcomes without exporting raw records or query parameters.
+9. For Browser Speculation Rules, deny emits no PrefetchGuard-owned rule; allow emits only same-origin, read-only, cacheable URLs at a bounded eagerness. Verify browser fetch, cancellation, prerender activation, and ensure state-changing GET endpoints are excluded.
+10. For NGINX/Varnish, use a dedicated authenticated warm endpoint. Assert deny causes zero synthetic requests and zero origin fetches; verify Varnish VCL can deny before backend fetch and do not confuse NGINX stale-request background updates with predictive warming.
+11. For Cloudflare Workers, assert deny occurs before both origin fetch and cache.put; verify GET-only semantics, cache-key dimensions, cache-tag preservation, per-data-center locality, and that no global cache warm is claimed.
+12. For Airflow, assert pre_execute can skip an explicitly optional warm-up task before execute, while mandatory downstream tasks and unrelated DAG branches continue; exercise retry, task-state, and idempotency behavior.
+13. For Feast, keep get_online_features and materialization tests as current-request/batch lifecycle tests; do not label them predictive prefetch without a separate future-candidate producer.
 
 ## Sources
 
