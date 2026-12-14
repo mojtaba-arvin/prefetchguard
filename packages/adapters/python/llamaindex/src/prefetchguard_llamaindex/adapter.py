@@ -17,12 +17,12 @@ from typing import Any, Literal
 
 from prefetchguard_core.decision import (
     AdapterAction,
+    Candidate,
     Decision,
     DecisionRecord,
     DecisionResult,
     Outcome,
     OutcomeStatus,
-    Candidate,
     PolicyContext,
     create_decision_record,
     record_outcome,
@@ -178,7 +178,11 @@ class LlamaIndexPrefetchAdapter:
                 with self._policy_lock:
                     self._sync_policy_busy = False
 
-        worker = threading.Thread(target=evaluate, name="prefetchguard-policy-evaluator", daemon=True)
+        worker = threading.Thread(
+            target=evaluate,
+            name="prefetchguard-policy-evaluator",
+            daemon=True,
+        )
         try:
             worker.start()
         except Exception:
@@ -362,7 +366,10 @@ class LlamaIndexPrefetchAdapter:
             if self.on_resource_references is not None and references:
                 try:
                     created_at = _iso_timestamp(self.clock)
-                    entities = [reference.to_provenance_entity(created_at) for reference in references]
+                    entities = [
+                        reference.to_provenance_entity(created_at)
+                        for reference in references
+                    ]
                     result = self.on_resource_references(record.decision_id, entities)
                     if inspect.isawaitable(result):
                         if inspect.iscoroutine(result):
