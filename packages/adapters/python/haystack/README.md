@@ -18,7 +18,7 @@ python -m pip install "prefetchguard-haystack[haystack]"
 The adapter wraps a caller-supplied Haystack component. It does not monkey-patch a Pipeline, intercept all retrievers, or infer speculative intent from a query.
 
 ```python
-from haystack import Pipeline
+from haystack import Document, Pipeline
 from haystack.components.retrievers.in_memory import InMemoryBM25Retriever
 from haystack.document_stores.in_memory import InMemoryDocumentStore
 
@@ -26,6 +26,7 @@ from prefetchguard_core.decision import Candidate, Decision, PolicyContext
 from prefetchguard_haystack import HaystackPrefetchAdapter
 
 store = InMemoryDocumentStore()
+store.write_documents([Document(content="PrefetchGuard keeps speculative retrieval policy-controlled.")])
 retriever = InMemoryBM25Retriever(document_store=store)
 
 candidate = Candidate(
