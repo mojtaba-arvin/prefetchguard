@@ -80,12 +80,18 @@ class DatasetStagingTests(unittest.TestCase):
             root = Path(temporary) / "source"
             output = Path(temporary) / "dataset"
             self.make_source(root)
+            generator = root / "benchmarks/fixtures/erp/generate.py"
+            source = generator.read_text()
+            self.assertIn('"synthetic": True', source)
+            generator.write_text(source.replace('"synthetic": True', '"synthetic": False'))
             fixture = root / "benchmarks/fixtures/erp/ci.jsonl"
-            lines = fixture.read_text().splitlines()
-            record = json.loads(lines[0])
-            record["entity"]["synthetic"] = False
-            lines[0] = json.dumps(record, sort_keys=True, separators=(",", ":"))
-            fixture.write_text("\n".join(lines) + "\n")
+            generated = subprocess.run(
+                [sys.executable, str(generator), "--count", "9", "--seed", "42"],
+                check=True,
+                capture_output=True,
+                text=True,
+            ).stdout
+            fixture.write_text(generated)
             result = self.run_prepare(root, output)
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("synthetic", result.stderr)
