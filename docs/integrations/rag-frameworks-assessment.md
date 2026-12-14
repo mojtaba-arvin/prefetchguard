@@ -11,7 +11,7 @@ None of the four projects documents a native predictive-prefetch engine that Pre
 | Project | Status | Candidate/resource | Supported enforcement boundary | Decision |
 |---|---|---|---|---|
 | LlamaIndex | Existing and verified in this repository | Caller-supplied speculative document/chunk retrieval | Explicit wrapper around a `BaseRetriever` call; sync and async delegation | **Feasible; implemented** in PR #435, tested only against `llama-index-core==0.14.26` |
-| Haystack | Feasible: adapter design justified | Caller-supplied speculative document retrieval in a pipeline branch | User-authored custom component's `run()`, explicitly connected before the delegated retriever | **Proceed** through existing issue #423; pin and test one exact release before claiming support |
+| Haystack | Existing and verified in this repository | Caller-supplied speculative document retrieval in an explicitly connected pipeline branch | Optional custom component with sync `run()` and async `run_async()`; deny/defer and evaluation failures block before delegate; mandatory sibling branch remains independent | **Implemented** in PR #439; exact `haystack-ai==3.6.0`, Python `>=3.11`; no wider compatibility claim |
 | Dify | Candidate; external-service boundary only | Query/chunk retrieval through an external knowledge base | Dify's documented External Knowledge API calls a user-owned retrieval endpoint | **Defer** a Dify-specific adapter. This does not intercept Dify's built-in Knowledge Retrieval node; a self-hosted service would own the retrieval operation |
 | RAGFlow | No safe/supported hook found for native retrieval | Dataset/chunk retrieval in the built-in Retrieval component | Workflow nodes and tools can call a separate retrieval service, but no documented hook wraps the built-in Retrieval component before its internal operation | **No-go** for a native adapter; reassess only if a supported extension point is documented |
 
@@ -56,17 +56,17 @@ These are prioritization scores, not benchmark measurements. Dify's score applie
 
 **Primary sources:** [BaseRetriever API](https://developers.llamaindex.ai/python/framework-api-reference/retrievers/), [retriever guide](https://developers.llamaindex.ai/python/framework/module_guides/querying/retriever/), [instrumentation](https://developers.llamaindex.ai/python/framework/module_guides/observability/instrumentation/), [0.14.26 package release](https://pypi.org/project/llama-index-core/0.14.26/), [license](https://github.com/run-llama/llama_index/blob/main/LICENSE).
 
-### Haystack — feasible through an explicitly wired component
+### Haystack — implemented through an explicitly wired component
 
 **Resource and candidate source.** Haystack retrievers return Documents from a Document Store. The framework documentation describes components as independently callable units with typed inputs and outputs, and pipelines as explicitly connected directed graphs. It does not establish a native predictive-prefetch candidate generator. The speculative candidate must therefore come from an upstream component or the application.
 
 **Enforcement.** A custom component can accept a PrefetchGuard candidate/context, evaluate policy, and call the delegated retriever only on allow. The pipeline author must deliberately connect the speculative branch through that component. A mandatory retrieval branch must not be wrapped or suppressed. This is a supported composition boundary, not a global interceptor.
 
-**Async and failure semantics.** Haystack documents `Pipeline.run_async()` and concurrent component execution. Its migration guidance notes that synchronous components run in worker threads in async pipelines and cannot be forcibly interrupted; their side effects may complete even when the awaiting task is cancelled. Issue #423 must test the exact selected version's sync/async behavior, cancellation, timeouts, retries, and mandatory-branch execution before support is claimed.
+**Async and failure semantics.** The implementation supports sync `run()` and async `run_async()` for the selected `haystack-ai==3.6.0` target. Tests cover async evaluator and retriever failures, timeout, cancellation, concurrent components, and a synchronous delegate running in a worker thread. Haystack cannot forcibly interrupt a synchronous component already running in a worker thread; cancellation is recorded but the side effect may finish. No broader host-version compatibility is claimed.
 
 **Outcome and privacy.** A component can observe whether its delegate returned Documents or raised an error. It cannot infer whether downstream components used those Documents. Correlation must use opaque IDs and metadata-only records; do not export query text, document content, embeddings, or metadata payloads.
 
-**Decision.** Continue only through existing [issue #423](https://github.com/mojtaba-arvin/prefetchguard/issues/423). Select and pin one `haystack-ai` version in that issue, build a local synthetic pipeline, and prove that deny/defer results in zero delegate calls while a mandatory sibling branch still executes. Do not create another Haystack issue.
+**Implementation.** [PR #439](https://github.com/mojtaba-arvin/prefetchguard/pull/439) implements the optional package and synthetic pipeline contract. CI pins `haystack-ai==3.6.0`; deny/defer invokes the delegated retriever zero times while a mandatory sibling branch continues. The adapter records hit/miss/failed/unknown without exporting query text, document content, embeddings, or document metadata. The component must be explicitly wired; no global interception or native prediction is claimed.
 
 **License:** The repository-root license is Apache-2.0; verify the exact package release and transitive dependencies before distribution.
 
@@ -112,7 +112,7 @@ These are prioritization scores, not benchmark measurements. Dify's score applie
 ## Implementation sequence and gates
 
 1. **Complete:** LlamaIndex adapter — [PR #435](https://github.com/mojtaba-arvin/prefetchguard/pull/435), merged and tested on the exact `llama-index-core==0.14.26` target.
-2. **Next:** Haystack — continue [issue #423](https://github.com/mojtaba-arvin/prefetchguard/issues/423). Pin one exact release; implement a custom component only after an executable pipeline test proves deny/defer prevents delegate invocation and preserves mandatory branches.
+2. **Complete:** Haystack — [PR #439](https://github.com/mojtaba-arvin/prefetchguard/pull/439), exact `haystack-ai==3.6.0` package and synthetic pipeline contract; no global interception.
 3. **Deferred:** Dify external knowledge endpoint. No adapter issue until a self-hosted local proof and product-priority decision justify the additional service/API maintenance.
 4. **No-go:** RAGFlow native Retrieval integration. Do not create an implementation issue without a documented pre-execution extension point.
 

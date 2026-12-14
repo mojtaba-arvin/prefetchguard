@@ -10,7 +10,7 @@ PrefetchGuard should integrate at **explicit speculative-prefetch boundaries**, 
 
 The key feasibility test is not whether a framework has callbacks or telemetry. It is whether an integration receives an externally generated candidate **before** the optional speculative operation, can make a deterministic Allow/Deny/Defer decision, and can prove that Deny/Defer results in zero invocations of the underlying speculative callback while leaving mandatory user-request work unchanged.
 
-Initial research identifies useful, supported extension surfaces in LlamaIndex and Haystack for a guarded retriever/component wrapper, and in LangGraph/Semantic Kernel for wrapping explicitly marked speculative tool calls. These are **candidate integration surfaces**, not evidence that the frameworks natively generate predictive-prefetch candidates. The first implementation work should prove the explicit candidate contract and zero-call behavior rather than claim broad framework interception.
+PrefetchGuard now implements guarded retriever/component wrappers for LlamaIndex and Haystack, and retains candidate integration surfaces in LangGraph/Semantic Kernel for wrapping explicitly marked speculative tool calls. These are explicit opt-in integration surfaces, not evidence that the frameworks natively generate predictive-prefetch candidates. The Haystack claim is limited to `haystack-ai==3.6.0` and a user-wired pipeline component; deny/defer must prevent delegate calls without suppressing mandatory branches.
 
 vLLM and TensorRT-LLM expose meaningful KV-cache extension and event surfaces, but the reviewed material primarily describes request-driven cache lookup/offload and cache-state events. It does not yet establish a stable external predictive-prefetch admission API suitable for a general PrefetchGuard adapter. Do not start a vLLM adapter on the basis of cache observability alone.
 
@@ -44,6 +44,7 @@ These capabilities are already present and must not be recreated as new integrat
 | LangChain Python adapter | Implemented | Explicit retriever callback boundary; declared `langchain-core>=0.3,<2` |
 | MCP TypeScript middleware | Implemented | Only explicitly marked speculative tool calls; offline package-install and middleware tests |
 | Langflow component | Implemented | Trusted server-side retriever component; only flows wired through it |
+| Haystack Python adapter | Implemented | Optional `haystack-ai==3.6.0` package; explicit custom pipeline component with sync/async contract tests; no global interception |
 | Langflow host integration | Synthetic host validation | Pinned Langflow 1.13.2 image/digest and synthetic API flow; not all flow paths/releases or independent deployment |
 | Collector and dashboard | Implemented optional services | Production Collector profile remains separately deferred in #364 |
 
@@ -65,7 +66,7 @@ Status definitions:
 | LangChain | RAG documents/chunks and explicitly marked speculative retriever calls | Existing PrefetchGuard adapter wraps the retriever callback before invocation | **Existing** |
 | Langflow | Retrieval routed through trusted component | Existing pinned synthetic host integration; explicitly wired component owns retriever call | **Existing; bounded topology** |
 | LlamaIndex | Retriever result candidates (documents/nodes); native speculative producer not established | `BaseRetriever.retrieve()` and `_retrieve()` are documented extension points; custom wrapper/subclass can gate an explicitly speculative callback before delegation. Instrumentation/callbacks are event/observability facilities and are not, alone, proof of cancellation/enforcement | **Feasible surface; prototype required** |
-| Haystack | Retriever component output/documents | Custom `@component` with `run()` can be placed explicitly before/around a retriever in a pipeline; components execute through connected pipeline sockets. This is composition, not global interception or native prediction | **Feasible surface; prototype required** |
+| Haystack | Retriever component output/documents | Implemented optional `prefetchguard-haystack` component with `run()` and `run_async()`; explicitly wired into a pipeline, not global interception; exact `haystack-ai==3.6.0` tested in CI | **Existing; implemented** |
 | Dify | Knowledge retrieval / tool/plugin operations | Current research has not verified an externally generated prefetch candidate or an enforceable pre-execution extension point for it | **Research required** |
 | RAGFlow | Retrieval and agent tool components | Official tool-component documentation describes agent tools, not a distinct speculative-prefetch producer or a global pre-execution guard | **Research required** |
 | LangGraph | Agent tool calls | Middleware supports wrapping tool calls and inspecting model-produced tool calls before ToolNode execution. Ordinary agent tool calls are not predictive prefetch; only explicitly marked optional speculative calls qualify | **Feasible surface; candidate contract proof required** |
@@ -84,7 +85,7 @@ Status definitions:
 
 **LlamaIndex.** Its official API reference documents `BaseRetriever.retrieve()` and the retriever's underlying retrieval implementation, while its instrumentation module provides event handlers and spans. This supports an explicit wrapper/subclass boundary around an externally marked speculative call. Instrumentation alone is not an enforcement mechanism. The adapter must not block normal query-engine retrieval by default. A first prototype should wrap only calls carrying an explicit PrefetchGuard candidate/context, and prove that Deny/Defer invokes the underlying retriever zero times for both sync and async paths.
 
-**Haystack.** Official documentation defines custom components using `@component` and a required `run()` method, and documents pipeline connections and execution. This is a stable composition point for a guarded retriever component when a pipeline author explicitly wires the speculative branch through it. It does not intercept every retriever in every pipeline. The proof must cover sync/async behavior supported by the selected host version and ensure mandatory pipeline branches remain unaffected.
+**Haystack.** The optional `prefetchguard-haystack` package implements a custom component with sync `run()` and async `run_async()` paths for an explicitly wired speculative pipeline branch. CI pins `haystack-ai==3.6.0` and exercises allow/deny/defer, zero delegate calls on deny/defer, malformed or missing facts, evaluator timeout/failure, cancellation, concurrent components, mandatory sibling-branch execution, outcome attribution, and metadata-only telemetry. This is composition, not global interception or a native predictive-prefetch producer. The support claim is limited to the exact tested dependency and topology.
 
 **Dify and RAGFlow.** Do not create adapters based on the existence of plugins, tools, or retrieval nodes alone. Research must find the exact optional speculative producer and a hook before it executes. If only mandatory knowledge retrieval or ordinary agent tool execution is available, mark that path no-go rather than suppressing required work.
 
@@ -136,7 +137,7 @@ A high ecosystem-reach score cannot compensate for a missing pre-execution enfor
 ## 6. Proposed delivery sequence
 
 1. **LlamaIndex feasibility prototype:** create an optional adapter around an explicitly marked speculative retriever callback. Test sync and async allow/deny/defer, evaluator timeout/failure, cancellation, outcome attribution, and zero underlying calls on deny/defer. Do not intercept normal retrieval.
-2. **Haystack feasibility prototype:** create an optional guarded component for a pipeline branch explicitly designated as speculative. Test component invocation count and prove mandatory pipeline branches continue on deny/defer.
+2. **Complete:** Haystack adapter — [PR #439](https://github.com/mojtaba-arvin/prefetchguard/pull/439), optional package tested against `haystack-ai==3.6.0`; explicit pipeline wiring only, with mandatory-branch isolation.
 3. **Agent middleware contract:** prove explicit speculative markers through LangGraph and Semantic Kernel hooks. Keep ordinary tool/function calls unchanged. Choose one host for an initial adapter only after a real use case is demonstrated.
 4. **Inference connector research:** inspect exact pinned vLLM and TensorRT-LLM versions and upstream code to determine whether external speculative KV loads can be independently admitted/denied.
 5. **Product-specific infrastructure research:** assess databases, caches, data platforms, and delivery systems separately; do not create one generic adapter for unrelated semantics.
