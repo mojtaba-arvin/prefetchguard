@@ -60,6 +60,9 @@ class DatasetStagingTests(unittest.TestCase):
             self.assertEqual(manifest["source"]["commit"], SOURCE_SHA)
             self.assertEqual(manifest["generation"]["count"], 9)
             self.assertEqual(len(manifest["generation"]["scenarios"]), 9)
+            version = json.loads((output / "dataset-version.json").read_text())
+            self.assertEqual(version["datasetVersion"], "1.0.0")
+            self.assertEqual(version["schemaVersion"], "1.0.0")
             self.assertEqual(
                 {
                     path.relative_to(output).as_posix()
