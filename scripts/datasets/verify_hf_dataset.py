@@ -32,7 +32,12 @@ REQUIRED_FILES = {
     "generation/generate.py",
     "generation/README.md",
     "provenance/manifest.json",
-}
+    "docs/versioning.md",
+    "docs/schema-evolution.md",
+    "docs/data-quality-and-benchmarks.md",
+    "docs/operations-and-governance.md",
+    "dataset-version.json",
+)
 
 
 def sha256(path: Path) -> str:
