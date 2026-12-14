@@ -10,13 +10,9 @@ cleanup() {
   docker rm -f "$container" >/dev/null 2>&1 || true
   docker volume rm "$volume" >/dev/null 2>&1 || true
   rm -f "$env_file"
-  docker logout ghcr.io >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
 
-: "${GHCR_USERNAME:?GHCR_USERNAME is required}"
-: "${GHCR_TOKEN:?GHCR_TOKEN is required}"
-printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GHCR_USERNAME" --password-stdin
 docker pull "$image"
 
 token="$(docker run --rm --entrypoint python "$image" -c 'import secrets; print(secrets.token_hex(32))')"
@@ -89,4 +85,4 @@ wait_healthy
 verify_api_and_storage
 docker exec "$container" python -c 'from pathlib import Path; marker=Path("/data/.ci-volume-marker"); assert marker.read_text() == "persisted"; marker.unlink()'
 
-echo "Published Collector image passed Docker-only pull, hardened run, auth, readiness, SQLite online backup, and persistent-volume recreation checks."
+echo "Anonymous GHCR pull and hardened Collector runtime passed authentication, readiness, SQLite online-backup, and persistent-volume recreation checks."

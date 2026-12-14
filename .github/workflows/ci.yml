@@ -253,13 +253,9 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      packages: read
     steps:
       - uses: actions/checkout@v4
-      - name: Pull and run the verified published Collector with Docker-only settings
-        env:
-          GHCR_USERNAME: ${{ github.actor }}
-          GHCR_TOKEN: ${{ github.token }}
+      - name: Pull and run the verified public Collector image anonymously
         run: bash scripts/release/test_published_collector_install.sh
 
   container-hardening:
