@@ -1,4 +1,5 @@
 """Optional LlamaIndex adapter; core import does not require LlamaIndex."""
+
 from __future__ import annotations
 
 import asyncio
@@ -158,9 +159,7 @@ class LlamaIndexPrefetchAdapter:
         self.on_record = on_record
         self.on_resource_references = on_resource_references
 
-    def _call_policy_evaluator(
-        self, candidate: Candidate, policy_context: PolicyContext
-    ) -> Any:
+    def _call_policy_evaluator(self, candidate: Candidate, policy_context: PolicyContext) -> Any:
         with self._policy_lock:
             if self._sync_policy_busy:
                 self._policy_saturated += 1
@@ -206,9 +205,7 @@ class LlamaIndexPrefetchAdapter:
             raise value
         return value
 
-    def _evaluate_sync(
-        self, candidate: Candidate, policy_context: PolicyContext
-    ) -> Decision:
+    def _evaluate_sync(self, candidate: Candidate, policy_context: PolicyContext) -> Decision:
         result = self._call_policy_evaluator(candidate, policy_context)
         if inspect.isawaitable(result):
             if inspect.iscoroutine(result):
@@ -366,10 +363,7 @@ class LlamaIndexPrefetchAdapter:
             if self.on_resource_references is not None and references:
                 try:
                     created_at = _iso_timestamp(self.clock)
-                    entities = [
-                        reference.to_provenance_entity(created_at)
-                        for reference in references
-                    ]
+                    entities = [reference.to_provenance_entity(created_at) for reference in references]
                     result = self.on_resource_references(record.decision_id, entities)
                     if inspect.isawaitable(result):
                         if inspect.iscoroutine(result):
@@ -465,16 +459,24 @@ class LlamaIndexPrefetchAdapter:
         decision = self._evaluate_sync(candidate, policy_context)
         if decision.result != DecisionResult.ALLOW:
             record = self._record(
-                candidate, policy_context, decision, adapter=None,
-                trace_id=trace_id, parent_decision_id=parent_decision_id,
+                candidate,
+                policy_context,
+                decision,
+                adapter=None,
+                trace_id=trace_id,
+                parent_decision_id=parent_decision_id,
             )
             self._emit(record, resource_references)
             raise PolicyBlockedError(record)
 
         adapter = self._adapter_action()
         base_record = self._record(
-            candidate, policy_context, decision, adapter=adapter,
-            trace_id=trace_id, parent_decision_id=parent_decision_id,
+            candidate,
+            policy_context,
+            decision,
+            adapter=adapter,
+            trace_id=trace_id,
+            parent_decision_id=parent_decision_id,
         )
         started = time.perf_counter()
         try:
@@ -527,16 +529,24 @@ class LlamaIndexPrefetchAdapter:
             decision = Decision(decision)
         if decision.result != DecisionResult.ALLOW:
             record = self._record(
-                candidate, policy_context, decision, adapter=None,
-                trace_id=trace_id, parent_decision_id=parent_decision_id,
+                candidate,
+                policy_context,
+                decision,
+                adapter=None,
+                trace_id=trace_id,
+                parent_decision_id=parent_decision_id,
             )
             await self._aemit(record, resource_references)
             raise PolicyBlockedError(record)
 
         adapter = self._adapter_action()
         base_record = self._record(
-            candidate, policy_context, decision, adapter=adapter,
-            trace_id=trace_id, parent_decision_id=parent_decision_id,
+            candidate,
+            policy_context,
+            decision,
+            adapter=adapter,
+            trace_id=trace_id,
+            parent_decision_id=parent_decision_id,
         )
         started = time.perf_counter()
         try:
