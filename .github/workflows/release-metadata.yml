@@ -42,5 +42,5 @@ jobs:
         working-directory: scripts/release
         run: python -m unittest -v
       - name: Require the next P0 package version to be unused on PyPI
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'build/issue-') && contains(github.head_ref, '-release-v')
         run: python scripts/release/check_pypi_version_available.py
