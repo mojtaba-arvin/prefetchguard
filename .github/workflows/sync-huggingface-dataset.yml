@@ -58,7 +58,7 @@ jobs:
       - name: Install Hugging Face CLI
         if: github.event_name != 'pull_request'
         run: python -m pip install "huggingface_hub>=1.19.0"
-      - name: Upload to the existing private Hugging Face dataset
+      - name: Upload to the Hugging Face dataset
         if: github.event_name != 'pull_request'
         env:
           HF_OIDC_RESOURCE: datasets/mojtaba-arvin/prefetchguard-synthetic-erp-prefetch-workload
