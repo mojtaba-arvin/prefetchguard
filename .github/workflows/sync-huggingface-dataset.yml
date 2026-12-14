@@ -67,3 +67,16 @@ jobs:
             "$RUNNER_TEMP/hf-dataset" . \
             --repo-type dataset \
             --commit-message "Sync synthetic ERP fixture from ${GITHUB_SHA::7}"
+      - name: Download the published dataset snapshot
+        if: github.event_name != 'pull_request'
+        env:
+          HF_OIDC_RESOURCE: datasets/mojtaba-arvin/prefetchguard-synthetic-erp-prefetch-workload
+        run: |
+          hf download mojtaba-arvin/prefetchguard-synthetic-erp-prefetch-workload \
+            --repo-type dataset \
+            --local-dir "$RUNNER_TEMP/hf-dataset-readback"
+      - name: Independently verify the downloaded dataset
+        if: github.event_name != 'pull_request'
+        run: |
+          python scripts/datasets/verify_hf_dataset.py \
+            --dataset-dir "$RUNNER_TEMP/hf-dataset-readback"
