@@ -99,7 +99,11 @@ class HuggingFaceReadbackTests(unittest.TestCase):
             data = snapshot / "data/train.jsonl"
             records = [json.loads(line) for line in data.read_text().splitlines()]
             records[0]["expected"]["outcomeStatus"] = "miss"
-            data.write_text("".join(json.dumps(row, separators=(",", ":"), sort_keys=True) + "\n" for row in records))
+            serialized = (
+                json.dumps(row, separators=(",", ":"), sort_keys=True) + "\n"
+                for row in records
+            )
+            data.write_text("".join(serialized))
             self.refresh_manifest_entry(snapshot, "data/train.jsonl")
             result = self.run_verifier(snapshot)
             self.assertNotEqual(result.returncode, 0)
