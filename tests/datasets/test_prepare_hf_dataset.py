@@ -69,6 +69,11 @@ class DatasetStagingTests(unittest.TestCase):
                     "generation/generate.py",
                     "generation/README.md",
                     "provenance/manifest.json",
+                    "docs/versioning.md",
+                    "docs/schema-evolution.md",
+                    "docs/data-quality-and-benchmarks.md",
+                    "docs/operations-and-governance.md",
+                    "dataset-version.json",
                 },
             )
             for relative, metadata in manifest["files"].items():
