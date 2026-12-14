@@ -17,7 +17,6 @@ from prefetchguard_core.decision import (
     PolicyContext,
 )
 from prefetchguard_haystack import (
-    HaystackDependencyError,
     HaystackPrefetchAdapter,
     supported_haystack_version,
 )
