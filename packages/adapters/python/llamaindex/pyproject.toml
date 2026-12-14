@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=75,<81", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "prefetchguard-llamaindex"
+version = "1.1.2"
+description = "Optional LlamaIndex speculative retriever governance adapter for PrefetchGuard"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+dependencies = []
+
+[project.optional-dependencies]
+llamaindex = ["llama-index-core==0.14.26"]
+test = ["llama-index-core==0.14.26"]
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
