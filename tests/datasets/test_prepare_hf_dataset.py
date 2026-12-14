@@ -16,6 +16,11 @@ SOURCE_PATHS = (
     "benchmarks/fixtures/erp/workload-record.schema.json",
     "schemas/policy/policy-document.schema.json",
     "LICENSE",
+    "docs/huggingface-dataset-engineering/versioning.md",
+    "docs/huggingface-dataset-engineering/schema-evolution.md",
+    "docs/huggingface-dataset-engineering/data-quality-and-benchmarks.md",
+    "docs/huggingface-dataset-engineering/operations-and-governance.md",
+    "datasets/huggingface/dataset-version.json",
 )
 SOURCE_SHA = "0123456789abcdef0123456789abcdef01234567"
 
@@ -55,6 +60,9 @@ class DatasetStagingTests(unittest.TestCase):
             self.assertEqual(manifest["source"]["commit"], SOURCE_SHA)
             self.assertEqual(manifest["generation"]["count"], 9)
             self.assertEqual(len(manifest["generation"]["scenarios"]), 9)
+            version = json.loads((output / "dataset-version.json").read_text())
+            self.assertEqual(version["datasetVersion"], "1.0.0")
+            self.assertEqual(version["schemaVersion"], "1.0.0")
             self.assertEqual(
                 {
                     path.relative_to(output).as_posix()
@@ -69,6 +77,11 @@ class DatasetStagingTests(unittest.TestCase):
                     "generation/generate.py",
                     "generation/README.md",
                     "provenance/manifest.json",
+                    "docs/versioning.md",
+                    "docs/schema-evolution.md",
+                    "docs/data-quality-and-benchmarks.md",
+                    "docs/operations-and-governance.md",
+                    "dataset-version.json",
                 },
             )
             for relative, metadata in manifest["files"].items():
