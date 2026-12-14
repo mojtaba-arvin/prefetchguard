@@ -363,7 +363,9 @@ class LlamaIndexPrefetchAdapter:
             if self.on_resource_references is not None and references:
                 try:
                     created_at = _iso_timestamp(self.clock)
-                    entities = [reference.to_provenance_entity(created_at) for reference in references]
+                    entities = []
+                    for reference in references:
+                        entities.append(reference.to_provenance_entity(created_at))
                     result = self.on_resource_references(record.decision_id, entities)
                     if inspect.isawaitable(result):
                         if inspect.iscoroutine(result):
