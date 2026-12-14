@@ -135,6 +135,7 @@ prefetch decisions, expected outcomes, and failure scenarios.
 
 ## Dataset contents
 
+- Dataset version: 1.0.0
 - Records: 9
 - Schema version: 1.0.0
 - Generator seed: 42
