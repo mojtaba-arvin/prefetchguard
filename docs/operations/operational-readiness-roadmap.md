@@ -87,7 +87,7 @@ These are eligible for implementation by repository contributors using code, fix
 - Existing version and source-SHA tags are checked for matching revision and digest before reuse; partial or mismatched tag sets fail closed.
 - Compose supports an explicit prebuilt image pin while preserving the local-build default. Upgrade, rollback, and digest verification are documented.
 - A published Collector image is already available in GHCR at immutable digest `sha256:2571c99288c37384e62db571632fc868714a5f3e984e496015dd9e8770db5190`. The `collector-published-image` check in [run #49322884517](https://github.com/mojtaba-arvin/prefetchguard/actions/runs/49322884517) authenticated, pulled this digest, and passed the hardened runtime, authentication, readiness, SQLite online-backup, and persistent-volume recreation checks.
-- The published-image check uses `GHCR_TOKEN`; it proves credentialed access, not anonymous/public pulls. GHCR package visibility remains owner-controlled. Do not advertise anonymous pulls until a separate unauthenticated pull test and package-owner decision confirm public access. No further release-branch run is needed to create the first Collector image.
+- The repository owner has authorized making this personal-account GHCR package public; the remaining GitHub Package settings UI action is tracked in [#464](https://github.com/mojtaba-arvin/prefetchguard/issues/464). GitHub warns that a package made public cannot be made private again. Until Package settings show Public and an unauthenticated pull of the exact digest succeeds, only credentialed access is verified. After the UI change, remove `GHCR_TOKEN` from the published-image installation test.
 
 ### R5 — Operator security and data-lifecycle hardening
 
