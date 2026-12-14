@@ -328,9 +328,7 @@ class LlamaIndexAdapterTests(unittest.TestCase):
 
             adapter, _retriever, records, _refs = self.make_adapter(timeout_seconds=0.01)
             with self.assertRaises(asyncio.TimeoutError):
-                await adapter.ainvoke(
-                    candidate(), policy_context(), lambda: asyncio.sleep(0.1)
-                )
+                await adapter.ainvoke(candidate(), policy_context(), lambda: asyncio.sleep(0.1))
             self.assertEqual(records[0].outcome.status, OutcomeStatus.FAILED)
             self.assertEqual(records[0].outcome.error_code, "adapter_timeout")
 
