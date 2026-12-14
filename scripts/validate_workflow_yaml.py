@@ -1,8 +1,8 @@
-import pathlib
 import yaml
+from pathlib import Path
 
 
-WORKFLOW_DIRECTORY = pathlib.Path(".github/workflows")
+WORKFLOW_DIRECTORY = Path(".github/workflows")
 DATASET_WORKFLOW = WORKFLOW_DIRECTORY / "sync-huggingface-dataset.yml"
 
 
