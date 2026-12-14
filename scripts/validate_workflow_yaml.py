@@ -8,9 +8,7 @@ DATASET_WORKFLOW = WORKFLOW_DIRECTORY / "sync-huggingface-dataset.yml"
 
 def validate_workflows() -> int:
     paths = sorted(
-        path
-        for pattern in ("*.yml", "*.yaml")
-        for path in WORKFLOW_DIRECTORY.glob(pattern)
+        path for pattern in ("*.yml", "*.yaml") for path in WORKFLOW_DIRECTORY.glob(pattern)
     )
     if not paths:
         raise SystemExit("No GitHub Actions workflow files were found.")
@@ -36,15 +34,11 @@ def validate_workflows() -> int:
     dispatch = triggers.get("workflow_dispatch") if isinstance(triggers, dict) else None
     inputs = dispatch.get("inputs") if isinstance(dispatch, dict) else None
     if not isinstance(inputs, dict) or "gateway_request_id" not in inputs:
-        raise SystemExit(
-            f"{DATASET_WORKFLOW}: workflow_dispatch must declare gateway_request_id."
-        )
+        raise SystemExit(f"{DATASET_WORKFLOW}: workflow_dispatch must declare gateway_request_id.")
 
     run_name = dataset_workflow.get("run-name")
     if not isinstance(run_name, str) or "inputs.gateway_request_id" not in run_name:
-        raise SystemExit(
-            f"{DATASET_WORKFLOW}: run-name must include inputs.gateway_request_id."
-        )
+        raise SystemExit(f"{DATASET_WORKFLOW}: run-name must include inputs.gateway_request_id.")
 
     print(f"Validated {len(paths)} GitHub Actions workflow files.")
     return len(paths)
