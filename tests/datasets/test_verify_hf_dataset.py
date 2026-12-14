@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -76,6 +77,20 @@ class HuggingFaceReadbackTests(unittest.TestCase):
             result = self.run_verifier(snapshot)
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("byte-size mismatch", result.stderr)
+
+
+    def test_restores_verified_snapshot_from_immutable_local_backup(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            snapshot = root / "snapshot"
+            backup = root / "verified-backup"
+            self.build_snapshot(snapshot)
+            shutil.copytree(snapshot, backup)
+            (snapshot / "data/train.jsonl").write_text("corrupted\\n")
+            shutil.rmtree(snapshot)
+            shutil.copytree(backup, snapshot)
+            result = self.run_verifier(snapshot)
+            self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_rejects_scenario_outcome_contradiction_even_with_updated_hash(self):
         with tempfile.TemporaryDirectory() as temporary:
