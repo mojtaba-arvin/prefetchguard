@@ -126,7 +126,7 @@ jobs:
       - name: Lint and format Haystack adapter
         run: |
           ruff check packages/adapters/python/haystack
-          ruff format --check packages/adapters/python/haystack
+          ruff format --check --diff packages/adapters/python/haystack
       - name: Run Haystack adapter contract tests
         run: python -m unittest discover -s packages/adapters/python/haystack/tests -v
       - name: Build optional Haystack adapter package
