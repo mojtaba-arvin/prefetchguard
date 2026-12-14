@@ -78,15 +78,21 @@ jobs:
             "$RUNNER_TEMP/hf-dataset" . \
             --repo-type dataset \
             --commit-message "Sync synthetic ERP fixture from ${GITHUB_SHA::7}"
-      - name: Resolve immutable Hub revision and record publication evidence
+      - name: Mint a short-lived repository-scoped read-back token
         if: github.event_name != 'pull_request'
         env:
-          HF_TOKEN: ""
-          HF_HUB_DISABLE_IMPLICIT_TOKEN: "1"
+          HF_OIDC_RESOURCE: datasets/mojtaba-arvin/prefetchguard-synthetic-erp-prefetch-workload
+        run: |
+          HF_TOKEN="$(hf auth token)"
+          test -n "$HF_TOKEN"
+          echo "::add-mask::$HF_TOKEN"
+          echo "HF_TOKEN=$HF_TOKEN" >> "$GITHUB_ENV"
+      - name: Resolve immutable Hub revision and record publication evidence
+        if: github.event_name != 'pull_request'
         run: |
           python - <<'PY' > "$RUNNER_TEMP/hf-revision"
           from huggingface_hub import HfApi
-          info = HfApi(token=False).dataset_info(
+          info = HfApi().dataset_info(
               "mojtaba-arvin/prefetchguard-synthetic-erp-prefetch-workload"
           )
           print(info.sha)
@@ -99,13 +105,10 @@ jobs:
             echo "- Source commit: $GITHUB_SHA"
             echo "- Dataset version: $DATASET_VERSION"
             echo "- Hub revision: $HF_DATASET_REVISION"
-            echo "- Read-back mode: anonymous, pinned to the immutable Hub revision"
+            echo "- Read-back mode: authenticated repository-scoped OIDC token, pinned to the immutable Hub revision"
           } >> "$GITHUB_STEP_SUMMARY"
-      - name: Download the published dataset anonymously at the immutable revision
+      - name: Download the published dataset with the scoped OIDC token at the immutable revision
         if: github.event_name != 'pull_request'
-        env:
-          HF_TOKEN: ""
-          HF_HUB_DISABLE_IMPLICIT_TOKEN: "1"
         run: |
           hf download mojtaba-arvin/prefetchguard-synthetic-erp-prefetch-workload \
             --repo-type dataset \
