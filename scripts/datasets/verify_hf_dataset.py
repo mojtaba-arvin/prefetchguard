@@ -63,9 +63,7 @@ def verify(root: Path) -> dict[str, Any]:
         if sha256(path) != metadata["sha256"]:
             raise ValueError(f"SHA-256 mismatch: {relative}")
 
-    schema = json.loads(
-        (root / "schema/workload-record.schema.json").read_text(encoding="utf-8")
-    )
+    schema = json.loads((root / "schema/workload-record.schema.json").read_text(encoding="utf-8"))
     try:
         from jsonschema import Draft202012Validator, FormatChecker
     except ImportError as exc:
