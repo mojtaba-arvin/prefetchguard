@@ -122,3 +122,85 @@ jobs:
           "$venv/bin/python" -c "import prefetchguard_core, prefetchguard_policy; assert prefetchguard_core.__version__ == '$PACKAGE_VERSION' and prefetchguard_policy.__version__ == '$PACKAGE_VERSION'"
           "$venv/bin/python" -m pip check
           rm -rf "$venv"
+
+  deploy-core-verification:
+    name: Record verified prefetchguard-core deployment
+    needs: verify
+    if: github.ref == 'refs/heads/main' && github.ref_protected
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/prefetchguard-core/
+    permissions:
+      contents: read
+    steps:
+      - name: Check out exact release source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.release_tag }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Confirm the deployed PyPI version is installable
+        run: |
+          set -euo pipefail
+          PACKAGE_VERSION="$(python -c "import json; print(json.load(open('release/versions.json'))['packageVersion'])")"
+          venv="$(mktemp -d)"
+          python -m venv "$venv"
+          install_from_pypi() {
+            for attempt in $(seq 1 24); do
+              if "$venv/bin/python" -m pip install --no-cache-dir --retries 3 --timeout 15 --index-url https://pypi.org/simple "$1"; then
+                return 0
+              fi
+              if [ "$attempt" -eq 24 ]; then
+                return 1
+              fi
+              sleep 5
+            done
+          }
+          install_from_pypi "prefetchguard-core==$PACKAGE_VERSION"
+          "$venv/bin/python" -c "import prefetchguard_core; assert prefetchguard_core.__version__ == '$PACKAGE_VERSION'"
+          "$venv/bin/python" -m pip check
+
+  deploy-policy-verification:
+    name: Record verified prefetchguard-policy deployment
+    needs: verify
+    if: github.ref == 'refs/heads/main' && github.ref_protected
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi-policy
+      url: https://pypi.org/project/prefetchguard-policy/
+    permissions:
+      contents: read
+    steps:
+      - name: Check out exact release source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.release_tag }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Confirm the deployed PyPI version and core extra are installable
+        run: |
+          set -euo pipefail
+          PACKAGE_VERSION="$(python -c "import json; print(json.load(open('release/versions.json'))['packageVersion'])")"
+          venv="$(mktemp -d)"
+          python -m venv "$venv"
+          install_from_pypi() {
+            for attempt in $(seq 1 24); do
+              if "$venv/bin/python" -m pip install --no-cache-dir --retries 3 --timeout 15 --index-url https://pypi.org/simple "$1"; then
+                return 0
+              fi
+              if [ "$attempt" -eq 24 ]; then
+                return 1
+              fi
+              sleep 5
+            done
+          }
+          install_from_pypi "prefetchguard-policy==$PACKAGE_VERSION"
+          "$venv/bin/python" -c "import prefetchguard_policy; assert prefetchguard_policy.__version__ == '$PACKAGE_VERSION' and callable(prefetchguard_policy.parse_policy)"
+          install_from_pypi "prefetchguard-policy[core]==$PACKAGE_VERSION"
+          "$venv/bin/python" -c "import prefetchguard_core, prefetchguard_policy; assert prefetchguard_core.__version__ == '$PACKAGE_VERSION' and prefetchguard_policy.__version__ == '$PACKAGE_VERSION'"
+          "$venv/bin/python" -m pip check
