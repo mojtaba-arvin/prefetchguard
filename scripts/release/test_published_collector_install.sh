@@ -17,28 +17,28 @@ docker pull "$image"
 
 token="$(docker run --rm --entrypoint python "$image" -c 'import secrets; print(secrets.token_hex(32))')"
 umask 077
-printf 'PREFETCHGUARD_API_TOKEN=%s\\n' "$token" > "$env_file"
+printf 'PREFETCHGUARD_API_TOKEN=%s\n' "$token" > "$env_file"
 unset token
 
 docker volume create "$volume" >/dev/null
 run_collector() {
-  docker run --detach --name "$container" \\
-    --init \\
-    --restart unless-stopped \\
-    --env-file "$env_file" \\
-    --env PREFETCHGUARD_DB=/data/events.sqlite3 \\
-    --env PREFETCHGUARD_MAX_CONCURRENT_REQUESTS=16 \\
-    --publish 127.0.0.1:8000:8000 \\
-    --mount "type=volume,source=$volume,target=/data" \\
-    --read-only \\
-    --tmpfs /tmp:rw,noexec,nosuid,nodev,size=16m,uid=10001,gid=10001 \\
-    --cap-drop ALL \\
-    --security-opt no-new-privileges:true \\
-    --health-cmd "python -c \\"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/readyz', timeout=2)\\"" \\
-    --health-interval 15s \\
-    --health-timeout 3s \\
-    --health-start-period 10s \\
-    --health-retries 5 \\
+  docker run --detach --name "$container" \
+    --init \
+    --restart unless-stopped \
+    --env-file "$env_file" \
+    --env PREFETCHGUARD_DB=/data/events.sqlite3 \
+    --env PREFETCHGUARD_MAX_CONCURRENT_REQUESTS=16 \
+    --publish 127.0.0.1:8000:8000 \
+    --mount "type=volume,source=$volume,target=/data" \
+    --read-only \
+    --tmpfs /tmp:rw,noexec,nosuid,nodev,size=16m,uid=10001,gid=10001 \
+    --cap-drop ALL \
+    --security-opt no-new-privileges:true \
+    --health-cmd "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/readyz', timeout=2)\"" \
+    --health-interval 15s \
+    --health-timeout 3s \
+    --health-start-period 10s \
+    --health-retries 5 \
     "$image" >/dev/null
 }
 
