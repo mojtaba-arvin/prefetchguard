@@ -12,8 +12,9 @@ For every publisher run retain source commit, workflow URL, dataset/schema versi
 parameters, target Hub repository, resulting Hub SHA, manifest digest, validation result, timestamps
 and failure reason. Upload and read-back failures must fail the workflow.
 
-A notification destination and a successful failure-path test are required before alerting can be
-called operational. Documentation alone is not evidence that alerts are configured.
+The publisher workflow is configured to open a GitHub issue for each failed publication run, with
+the workflow URL, source SHA, ref, and event. This provides a durable repository-native alert. The
+failure path still requires a controlled test before alert delivery can be marked verified.
 
 ## Recovery
 
