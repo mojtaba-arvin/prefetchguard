@@ -39,9 +39,11 @@ def policy_context() -> PolicyContext:
 
 class FakeRetriever:
     def __init__(self, output=None, error: Exception | None = None) -> None:
-        self.output = output if output is not None else {
-            "documents": [Document(content="private document text")]
-        }
+        self.output = (
+            output
+            if output is not None
+            else {"documents": [Document(content="private document text")]}
+        )
         self.error = error
         self.calls = 0
 
@@ -125,9 +127,7 @@ class HaystackAdapterTests(unittest.TestCase):
             content="private document text",
             meta={"source": "private source"},
         )
-        adapter, retriever, records = self.make_adapter(
-            output={"documents": [raw_document]}
-        )
+        adapter, retriever, records = self.make_adapter(output={"documents": [raw_document]})
         component_instance = adapter.as_component()
         result = component_instance.run(
             candidate(),
@@ -170,15 +170,11 @@ class HaystackAdapterTests(unittest.TestCase):
             lambda _candidate, _policy: {"result": "allow"},
         ):
             adapter, retriever, records = self.make_adapter(evaluator=evaluator)
-            result = adapter.as_component().run(
-                candidate(), policy_context(), {"query": "query"}
-            )
+            result = adapter.as_component().run(candidate(), policy_context(), {"query": "query"})
             self.assertFalse(result["allowed"])
             self.assertEqual(retriever.calls, 0)
             self.assertEqual(records[0].decision.result, DecisionResult.DEFER)
-            self.assertEqual(
-                records[0].decision.reason_code, "policy_evaluation_failed"
-            )
+            self.assertEqual(records[0].decision.reason_code, "policy_evaluation_failed")
 
     def test_concurrent_policy_evaluation_fails_closed_while_busy(self):
         entered = threading.Event()
@@ -200,17 +196,13 @@ class HaystackAdapterTests(unittest.TestCase):
 
         def first_call():
             first_result.update(
-                component_instance.run(
-                    candidate(), policy_context(), {"query": "first"}
-                )
+                component_instance.run(candidate(), policy_context(), {"query": "first"})
             )
 
         worker = threading.Thread(target=first_call)
         worker.start()
         self.assertTrue(entered.wait(1))
-        second = component_instance.run(
-            candidate(), policy_context(), {"query": "second"}
-        )
+        second = component_instance.run(candidate(), policy_context(), {"query": "second"})
         release.set()
         worker.join(timeout=1)
 
@@ -233,41 +225,29 @@ class HaystackAdapterTests(unittest.TestCase):
             policy_timeout_seconds=0.01,
         )
         try:
-            result = adapter.as_component().run(
-                candidate(), policy_context(), {"query": "query"}
-            )
+            result = adapter.as_component().run(candidate(), policy_context(), {"query": "query"})
             self.assertTrue(entered.is_set())
             self.assertFalse(result["allowed"])
             self.assertEqual(retriever.calls, 0)
-            self.assertEqual(
-                records[0].decision.reason_code, "policy_evaluation_failed"
-            )
+            self.assertEqual(records[0].decision.reason_code, "policy_evaluation_failed")
         finally:
             release.set()
 
     def test_missing_candidate_facts_fail_closed(self):
         adapter, retriever, _records = self.make_adapter()
-        result = adapter.as_component().run(
-            None, policy_context(), {"query": "query"}
-        )
+        result = adapter.as_component().run(None, policy_context(), {"query": "query"})
         self.assertFalse(result["allowed"])
         self.assertEqual(retriever.calls, 0)
         self.assertEqual(result["decision_record"], {})
 
     def test_empty_and_unknown_results_are_distinguished(self):
         adapter, _retriever, records = self.make_adapter(output={"documents": []})
-        result = adapter.as_component().run(
-            candidate(), policy_context(), {"query": "query"}
-        )
+        result = adapter.as_component().run(candidate(), policy_context(), {"query": "query"})
         self.assertEqual(result["outcome_status"], "miss")
         self.assertEqual(records[-1].outcome.status, OutcomeStatus.MISS)
 
-        adapter, _retriever, records = self.make_adapter(
-            output={"documents": None}
-        )
-        result = adapter.as_component().run(
-            candidate(), policy_context(), {"query": "query"}
-        )
+        adapter, _retriever, records = self.make_adapter(output={"documents": None})
+        result = adapter.as_component().run(candidate(), policy_context(), {"query": "query"})
         self.assertEqual(result["outcome_status"], "unknown")
         self.assertEqual(records[-1].outcome.status, OutcomeStatus.UNKNOWN)
 
@@ -276,9 +256,7 @@ class HaystackAdapterTests(unittest.TestCase):
             retriever=FakeRetriever(error=RuntimeError("document store unavailable"))
         )
         with self.assertRaisesRegex(RuntimeError, "document store unavailable"):
-            adapter.as_component().run(
-                candidate(), policy_context(), {"query": "query"}
-            )
+            adapter.as_component().run(candidate(), policy_context(), {"query": "query"})
         self.assertEqual(retriever.calls, 1)
         self.assertEqual(records[-1].outcome.status, OutcomeStatus.FAILED)
         self.assertEqual(records[-1].outcome.error_code, "adapter_error")
@@ -310,9 +288,7 @@ class HaystackAdapterTests(unittest.TestCase):
 class HaystackAsyncAdapterTests(unittest.IsolatedAsyncioTestCase):
     def make_async_adapter(self, retriever, evaluator=None, records=None, **kwargs):
         sink = records if records is not None else []
-        selected = evaluator or (
-            lambda _candidate, _policy: Decision("allow", "policy_allowed")
-        )
+        selected = evaluator or (lambda _candidate, _policy: Decision("allow", "policy_allowed"))
         adapter = HaystackPrefetchAdapter(
             retriever,
             selected,
@@ -365,9 +341,7 @@ class HaystackAsyncAdapterTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(records[-1].outcome.status, OutcomeStatus.FAILED)
 
     async def test_async_delegate_is_called_once(self):
-        retriever = FakeAsyncRetriever(
-            {"documents": [Document(content="async document")]}
-        )
+        retriever = FakeAsyncRetriever({"documents": [Document(content="async document")]})
         adapter, records = self.make_async_adapter(retriever)
         result = await adapter.as_component().run_async(
             candidate(), policy_context(), {"query": "private async query"}
@@ -409,9 +383,7 @@ class HaystackAsyncAdapterTests(unittest.IsolatedAsyncioTestCase):
         adapter, records = self.make_async_adapter(retriever, slow_policy)
         component_instance = adapter.as_component()
         task = asyncio.create_task(
-            component_instance.run_async(
-                candidate(), policy_context(), {"query": "query"}
-            )
+            component_instance.run_async(candidate(), policy_context(), {"query": "query"})
         )
         await started.wait()
         task.cancel()
@@ -426,9 +398,7 @@ class HaystackAsyncAdapterTests(unittest.IsolatedAsyncioTestCase):
         retriever = FakeAsyncRetriever("block")
         adapter, records = self.make_async_adapter(retriever)
         task = asyncio.create_task(
-            adapter.as_component().run_async(
-                candidate(), policy_context(), {"query": "query"}
-            )
+            adapter.as_component().run_async(candidate(), policy_context(), {"query": "query"})
         )
         await retriever.started.wait()
         task.cancel()
@@ -456,9 +426,7 @@ class HaystackAsyncAdapterTests(unittest.IsolatedAsyncioTestCase):
         retriever = BlockingSyncRetriever()
         adapter, records = self.make_async_adapter(retriever)
         task = asyncio.create_task(
-            adapter.as_component().run_async(
-                candidate(), policy_context(), {"query": "query"}
-            )
+            adapter.as_component().run_async(candidate(), policy_context(), {"query": "query"})
         )
         self.assertTrue(await asyncio.to_thread(started.wait, 1))
         task.cancel()
@@ -470,9 +438,7 @@ class HaystackAsyncAdapterTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(records[-1].outcome.status, OutcomeStatus.CANCELLED)
 
     async def test_async_pipeline_runs_two_speculative_components_concurrently(self):
-        retriever = FakeAsyncRetriever(
-            {"documents": [Document(content="concurrent result")]}
-        )
+        retriever = FakeAsyncRetriever({"documents": [Document(content="concurrent result")]})
         first, _records_one = self.make_async_adapter(retriever)
         second, _records_two = self.make_async_adapter(retriever)
         pipeline = Pipeline()
