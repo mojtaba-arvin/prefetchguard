@@ -132,7 +132,6 @@ jobs:
       - name: Build optional Haystack adapter package
         run: python -m build --wheel packages/adapters/python/haystack
 
-
   typescript:
     name: typescript
     runs-on: ubuntu-latest
@@ -174,15 +173,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
       - name: Check repository-local documentation links
         run: python scripts/check_doc_links.py
       - name: Validate guarded branch-cleanup inputs and script syntax
         run: |
           python -m json.tool docs/operations/branch-cleanup-manifest-2026-12-01.json > /dev/null
           bash -n scripts/ops/cleanup-stale-branches.sh
+          bash -n scripts/release/test_published_collector_install.sh
 
   security:
     name: security
@@ -195,7 +192,6 @@ jobs:
         uses: gitleaks/gitleaks-action@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
 
   dependency-audit:
     name: dependency-audit
@@ -251,15 +247,9 @@ jobs:
   collector-published-image:
     name: collector-published-image
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: read
     steps:
       - uses: actions/checkout@v4
-      - name: Pull and run the verified published Collector with Docker-only settings
-        env:
-          GHCR_USERNAME: ${{ github.actor }}
-          GHCR_TOKEN: ${{ github.token }}
+      - name: Pull and run the verified public Collector image anonymously
         run: bash scripts/release/test_published_collector_install.sh
 
   container-hardening:
@@ -292,7 +282,7 @@ jobs:
             exit 0
           fi
           changed_files="$(git diff --name-only "$BASE_SHA" "$HEAD_SHA")"
-          if printf '%s\n' "$changed_files" | grep -Eq '^(deploy/langflow/|packages/adapters/python/langflow/|packages/adapters/python/langchain/|packages/python/prefetchguard_(core|policy)/|tests/integration/langflow/|scripts/integration/run_langflow_docker_acceptance\.sh$|\.github/workflows/ci\.yml$|README\.md$|docs/compatibility\.md$|docs/pilot/alternative-host-qualification\.md$|\.dockerignore$)'; then
+          if printf '%s\\n' "$changed_files" | grep -Eq '^(deploy/langflow/|packages/adapters/python/langflow/|packages/adapters/python/langchain/|packages/python/prefetchguard_(core|policy)/|tests/integration/langflow/|scripts/integration/run_langflow_docker_acceptance\\.sh$|\\.github/workflows/ci\\.yml$|README\\.md$|docs/compatibility\\.md$|docs/pilot/alternative-host-qualification\\.md$|\\.dockerignore$)'; then
             echo "relevant=true" >> "$GITHUB_OUTPUT"
           else
             echo "relevant=false" >> "$GITHUB_OUTPUT"
