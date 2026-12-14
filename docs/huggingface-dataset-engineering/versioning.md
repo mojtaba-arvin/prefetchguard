@@ -29,7 +29,10 @@ scenarios are not automatically backward-compatible. A compatibility claim requi
 the prior release and supported consumers.
 
 Never rewrite a released snapshot. Publish a new revision and retain the prior SHA and manifest.
-The current 9-record CI fixture is a synthetic test fixture, not a production benchmark.
+The current 9-record CI fixture is a synthetic test fixture, not a production benchmark. The
+logical dataset version and schema version are declared in `datasets/huggingface/dataset-version.json`
+and copied to the published dataset as `dataset-version.json`. The Hub SHA remains the immutable
+snapshot identifier and is captured as publication evidence.
 
 ## Release gate
 
