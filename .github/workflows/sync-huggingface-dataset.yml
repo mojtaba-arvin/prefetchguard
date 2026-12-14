@@ -8,6 +8,8 @@ on:
       - "LICENSE"
       - "scripts/datasets/**"
       - "tests/datasets/**"
+      - "docs/huggingface-dataset-engineering/**"
+      - "datasets/huggingface/**"
       - ".github/workflows/sync-huggingface-dataset.yml"
   push:
     branches: [main]
