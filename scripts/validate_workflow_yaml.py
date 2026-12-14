@@ -1,5 +1,5 @@
-import yaml
 from pathlib import Path
+import yaml
 
 
 WORKFLOW_DIRECTORY = Path(".github/workflows")
