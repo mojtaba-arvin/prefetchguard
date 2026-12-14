@@ -65,8 +65,7 @@ def validate_records(root: Path, records: list[dict[str, Any]]) -> None:
         observed.add(record["scenario"])
     if observed != SCENARIOS:
         raise ValueError(
-            f"scenario coverage mismatch: expected {sorted(SCENARIOS)}, "
-            f"got {sorted(observed)}"
+            f"scenario coverage mismatch: expected {sorted(SCENARIOS)}, got {sorted(observed)}"
         )
 
 
@@ -210,7 +209,8 @@ by the fixture and are not empirical observations.
     )
 
     files = sorted(
-        path for path in output.rglob("*")
+        path
+        for path in output.rglob("*")
         if path.is_file() and path.relative_to(output).as_posix() != "provenance/manifest.json"
     )
     manifest = {
