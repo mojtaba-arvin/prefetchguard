@@ -88,7 +88,7 @@ class DatasetStagingTests(unittest.TestCase):
             fixture.write_text("\n".join(lines) + "\n")
             result = self.run_prepare(root, output)
             self.assertNotEqual(result.returncode, 0)
-            self.assertIn("differs from deterministic generator", result.stderr)
+            self.assertIn("synthetic", result.stderr)
 
 
 if __name__ == "__main__":
