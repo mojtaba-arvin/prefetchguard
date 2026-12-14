@@ -86,7 +86,8 @@ These are eligible for implementation by repository contributors using code, fix
 - BuildKit SBOM and provenance attestations are attached to the OCI image; the GitHub Release receives a JSON record with source revision and immutable digest.
 - Existing version and source-SHA tags are checked for matching revision and digest before reuse; partial or mismatched tag sets fail closed.
 - Compose supports an explicit prebuilt image pin while preserving the local-build default. Upgrade, rollback, and digest verification are documented.
-- A release must still be run on an approved release branch before an image exists. GHCR package visibility must be set to Public by an authorized package owner before anonymous pulls are advertised; until then, package access is required.
+- A published Collector image is already available in GHCR at immutable digest `sha256:2571c99288c37384e62db571632fc868714a5f3e984e496015dd9e8770db5190`. The `collector-published-image` check in [run #49322884517](https://github.com/mojtaba-arvin/prefetchguard/actions/runs/49322884517) authenticated, pulled this digest, and passed the hardened runtime, authentication, readiness, SQLite online-backup, and persistent-volume recreation checks.
+- The published-image check uses `GHCR_TOKEN`; it proves credentialed access, not anonymous/public pulls. GHCR package visibility remains owner-controlled. Do not advertise anonymous pulls until a separate unauthenticated pull test and package-owner decision confirm public access. No further release-branch run is needed to create the first Collector image.
 
 ### R5 — Operator security and data-lifecycle hardening
 
