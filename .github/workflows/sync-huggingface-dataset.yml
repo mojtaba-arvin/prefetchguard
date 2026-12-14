@@ -114,7 +114,7 @@ jobs:
             --repo-type dataset \
             --revision "$(cat "$RUNNER_TEMP/hf-revision")" \
             --local-dir "$RUNNER_TEMP/hf-dataset-readback"
-      - name: Independently verify the anonymous downloaded snapshot
+      - name: Independently verify the downloaded dataset snapshot
         if: github.event_name != 'pull_request'
         run: |
           python scripts/datasets/verify_hf_dataset.py \
