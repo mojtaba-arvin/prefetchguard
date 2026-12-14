@@ -1,13 +1,13 @@
 from pathlib import Path
 
-import yaml
-
 
 WORKFLOW_DIRECTORY = Path(".github/workflows")
 DATASET_WORKFLOW = WORKFLOW_DIRECTORY / "sync-huggingface-dataset.yml"
 
 
 def validate_workflows() -> int:
+    import yaml
+
     paths = sorted(
         path for pattern in ("*.yml", "*.yaml") for path in WORKFLOW_DIRECTORY.glob(pattern)
     )
