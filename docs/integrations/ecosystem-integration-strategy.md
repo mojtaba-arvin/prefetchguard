@@ -121,14 +121,14 @@ Weights: product fit 30%, pre-execution enforcement 25%, ecosystem reach 20%, ou
 
 | Candidate | Fit | Enforce | Reach | Evidence | Maintenance | Weighted estimate | Confidence / disposition |
 |---|---:|---:|---:|---:|---:|---:|---|
-| LlamaIndex explicit speculative retriever wrapper | 5 | 4 | 4 | 3 | 3 | 4.00/5 | Medium; first RAG prototype candidate |
+| LlamaIndex explicit speculative retriever wrapper | 5 | 4 | 4 | 3 | 3 | 4.05/5 | Medium; first RAG prototype candidate |
 | Haystack guarded pipeline component | 5 | 4 | 3 | 3 | 4 | 3.95/5 | Medium; second RAG prototype candidate |
 | LangGraph explicit speculative tool middleware | 3 | 5 | 5 | 3 | 3 | 3.90/5 | Medium; only if explicit speculative use case is demonstrated |
-| Semantic Kernel explicit speculative function filter | 3 | 5 | 3 | 3 | 4 | 3.70/5 | Medium; candidate after contract proof |
-| vLLM KV connector speculative-load boundary | 5 | 2 | 4 | 2 | 2 | 3.25/5 | Low; research only, no adapter commitment |
-| TensorRT-LLM KV event integration | 4 | 1 | 3 | 2 | 2 | 2.45/5 | Low; events alone do not enforce |
-| Dify / RAGFlow | 4 | 1 | 4 | 1 | 2 | 2.45/5 | Low; insufficient verified hook evidence |
-| Database/cache/CDN products | 4 | 1 | 5 | 1 | 1 | 2.55/5 | Low; too broad until product-specific hooks are verified |
+| Semantic Kernel explicit speculative function filter | 3 | 5 | 3 | 3 | 4 | 3.60/5 | Medium; candidate after contract proof |
+| vLLM KV connector speculative-load boundary | 5 | 2 | 4 | 2 | 2 | 3.30/5 | Low; research only, no adapter commitment |
+| TensorRT-LLM KV event integration | 4 | 1 | 3 | 2 | 2 | 2.55/5 | Low; events alone do not enforce |
+| Dify / RAGFlow | 4 | 1 | 4 | 1 | 2 | 2.60/5 | Low; insufficient verified hook evidence |
+| Database/cache/CDN products | 4 | 1 | 5 | 1 | 1 | 2.70/5 | Low; too broad until product-specific hooks are verified |
 
 A high ecosystem-reach score cannot compensate for a missing pre-execution enforcement point. Scores should be revised when exact versions, reproducible tests, and product-specific adoption data are available.
 
