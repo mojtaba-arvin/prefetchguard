@@ -16,6 +16,11 @@ SOURCE_PATHS = (
     "benchmarks/fixtures/erp/workload-record.schema.json",
     "schemas/policy/policy-document.schema.json",
     "LICENSE",
+    "docs/huggingface-dataset-engineering/versioning.md",
+    "docs/huggingface-dataset-engineering/schema-evolution.md",
+    "docs/huggingface-dataset-engineering/data-quality-and-benchmarks.md",
+    "docs/huggingface-dataset-engineering/operations-and-governance.md",
+    "datasets/huggingface/dataset-version.json",
 )
 SOURCE_SHA = "0123456789abcdef0123456789abcdef01234567"
 
