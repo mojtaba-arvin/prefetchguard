@@ -23,14 +23,22 @@ A green CI run does not convert class 1 or 2 into class 3. Do not claim producti
 
 ## Repository-owned work that can proceed without external authorization
 
-### Langflow 1.14.0 consumer qualification — in progress
+### Langflow 1.14.0 consumer qualification
 
-Tracking: [#447](https://github.com/mojtaba-arvin/prefetchguard/issues/447).
+**Completed:** [#447](https://github.com/mojtaba-arvin/prefetchguard/issues/447), [PR #450](https://github.com/mojtaba-arvin/prefetchguard/pull/450), merged as `fcc5a5a60e0ee3fee55e27e1dad9470434aa1212`.
 
-- The merged baseline remains Langflow 1.13.2 at its immutable image digest.
-- Issue #447 tracks the repository-owned synthetic consumer qualification to Langflow 1.14.0 using the official multi-platform index digest `sha256:d61d923ad1bc8b6f785f228b14220ff40ade9236e5b64bbf840efe9fd2edc1db`.
-- This is not a compatibility claim until the exact PR-head Docker/API acceptance passes. The check covers the derived production image, non-root execution, server-owned component, authentication, guarded invocation matrix, tweak refusal, and bypass detection.
-- Langflow 1.14 removes Python 3.10 support; the candidate base image's Python runtime and all local PrefetchGuard wheel installs must be validated by the exact-head build.
+- The merged Dockerfile and acceptance script pin the official multi-platform index digest `sha256:d61d923ad1bc8b6f785f228b14220ff40ade9236e5b64bbf840efe9fd2edc1db`.
+- Exact PR head `7bfc158c99d29f2e74c0042a539adc2587520f30` passed the Docker/API acceptance workflow [#49317880622](https://github.com/mojtaba-arvin/prefetchguard/actions/runs/49317880622). The Python 3.14 base image built successfully, all four local PrefetchGuard wheels installed, `pip check` passed, and the authenticated synthetic flow verified the guarded invocation matrix, policy-tweak refusal, and bypass sentinel.
+- The qualification applies only to this exact image digest and synthetic flow. It is not a claim about arbitrary Langflow versions, every flow topology, an external operator deployment, or production readiness.
+- Langflow 1.13.2 remains in historical release notes as the previous baseline; 1.14.0 is now the repository's tested pinned host image.
+
+### R8 — Workflow YAML and Gateway dispatch validation
+
+**Completed:** [#451](https://github.com/mojtaba-arvin/prefetchguard/issues/451), [PR #452](https://github.com/mojtaba-arvin/prefetchguard/pull/452), merged as `a24228d6da1cc7b8abf9d2b39ba7afb974b0a3ef`.
+
+- Restore the existing `.github/scripts/validate_workflow_yaml.py` invocation in the schema CI job after installing the pinned PyYAML dependency.
+- Exact PR head `5a7246737485045d1e65f3b9c90de83371b15ee9` passed workflow run [#49317743189](https://github.com/mojtaba-arvin/prefetchguard/actions/runs/49317743189), including the workflow YAML and Gateway `gateway_request_id`/run-name contract checks.
+- No workflow definition was weakened or skipped; the repair restores execution of the validator already maintained on main.
 
 ## Repository-owned work that can proceed without external authorization
 
