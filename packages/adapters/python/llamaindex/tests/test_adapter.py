@@ -374,15 +374,23 @@ class LlamaIndexAdapterTests(unittest.TestCase):
 
     def test_as_retriever_requires_optional_llamaindex_package(self):
         adapter, _retriever, _records, _refs = self.make_adapter()
+        real_import = __import__
+
+        def without_llamaindex(name, *args, **kwargs):
+            if name.startswith("llama_index"):
+                raise ImportError("optional LlamaIndex dependency unavailable")
+            return real_import(name, *args, **kwargs)
+
         with patch(
             "prefetchguard_llamaindex.adapter.importlib.metadata.version",
-            side_effect=__import__("importlib").metadata.PackageNotFoundError,
+            return_value="0.14.26",
         ):
-            with self.assertRaises(AdapterDependencyError):
-                adapter.as_retriever(
-                    candidate_factory=lambda _value: candidate(),
-                    policy_context_factory=lambda _value: policy_context(),
-                )
+            with patch("builtins.__import__", side_effect=without_llamaindex):
+                with self.assertRaises(AdapterDependencyError):
+                    adapter.as_retriever(
+                        candidate_factory=lambda _value: candidate(),
+                        policy_context_factory=lambda _value: policy_context(),
+                    )
 
     def test_host_conformance_allowed_retriever_invokes_exactly_once(self):
         adapter, retriever, records, _refs = self.make_adapter(result=["synthetic"])
