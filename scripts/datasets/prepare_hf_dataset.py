@@ -29,8 +29,12 @@ SOURCE_FILES = {
     "LICENSE": "LICENSE",
     "docs/versioning.md": "docs/huggingface-dataset-engineering/versioning.md",
     "docs/schema-evolution.md": "docs/huggingface-dataset-engineering/schema-evolution.md",
-    "docs/data-quality-and-benchmarks.md": "docs/huggingface-dataset-engineering/data-quality-and-benchmarks.md",
-    "docs/operations-and-governance.md": "docs/huggingface-dataset-engineering/operations-and-governance.md",
+    "docs/data-quality-and-benchmarks.md": (
+        "docs/huggingface-dataset-engineering/data-quality-and-benchmarks.md"
+    ),
+    "docs/operations-and-governance.md": (
+        "docs/huggingface-dataset-engineering/operations-and-governance.md"
+    ),
     "dataset-version.json": "datasets/huggingface/dataset-version.json",
 }
 DATASET_ID = "mojtaba-arvin/prefetchguard-synthetic-erp-prefetch-workload"
