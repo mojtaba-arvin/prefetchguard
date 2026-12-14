@@ -170,6 +170,46 @@ class HaystackAdapterTests(unittest.TestCase):
                 records[0].decision.reason_code, "policy_evaluation_failed"
             )
 
+    def test_concurrent_policy_evaluation_fails_closed_while_busy(self):
+        entered = threading.Event()
+        release = threading.Event()
+        retriever = FakeRetriever()
+
+        def slow_policy(_candidate, _policy):
+            entered.set()
+            release.wait()
+            return Decision("allow", "policy_allowed")
+
+        adapter = HaystackPrefetchAdapter(
+            retriever,
+            slow_policy,
+            policy_timeout_seconds=1,
+        )
+        first_component = adapter.as_component()
+        second_component = adapter.as_component()
+        first_result = {}
+
+        def first_call():
+            first_result.update(
+                first_component.run(
+                    candidate(), policy_context(), {"query": "first"}
+                )
+            )
+
+        worker = threading.Thread(target=first_call)
+        worker.start()
+        self.assertTrue(entered.wait(1))
+        second = second_component.run(
+            candidate(), policy_context(), {"query": "second"}
+        )
+        release.set()
+        worker.join(timeout=1)
+
+        self.assertFalse(worker.is_alive())
+        self.assertTrue(first_result["allowed"])
+        self.assertFalse(second["allowed"])
+        self.assertEqual(retriever.calls, 1)
+
     def test_policy_timeout_fails_closed_and_delegate_is_not_called(self):
         entered = threading.Event()
         release = threading.Event()
@@ -272,6 +312,31 @@ class HaystackAsyncAdapterTests(unittest.IsolatedAsyncioTestCase):
             **kwargs,
         )
         return adapter, sink
+
+    async def test_async_policy_timeout_fails_closed(self):
+        started = asyncio.Event()
+        release = asyncio.Event()
+
+        async def slow_policy(_candidate, _policy):
+            started.set()
+            await release.wait()
+            return Decision("allow", "policy_allowed")
+
+        retriever = FakeAsyncRetriever({"documents": []})
+        adapter, records = self.make_async_adapter(
+            retriever,
+            slow_policy,
+            policy_timeout_seconds=0.01,
+        )
+        result = await adapter.as_component().run_async(
+            candidate(), policy_context(), {"query": "query"}
+        )
+        release.set()
+        await asyncio.sleep(0)
+        self.assertTrue(started.is_set())
+        self.assertFalse(result["allowed"])
+        self.assertEqual(retriever.calls, 0)
+        self.assertEqual(records[-1].decision.result, DecisionResult.DEFER)
 
     async def test_async_delegate_is_called_once(self):
         retriever = FakeAsyncRetriever(
