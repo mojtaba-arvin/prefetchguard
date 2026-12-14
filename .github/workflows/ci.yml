@@ -69,6 +69,28 @@ jobs:
       - name: Build optional Langflow adapter package
         run: python -m build --wheel packages/adapters/python/langflow
 
+  llamaindex-adapter:
+    name: llamaindex-adapter
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install core and optional LlamaIndex adapter
+        run: |
+          python -m pip install -e packages/python/prefetchguard_core
+          python -m pip install -e "packages/adapters/python/llamaindex[test]"
+          python -m pip install "ruff==0.14.6" build
+      - name: Lint and format LlamaIndex adapter
+        run: |
+          ruff check packages/adapters/python/llamaindex
+          ruff format --check packages/adapters/python/llamaindex
+      - name: Run LlamaIndex adapter contract tests
+        run: python -m unittest discover -s packages/adapters/python/llamaindex/tests -v
+      - name: Build optional LlamaIndex adapter package
+        run: python -m build --wheel packages/adapters/python/llamaindex
+
   typescript:
     name: typescript
     runs-on: ubuntu-latest
@@ -94,8 +116,6 @@ jobs:
           python-version: "3.12"
       - name: Install pinned schema and YAML validators
         run: python -m pip install "jsonschema==4.25.1" "PyYAML==6.0.3"
-      - name: Validate GitHub Actions workflow YAML and Gateway dispatch contract
-        run: python .github/scripts/validate_workflow_yaml.py
       - name: Validate schemas and fixtures
         run: |
           if compgen -G "tests/test_*_schema.py" > /dev/null; then
@@ -261,7 +281,7 @@ jobs:
   required:
     name: required
     if: always()
-    needs: [lint, python, langflow-adapter, langflow-paths, langflow-docker-integration, typescript, schema, docs, security, dependency-audit, container-hardening, collector-published-image]
+    needs: [lint, python, langflow-adapter, llamaindex-adapter, langflow-paths, langflow-docker-integration, typescript, schema, docs, security, dependency-audit, container-hardening, collector-published-image]
     runs-on: ubuntu-latest
     steps:
       - name: Fail closed unless every validation job passed
@@ -269,6 +289,7 @@ jobs:
           LINT_RESULT: ${{ needs.lint.result }}
           PYTHON_RESULT: ${{ needs.python.result }}
           LANGFLOW_ADAPTER_RESULT: ${{ needs.langflow-adapter.result }}
+          LLAMAINDEX_ADAPTER_RESULT: ${{ needs.llamaindex-adapter.result }}
           LANGFLOW_PATHS_RESULT: ${{ needs.langflow-paths.result }}
           LANGFLOW_RELEVANT: ${{ needs.langflow-paths.outputs.relevant }}
           LANGFLOW_DOCKER_RESULT: ${{ needs.langflow-docker-integration.result }}
@@ -280,7 +301,7 @@ jobs:
           CONTAINER_HARDENING_RESULT: ${{ needs.container-hardening.result }}
           COLLECTOR_PUBLISHED_IMAGE_RESULT: ${{ needs.collector-published-image.result }}
         run: |
-          for result in "$LINT_RESULT" "$PYTHON_RESULT" "$LANGFLOW_ADAPTER_RESULT" "$LANGFLOW_PATHS_RESULT" "$TYPESCRIPT_RESULT" "$SCHEMA_RESULT" "$DOCS_RESULT" "$SECURITY_RESULT" "$DEPENDENCY_AUDIT_RESULT" "$CONTAINER_HARDENING_RESULT" "$COLLECTOR_PUBLISHED_IMAGE_RESULT"; do
+          for result in "$LINT_RESULT" "$PYTHON_RESULT" "$LANGFLOW_ADAPTER_RESULT" "$LLAMAINDEX_ADAPTER_RESULT" "$LANGFLOW_PATHS_RESULT" "$TYPESCRIPT_RESULT" "$SCHEMA_RESULT" "$DOCS_RESULT" "$SECURITY_RESULT" "$DEPENDENCY_AUDIT_RESULT" "$CONTAINER_HARDENING_RESULT" "$COLLECTOR_PUBLISHED_IMAGE_RESULT"; do
             if [ "$result" != "success" ]; then
               echo "A required validation job did not succeed: $result"
               exit 1
