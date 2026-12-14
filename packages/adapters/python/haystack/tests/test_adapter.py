@@ -1,3 +1,5 @@
+"""Contract tests for the optional Haystack speculative retrieval adapter."""
+
 import asyncio
 import subprocess
 import sys
