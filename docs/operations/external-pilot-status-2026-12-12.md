@@ -1,6 +1,8 @@
 # External RAG/MCP pilot status — 2026-12-12
 
-> **Status: NOT ADMITTED — no independent pilot execution is claimed.**
+> **Archived on 2026-12-14 — historical snapshot only; not an active blocker, workstream, or OSS release gate.**
+>
+> This report records the 2026-12-12 non-admission decision at that time. The repository-owned Langflow 1.14.0 synthetic integration has since been qualified in [PR #450](https://github.com/mojtaba-arvin/prefetchguard/pull/450). No independent pilot is planned or required for OSS engineering, testing, documentation, packaging, or release. The former pilot issue chain is historical. Any separately requested third-party environment access remains outside this project scope and requires authorization from its owner.
 >
 > This is a dated blocker/no-go status report for the current admission attempt, not a completed pilot, deployment qualification, performance evaluation, or production-readiness statement.
 
@@ -80,7 +82,9 @@ This report makes no claim about:
 - deployment compatibility beyond the repository-owned pinned synthetic path;
 - HA, SLA, RPO/RTO, certification, compliance, or production readiness.
 
-## 7. Next authorized sequence
+## 7. Historical next sequence at the snapshot date
+
+The steps below are preserved to document what would have been required if a live pilot had been pursued at that time. They are not current action items or an OSS release gate.
 
 1. The actual independent operator records affirmative written opt-in and exact scope in [#130](https://github.com/mojtaba-arvin/prefetchguard/issues/130).
 2. Only after that, complete the exact authorized environment inventory in [#131](https://github.com/mojtaba-arvin/prefetchguard/issues/131).

@@ -82,7 +82,7 @@ Gateway instance requalification [#5244](https://github.com/mojtaba-arvin/github
 
 Fresh GH-013 inventory [#5209](https://github.com/mojtaba-arvin/github-agent-gateway/issues/5209) and ruleset read-back [#5211](https://github.com/mojtaba-arvin/github-agent-gateway/issues/5211) verified active repository ruleset `protect-version-tags` (ID `29419317`): target `tag`, include `refs/tags/v*`, active enforcement, `update` and `deletion` rules, and `current_user_can_bypass: never`. Version-tag protection is **SATISFIED**; do not create a duplicate or add bypass actors. The default-branch ruleset was not changed.
 
-The remaining permission boundary is GH-005 branch/ref deletion. The qualified installation now has `contents:write`; however GH-005 also requires `pull_requests:read` and `issues:read` (and `actions:read`, covered by `actions:write`). Those two read grants are not qualified. Do not delete obsolete refs until the exact GH-005 permission map is qualified and the branch-lifecycle skill's race-window acknowledgement names each ref and expected SHA. Do not broaden the central all-repository App or bypass Gateway.
+GH-005 branch/ref deletion permission map is now qualified by Gateway GH-022 [#6061](https://github.com/mojtaba-arvin/github-agent-gateway/issues/6061). The attestation verifies target repository ID `1477360575`, Gateway ref `c12ccf84905e40ab645cc883d153374b1e21260f`, skill `0.1.0-rc.2`, App `6081322` / installation `189590100`, and exact grants: `actions:read`, `administration:read`, `contents:write`, `issues:read`, `metadata:read`, and `pull_requests:read`. This satisfies GH-005's required permission map. GH-005 successfully deleted the superseded `feat/hf-dataset-infrastructure-engineering` ref at SHA `668244df9f896f8199d5bcef3f31d5551c666a9a` through queue run [#49317901761](https://github.com/mojtaba-arvin/github-agent-gateway/actions/runs/49317901761) (issue [#6076](https://github.com/mojtaba-arvin/github-agent-gateway/issues/6076)), using per-ref and default-branch SHA preconditions. Remaining obsolete refs are being retired only through GH-005 with exact per-ref expected SHAs; no direct deletion, ruleset bypass, or central App permission broadening is used.
 
 The original upload and read-only verification evidence is:
 
@@ -156,12 +156,5 @@ remain explicitly synthetic/local evidence. A published package or image does
 not qualify an independently operated deployment, establish a production SLA,
 or prove production RAG/MCP performance.
 
-The external RAG/MCP pilot is tracked separately in post-v1 issue
-[#109](https://github.com/mojtaba-arvin/prefetchguard/issues/109). The latest
-[admission assessment](../operations/external-pilot-status-2026-12-12.md)
-remains NOT ADMITTED: no independent operator opt-in or external environment
-qualification is claimed. Its consent and admission gates remain independent
-of OSS package release status.
-Likewise, deployment-owner qualification for Collector filesystem recovery,
-capacity/soak, and PostgreSQL HA remains separate from repository-owned CI and
-release evidence.
+The external RAG/MCP pilot is not an active workstream or OSS release gate. The dated [2026-12-12 admission report](../operations/external-pilot-status-2026-12-12.md) is archived as historical evidence only. No independent pilot is planned or required for repository-owned implementation, testing, documentation, packaging, or release. The former issue chain (#109, #130, #131, #134–#141, and #193) is historical, not an active OSS delivery dependency. Any separately requested third-party environment access remains outside this project scope and requires authorization from that environment's owner.
+Likewise, deployment-owner qualification for Collector filesystem recovery, capacity/soak, and PostgreSQL HA remains separate from repository-owned CI and release evidence.
