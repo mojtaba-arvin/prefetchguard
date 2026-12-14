@@ -27,8 +27,28 @@ SOURCE_FILES = {
     "schema/workload-record.schema.json": "benchmarks/fixtures/erp/workload-record.schema.json",
     "generation/generate.py": "benchmarks/fixtures/erp/generate.py",
     "LICENSE": "LICENSE",
+    "docs/versioning.md": "docs/huggingface-dataset-engineering/versioning.md",
+    "docs/schema-evolution.md": "docs/huggingface-dataset-engineering/schema-evolution.md",
+    "docs/data-quality-and-benchmarks.md": (
+        "docs/huggingface-dataset-engineering/data-quality-and-benchmarks.md"
+    ),
+    "docs/operations-and-governance.md": (
+        "docs/huggingface-dataset-engineering/operations-and-governance.md"
+    ),
+    "dataset-version.json": "datasets/huggingface/dataset-version.json",
 }
 DATASET_ID = "mojtaba-arvin/prefetchguard-synthetic-erp-prefetch-workload"
+EXPECTED_CONTRACTS = {
+    "allow_hit": ("allow", "hit", True),
+    "low_confidence_deny": ("deny", None, False),
+    "sensitive_resource_deny": ("deny", None, False),
+    "data_saver_budget_deny": ("deny", None, False),
+    "cache_miss": ("allow", "miss", False),
+    "unused_prefetch": ("allow", "unused", False),
+    "stale_candidate": ("deny", None, False),
+    "cancelled": ("allow", "cancelled", False),
+    "adapter_failure": ("allow", "failed", False),
+}
 
 
 def sha256(path: Path) -> str:
@@ -57,12 +77,30 @@ def validate_records(root: Path, records: list[dict[str, Any]]) -> None:
     policy_validator = Draft202012Validator(policy_schema, format_checker=FormatChecker())
 
     observed: set[str] = set()
+    identifiers = {"entity": set(), "candidate": set(), "decision": set()}
     for index, record in enumerate(records, start=1):
         workload_validator.validate(record)
         policy_validator.validate(record["policy"])
         if record.get("entity", {}).get("synthetic") is not True:
             raise ValueError(f"record {index} is not explicitly synthetic")
-        observed.add(record["scenario"])
+        scenario = record["scenario"]
+        expected = record["expected"]
+        actual_contract = (
+            expected["result"],
+            expected["outcomeStatus"],
+            expected["groundTruthPrefetchUseful"],
+        )
+        if EXPECTED_CONTRACTS.get(scenario) != actual_contract:
+            raise ValueError(f"scenario outcome invariant mismatch for {scenario}")
+        for label, value in (
+            ("entity", record["entity"]["id"]),
+            ("candidate", record["candidate"]["candidateId"]),
+            ("decision", expected["decisionId"]),
+        ):
+            if value in identifiers[label]:
+                raise ValueError(f"duplicate {label} identifier: {value}")
+            identifiers[label].add(value)
+        observed.add(scenario)
     if observed != SCENARIOS:
         raise ValueError(
             f"scenario coverage mismatch: expected {sorted(SCENARIOS)}, got {sorted(observed)}"
@@ -101,6 +139,7 @@ prefetch decisions, expected outcomes, and failure scenarios.
 
 ## Dataset contents
 
+- Dataset version: 1.0.0
 - Records: 9
 - Schema version: 1.0.0
 - Generator seed: 42
@@ -133,6 +172,13 @@ python benchmarks/fixtures/erp/generate.py --count 9 --seed 42 --output data/tra
 The same generator version, seed, and count produce byte-identical output. The publication workflow
 regenerates the JSONL from source and validates each record against the workload and policy JSON
 Schemas before upload.
+
+## Engineering and operations
+
+- [Dataset versioning](docs/versioning.md)
+- [Schema evolution](docs/schema-evolution.md)
+- [Data quality and benchmark policy](docs/data-quality-and-benchmarks.md)
+- [Consumer, recovery, monitoring, and governance](docs/operations-and-governance.md)
 
 ## Interpretation and limitations
 
