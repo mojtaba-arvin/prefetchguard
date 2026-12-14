@@ -34,6 +34,17 @@ SOURCE_FILES = {
     "dataset-version.json": "datasets/huggingface/dataset-version.json",
 }
 DATASET_ID = "mojtaba-arvin/prefetchguard-synthetic-erp-prefetch-workload"
+EXPECTED_CONTRACTS = {
+    "allow_hit": ("allow", "hit", True),
+    "low_confidence_deny": ("deny", None, False),
+    "sensitive_resource_deny": ("deny", None, False),
+    "data_saver_budget_deny": ("deny", None, False),
+    "cache_miss": ("allow", "miss", False),
+    "unused_prefetch": ("allow", "unused", False),
+    "stale_candidate": ("deny", None, False),
+    "cancelled": ("allow", "cancelled", False),
+    "adapter_failure": ("allow", "failed", False),
+}
 
 
 def sha256(path: Path) -> str:
@@ -62,12 +73,30 @@ def validate_records(root: Path, records: list[dict[str, Any]]) -> None:
     policy_validator = Draft202012Validator(policy_schema, format_checker=FormatChecker())
 
     observed: set[str] = set()
+    identifiers = {"entity": set(), "candidate": set(), "decision": set()}
     for index, record in enumerate(records, start=1):
         workload_validator.validate(record)
         policy_validator.validate(record["policy"])
         if record.get("entity", {}).get("synthetic") is not True:
             raise ValueError(f"record {index} is not explicitly synthetic")
-        observed.add(record["scenario"])
+        scenario = record["scenario"]
+        expected = record["expected"]
+        actual_contract = (
+            expected["result"],
+            expected["outcomeStatus"],
+            expected["groundTruthPrefetchUseful"],
+        )
+        if EXPECTED_CONTRACTS.get(scenario) != actual_contract:
+            raise ValueError(f"scenario outcome invariant mismatch for {scenario}")
+        for label, value in (
+            ("entity", record["entity"]["id"]),
+            ("candidate", record["candidate"]["candidateId"]),
+            ("decision", expected["decisionId"]),
+        ):
+            if value in identifiers[label]:
+                raise ValueError(f"duplicate {label} identifier: {value}")
+            identifiers[label].add(value)
+        observed.add(scenario)
     if observed != SCENARIOS:
         raise ValueError(
             f"scenario coverage mismatch: expected {sorted(SCENARIOS)}, got {sorted(observed)}"
