@@ -56,7 +56,7 @@ class DatasetStagingTests(unittest.TestCase):
             self.assertEqual(manifest["generation"]["count"], 9)
             self.assertEqual(len(manifest["generation"]["scenarios"]), 9)
             self.assertEqual(
-                {path.relative_to(output).as_posix() for path in output.rglob("*") if path.is_file()},
+                {\n                    path.relative_to(output).as_posix()\n                    for path in output.rglob("*")\n                    if path.is_file()\n                },
                 {
                     "README.md",
                     "LICENSE",
