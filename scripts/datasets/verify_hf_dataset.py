@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import collections
 import hashlib
 import json
 import subprocess
@@ -13,15 +14,15 @@ from pathlib import Path
 from typing import Any
 
 EXPECTED_SCENARIOS = {
-    "allow_hit",
-    "low_confidence_deny",
-    "sensitive_resource_deny",
-    "data_saver_budget_deny",
-    "cache_miss",
-    "unused_prefetch",
-    "stale_candidate",
-    "cancelled",
-    "adapter_failure",
+    "allow_hit": ("allow", "hit", True),
+    "low_confidence_deny": ("deny", None, False),
+    "sensitive_resource_deny": ("deny", None, False),
+    "data_saver_budget_deny": ("deny", None, False),
+    "cache_miss": ("allow", "miss", False),
+    "unused_prefetch": ("allow", "unused", False),
+    "stale_candidate": ("deny", None, False),
+    "cancelled": ("allow", "cancelled", False),
+    "adapter_failure": ("allow", "failed", False),
 }
 REQUIRED_FILES = {
     "README.md",
@@ -74,17 +75,54 @@ def verify(root: Path) -> dict[str, Any]:
     data_path = root / "data/train.jsonl"
     raw = data_path.read_bytes()
     records = [json.loads(line) for line in raw.decode("utf-8").splitlines() if line.strip()]
-    if len(records) != 9:
-        raise ValueError(f"expected 9 records, found {len(records)}")
+    if len(records) != len(EXPECTED_SCENARIOS):
+        raise ValueError(f"expected {len(EXPECTED_SCENARIOS)} records, found {len(records)}")
 
-    scenarios: set[str] = set()
+    scenario_counts = collections.Counter()
+    decision_counts = collections.Counter()
+    outcome_counts = collections.Counter()
+    entity_ids: set[str] = set()
+    candidate_ids: set[str] = set()
+    decision_ids: set[str] = set()
+
     for index, record in enumerate(records, start=1):
         validator.validate(record)
+        scenario = record["scenario"]
+        if scenario not in EXPECTED_SCENARIOS:
+            raise ValueError(f"unexpected scenario in record {index}: {scenario}")
         if record.get("entity", {}).get("synthetic") is not True:
             raise ValueError(f"record {index} is not marked synthetic")
-        scenarios.add(record["scenario"])
-    if scenarios != EXPECTED_SCENARIOS:
-        raise ValueError(f"scenario coverage mismatch: {sorted(scenarios)}")
+        if record.get("seed") != 42:
+            raise ValueError(f"unexpected seed in record {index}")
+        expected = record["expected"]
+        actual_invariant = (
+            expected["result"],
+            expected["outcomeStatus"],
+            expected["groundTruthPrefetchUseful"],
+        )
+        if actual_invariant != EXPECTED_SCENARIOS[scenario]:
+            raise ValueError(
+                f"scenario invariant mismatch for {scenario}: "
+                f"expected {EXPECTED_SCENARIOS[scenario]}, got {actual_invariant}"
+            )
+
+        for value, seen, label in (
+            (record["entity"]["id"], entity_ids, "entity"),
+            (record["candidate"]["candidateId"], candidate_ids, "candidate"),
+            (expected["decisionId"], decision_ids, "decision"),
+        ):
+            if value in seen:
+                raise ValueError(f"duplicate {label} identifier: {value}")
+            seen.add(value)
+
+        scenario_counts[scenario] += 1
+        decision_counts[expected["result"]] += 1
+        outcome_counts[str(expected["outcomeStatus"])] += 1
+
+    if set(scenario_counts) != set(EXPECTED_SCENARIOS):
+        raise ValueError(f"scenario coverage mismatch: {sorted(scenario_counts)}")
+    if any(count != 1 for count in scenario_counts.values()):
+        raise ValueError(f"expected exactly one record per scenario: {dict(scenario_counts)}")
 
     generation = manifest["generation"]
     if generation.get("count") != len(records) or generation.get("seed") != 42:
@@ -116,10 +154,16 @@ def verify(root: Path) -> dict[str, Any]:
 
     return {
         "records": len(records),
-        "scenarios": sorted(scenarios),
+        "scenarios": dict(sorted(scenario_counts.items())),
+        "decisions": dict(sorted(decision_counts.items())),
+        "outcomes": dict(sorted(outcome_counts.items())),
+        "uniqueEntityIds": len(entity_ids),
+        "uniqueCandidateIds": len(candidate_ids),
+        "uniqueDecisionIds": len(decision_ids),
         "sourceCommit": manifest["source"]["commit"],
         "verifiedFiles": len(manifest["files"]),
         "reproducible": True,
+        "classification": "synthetic fixture integrity; not empirical benchmark evidence",
     }
 
 
