@@ -70,7 +70,7 @@ Status definitions:
 | RAGFlow | Retrieval and agent tool components | Official tool-component documentation describes agent tools, not a distinct speculative-prefetch producer or a global pre-execution guard | **Research required** |
 | LangGraph | Agent tool calls | Middleware supports wrapping tool calls and inspecting model-produced tool calls before ToolNode execution. Ordinary agent tool calls are not predictive prefetch; only explicitly marked optional speculative calls qualify | **Feasible surface; candidate contract proof required** |
 | Semantic Kernel | Function/plugin invocation | Function invocation filters run before calling `next`, which allows a filter to prevent a function invocation. Ordinary function calls are not predictive prefetch | **Feasible surface; candidate contract proof required** |
-| CrewAI | Agent task/tool dispatch | No verified pre-execution hook/candidate contract assessed in this pass | **Research required** |
+| CrewAI | Agent tool calls | Execution hooks include a before-tool-call hook that can block execution by returning false; normal tool calls are not predictive prefetch and exact installed version/topology still need a clean proof | **Feasible surface only for explicitly marked speculative calls; prototype proof required** |
 | AutoGen AgentChat | Function/tool calls | Official intervention-handler example intercepts a FunctionCall message before tool execution in a tool-agent routing topology; it is not a universal AssistantAgent prefetch hook and does not establish speculative candidates | **Feasible surface only for explicit routed speculative calls; topology proof required** |
 | vLLM | Prefix/KV cache blocks, external KV loads/offload | Prefix caching and KV offloading are documented. KV connector interfaces include request/cache hooks; KV event collection is documented after model execution. The reviewed docs do not yet establish a general external speculative-prefetch admission contract | **Research required; no adapter commitment** |
 | TensorRT-LLM | KV-cache blocks and cache reuse events | KV-cache events expose block stored/removed/created/updated state for routing/observability; no verified external prefetch admission/deny hook in the reviewed source | **Research required; event stream alone is insufficient** |
@@ -94,7 +94,7 @@ Status definitions:
 
 **Semantic Kernel.** Microsoft documents function invocation filters that execute before the function and proceed through a `next` delegate. Not calling `next` prevents the invocation. This is technically enforceable, but normal function invocation is not itself prefetch. A candidate adapter must require an explicit speculative marker and keep normal plugin/function calls unchanged.
 
-**AutoGen.** The official Core intervention-handler example intercepts a `FunctionCall` message on its way to a tool agent and can drop/deny it before execution. This is a real enforcement surface for that message-routing topology, but it is not proof of a universal hook for every AgentChat `AssistantAgent` tool path, nor does it mean normal tool calls are prefetch. Any future integration must pin the topology/version and require an explicit speculative marker. CrewAI remains unqualified until exact official hooks and candidate semantics are examined.
+**AutoGen.** The official Core intervention-handler example intercepts a `FunctionCall` message on its way to a tool agent and can drop/deny it before execution. This is a real enforcement surface for that message-routing topology, but it is not proof of a universal hook for every AgentChat `AssistantAgent` tool path, nor does it mean normal tool calls are prefetch. Any future integration must pin the topology/version and require an explicit speculative marker. **CrewAI.** Its official repository documentation describes before-tool-call execution hooks that can block a tool call by returning false. This is a supported pre-execution surface, but ordinary agent tool use is not predictive prefetch. A PrefetchGuard integration must require an explicit optional/speculative marker, prove the exact CrewAI version and hook ordering, and avoid changing normal tool behavior.
 
 ### 4.3 Inference and model-serving findings
 
@@ -169,6 +169,7 @@ Primary documentation reviewed for this initial pass:
 - [LangChain custom middleware hooks](https://docs.langchain.com/oss/python/langchain/middleware/custom)
 - [Semantic Kernel filters](https://learn.microsoft.com/en-us/semantic-kernel/concepts/enterprise-readiness/filters/)
 - [AutoGen tool-use intervention handler](https://microsoft.github.io/autogen/stable/user-guide/core-user-guide/cookbook/tool-use-with-intervention.html)
+- [CrewAI execution hooks](https://github.com/crewAIInc/crewAI/blob/main/docs/v1.13.0/en/learn/execution-hooks.mdx)
 
 ### Database, cache, data platform, and delivery
 - [MySQL InnoDB read-ahead prefetch](https://dev.mysql.com/doc/refman/8.4/en/innodb-performance-read_ahead.html)
