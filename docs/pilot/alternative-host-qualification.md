@@ -1,12 +1,12 @@
 # Alternative external RAG/MCP host qualification
 
-Status: **synthetic CI integration verified; conditional candidate, not approved for live integration**
+Status: **archived historical assessment; not an active pilot plan, product workstream, or release gate**
+
+> **Archive notice (2026-12-14):** This document is retained for technical history only. The repository-owned Langflow 1.14.0 integration is qualified for the exact pinned image and synthetic flow in [PR #450](https://github.com/mojtaba-arvin/prefetchguard/pull/450). No independent operator, external host, or written opt-in is required for repository-owned implementation, testing, documentation, packaging, or release. The former external-pilot issues are not active OSS delivery items. Any separately requested third-party environment access remains outside this project scope and requires authorization from its owner.
 
 Date: 2026-12-12 (static candidate comparison retained below as 2026-12-01 evidence)
 
-Parent: #109  
-Static screen: #177 (closed as completed)  
-Operator admission gate: #130
+Historical tracking references: #109, #130, #131, #177, and #193. These records are not active OSS delivery gates.
 
 ## Why a replacement is needed
 
@@ -29,16 +29,16 @@ The inspected AnythingLLM path was recorded as no-go in #133 because the require
 
 These sources establish an extension mechanism, not that any existing deployment has a safe hook. The intended integration must be a single guarded-retriever component that performs the policy decision and only invokes the underlying retriever on an allowed decision. Merely placing a policy component earlier in a visual flow is insufficient unless all retrieval routes are structurally forced through it and tested.
 
-## Required proof before live pilot
+## Historical safety conditions for any separately requested external deployment
 
-1. An independently operated Langflow instance owner provides affirmative written opt-in under #130, including scope, access, synthetic workload, data handling, stop conditions, and rollback owner.
+1. Any separately requested access to a third-party Langflow environment requires authorization from that environment's owner before access. This condition is unrelated to repository-owned engineering and is not a product or release gate.
 2. Record the exact Langflow version, image digest, deployment topology, auth model, and custom-component policy.
 3. Prefer a server-installed, administrator-reviewed component template. Do not enable public execution of arbitrary flow-stored Python code. Keep custom component authoring restricted to trusted administrators.
 4. The project-owned guarded retriever and synthetic API flow are implemented and tested by #334. For a live pilot, verify that the operator's actual flow routes every retrieval invocation through the same guarded boundary.
 5. PR #334 proves the invocation contract with an independent test counter on the pinned synthetic host flow. Repeat the counter-based proof against the operator-approved flow and deployment.
 6. Enumerate every retrieval entrypoint and prove no bypass path exists. If any path cannot be covered, record no-go.
 7. Test collector unavailable/slow/error, redaction, cancellation, bounded resource use, and rollback with primary application behavior preserved.
-8. Only after these checks may the live pilot work under #134/#135 be started or revised. The static candidate screen #177 is already closed as completed; it is not a live-deployment gate. Retain #133 as the historical no-go for the inspected AnythingLLM path.
+8. This historical checklist is not a current work plan or OSS release gate. The former #134/#135 and #130/#131/#193 records are not active product tasks. Retain #133 as the historical no-go for the inspected AnythingLLM path.
 
 ## Safety and evidence rules
 
@@ -50,7 +50,7 @@ These sources establish an extension mechanism, not that any existing deployment
 
 ## Decision
 
-Langflow remains the strongest candidate because it documents operator-installed custom components and explicit component-to-component execution. The project-owned synthetic host path is verified by #334, and the reproducible self-hosted image is merged in #363. Langflow is still **not qualified for an independent live pilot**: the operator deployment, version, topology, and every retrieval entrypoint remain unverified. The static screen #177 is closed as completed; #130, #131, and #193 remain separate operator/deployment acceptance records. Do not start live integration until the admission and technical proof gates pass.
+Langflow remains the strongest candidate because it documents operator-installed custom components and explicit component-to-component execution. The project-owned synthetic host path is verified by #334, and the reproducible self-hosted image is merged in #363. The repository-owned Langflow 1.14.0 integration is now qualified by PR #450 for the exact pinned image and synthetic flow only. This historical comparison does not imply live-deployment compatibility or universal interception. External-pilot issues are not part of active OSS delivery.
 
 
 ## Expanded public-doc candidate comparison — 2026-12-01
@@ -69,13 +69,13 @@ This is a static architecture screen, not an operator deployment test. The candi
 
 No candidate is qualified for a live independent pilot on public documentation alone. Langflow is the best static candidate for a controlled, operator-owned flow because its documented component lifecycle supports a trusted guarded-retriever component and its deployment documentation provides administrator-only custom-code controls. Flowise and Dify expose custom tool/plugin invocation paths, but the reviewed material does not prove a global interception boundary or prevention of bypass paths.
 
-For Langflow, the exact `langflowai/langflow:base-1.13.2` image digest `sha256:3c08da866809d5d9f3b6825b8aec67b5b7b6011764d2677102587fc859793f5c` is verified by synthetic CI. This does not imply support for other tags/digests or a live deployment. The operator must still supply the exact image digest, auth mode, custom-component settings, flow export, and full retrieval-entrypoint inventory. The release-specific component template must be reviewed and installed server-side; arbitrary flow-stored custom code and caller-supplied component tweaks must remain disabled. The guarded component must own the retriever invocation and fail closed before any retrieval call.
+For Langflow, the exact `langflowai/langflow:base-1.14.0` image digest `sha256:d61d923ad1bc8b6f785f228b14220ff40ade9236e5b64bbf840efe9fd2edc1db` is verified by repository-owned synthetic CI in PR #450. This does not imply support for other tags/digests, arbitrary flow topologies, or a live deployment. The tested image installs the reviewed component server-side, disables arbitrary flow-stored custom code and caller-supplied component tweaks, and proves the guarded invocation contract in the synthetic flow.
 
 ### What can proceed without operator access
 
 - Maintain this candidate decision record and a generic test protocol.
 - Maintain the merged synthetic Langflow integration and its pinned CI acceptance matrix.
-- Do not claim universal Langflow compatibility, global interception, or live-pilot readiness. Do not schedule live #134/#135 integration until #130 admission and #131 environment identification are complete.
+- Do not claim universal Langflow compatibility, global interception, or live-pilot readiness. This archived document does not authorize or schedule any live pilot; no external pilot is part of the active OSS roadmap.
 
 
 ## Synthetic guarded-retriever conformance fixture
@@ -86,7 +86,7 @@ PR #183 adds adapter-level contract tests for the reusable boundary expected of 
 - deny and defer invoke it zero times;
 - evaluator exceptions and malformed evaluator results fail closed before retrieval.
 
-The fixture uses a fake retriever with an independent invocation counter and synthetic inputs. It does **not** import or run Langflow, does not prove that a deployed flow routes every retrieval path through the component, and does not qualify a Langflow release or deployment. Those remain operator-environment acceptance checks under #130/#131. Existing timeout tests additionally cover evaluator timeout and saturation for sync/async calls.
+The fixture uses a fake retriever with an independent invocation counter and synthetic inputs. It does **not** import or run Langflow, does not prove that a deployed flow routes every retrieval path through the component, and does not qualify a Langflow release or deployment. Those remain outside the current OSS delivery scope and are not release gates. Existing timeout tests additionally cover evaluator timeout and saturation for sync/async calls.
 
 Run the fixture with:
 
@@ -118,7 +118,7 @@ The implementation is merged on main at commit `36e5e9d18b8d2f44bef8ea4bc0a3b35f
 
 The test host uses server-installed component modules, administrator-only custom component authoring, public custom components disabled, and `LANGFLOW_TWEAKS_POLICY=off`. API credentials and the database-backed API key are generated only inside the ephemeral CI container. The artifact contains a sanitized summary, not prompts, documents, embeddings, or credentials.
 
-This verifies the pinned server-installed component and synthetic flow only. It does not prove global interception of arbitrary Langflow flows or operator deployment compatibility. #193 remains the live qualification gate after #130 and #131. Host-driven cancellation and rollback are still part of live operator qualification; the framework-neutral async adapter suite separately tests cancellation propagation.
+This verifies the pinned server-installed component and synthetic flow only. It does not prove global interception of arbitrary Langflow flows or operator deployment compatibility. The former #193/#130/#131 pilot sequence is historical and is not an active OSS qualification gate. Host-driven cancellation and rollback are outside the current repository-owned synthetic acceptance scope; the framework-neutral async adapter suite separately tests cancellation propagation.
 
 
 ## Self-hosted image update — 2026-12-12
