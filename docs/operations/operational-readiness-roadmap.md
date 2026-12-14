@@ -23,6 +23,17 @@ A green CI run does not convert class 1 or 2 into class 3. Do not claim producti
 
 ## Repository-owned work that can proceed without external authorization
 
+### Langflow 1.14.0 consumer qualification — in progress
+
+Tracking: [#447](https://github.com/mojtaba-arvin/prefetchguard/issues/447).
+
+- The merged baseline remains Langflow 1.13.2 at its immutable image digest.
+- PR #447 advances the repository-owned synthetic consumer qualification to Langflow 1.14.0 using the official multi-platform index digest `sha256:d61d923ad1bc8b6f785f228b14220ff40ade9236e5b64bbf840efe9fd2edc1db`.
+- This is not a compatibility claim until the exact PR-head Docker/API acceptance passes. The check covers the derived production image, non-root execution, server-owned component, authentication, guarded invocation matrix, tweak refusal, and bypass detection.
+- Langflow 1.14 removes Python 3.10 support; the candidate base image's Python runtime and all local PrefetchGuard wheel installs must be validated by the exact-head build.
+
+## Repository-owned work that can proceed without external authorization
+
 These are eligible for implementation by repository contributors using code, fixtures, and CI only. They must still pass the repository's existing exact-head checks.
 
 ### R1 — Single-node Collector install path
