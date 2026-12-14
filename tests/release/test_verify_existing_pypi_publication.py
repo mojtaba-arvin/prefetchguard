@@ -101,7 +101,7 @@ class SourceRunValidationTests(unittest.TestCase):
             self.validate(expected_request_id="v1.1.2")
 
     def test_rejects_unrelated_gateway_request(self):
-        with self.assertRaisesRegex(ValueError, "Gateway request ID"):
+        with self.assertRaisesRegex(ValueError, "expected request ID"):
             self.run["name"] = "Publish Python distributions (unrelated)"
             self.validate()
 
