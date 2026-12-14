@@ -163,6 +163,8 @@ Primary documentation reviewed for this initial pass:
 - [Haystack custom components](https://docs.haystack.deepset.ai/docs/custom-components)
 - [Haystack components and pipeline behavior](https://docs.haystack.deepset.ai/docs/components)
 - [Haystack pipeline execution](https://docs.haystack.deepset.ai/docs/pipelines)
+- [Dify Plugin CLI and plugin types](https://github.com/langgenius/dify-docs/blob/main/en/develop-plugin/getting-started/cli.mdx)
+- [Dify workspace tools](https://github.com/langgenius/dify-docs/blob/main/en/self-host/use-dify/workspace/tools.mdx)
 - [RAGFlow tool components](https://ragflow.io/docs/v1.0.0/tool_components)
 
 ### Agent and tool execution
