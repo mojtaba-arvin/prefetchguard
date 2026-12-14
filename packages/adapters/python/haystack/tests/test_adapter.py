@@ -347,6 +347,23 @@ class HaystackAsyncAdapterTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(retriever.calls, 0)
         self.assertEqual(records[-1].decision.result, DecisionResult.DEFER)
 
+    async def test_async_retriever_failure_is_recorded_and_propagated(self):
+        class FailingAsyncRetriever(FakeAsyncRetriever):
+            async def run_async(self, query: str):
+                self.calls += 1
+                raise RuntimeError("async document store unavailable")
+
+        retriever = FailingAsyncRetriever({"documents": []})
+        adapter, records = self.make_async_adapter(retriever)
+
+        with self.assertRaisesRegex(RuntimeError, "async document store unavailable"):
+            await adapter.as_component().run_async(
+                candidate(), policy_context(), {"query": "query"}
+            )
+
+        self.assertEqual(retriever.calls, 1)
+        self.assertEqual(records[-1].outcome.status, OutcomeStatus.FAILED)
+
     async def test_async_delegate_is_called_once(self):
         retriever = FakeAsyncRetriever(
             {"documents": [Document(content="async document")]}
