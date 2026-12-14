@@ -77,9 +77,7 @@ def _default_outcome(output: Mapping[str, Any]) -> OutcomeStatus:
     documents = output.get("documents")
     if documents is None:
         return OutcomeStatus.UNKNOWN
-    if isinstance(documents, Sequence) and not isinstance(
-        documents, (str, bytes, bytearray)
-    ):
+    if isinstance(documents, Sequence) and not isinstance(documents, (str, bytes, bytearray)):
         return OutcomeStatus.HIT if len(documents) else OutcomeStatus.MISS
     return OutcomeStatus.UNKNOWN
 
@@ -165,9 +163,7 @@ class HaystackPrefetchAdapter:
 
     def _evaluate_sync(self, candidate: Candidate, policy_context: PolicyContext) -> Decision:
         if not self._policy_lock.acquire(blocking=False):
-            raise PolicyEvaluationBusy(
-                "policy evaluator is still running after a previous timeout"
-            )
+            raise PolicyEvaluationBusy("policy evaluator is still running after a previous timeout")
 
         result_queue: queue.Queue[tuple[bool, Any]] = queue.Queue(maxsize=1)
 
@@ -215,14 +211,10 @@ class HaystackPrefetchAdapter:
         self, candidate: Candidate, policy_context: PolicyContext
     ) -> Decision:
         if not _is_async_callable(self.policy_evaluator):
-            return await asyncio.to_thread(
-                self._evaluate_sync, candidate, policy_context
-            )
+            return await asyncio.to_thread(self._evaluate_sync, candidate, policy_context)
 
         if not self._policy_lock.acquire(blocking=False):
-            raise PolicyEvaluationBusy(
-                "policy evaluator is still running after a previous timeout"
-            )
+            raise PolicyEvaluationBusy("policy evaluator is still running after a previous timeout")
         try:
             task = asyncio.create_task(self.policy_evaluator(candidate, policy_context))
         except Exception:
@@ -230,9 +222,7 @@ class HaystackPrefetchAdapter:
             raise
 
         task.add_done_callback(lambda _completed: self._policy_lock.release())
-        done, _pending = await asyncio.wait(
-            {task}, timeout=self.policy_timeout_seconds
-        )
+        done, _pending = await asyncio.wait({task}, timeout=self.policy_timeout_seconds)
         if not done:
             raise PolicyEvaluationTimeout(
                 "policy evaluator timed out; speculative retrieval was denied"
@@ -298,9 +288,7 @@ class HaystackPrefetchAdapter:
                     timeout=self.telemetry_timeout_seconds,
                 )
                 if inspect.isawaitable(result):
-                    result = await asyncio.wait_for(
-                        result, timeout=self.telemetry_timeout_seconds
-                    )
+                    result = await asyncio.wait_for(result, timeout=self.telemetry_timeout_seconds)
             _ = result
         except asyncio.TimeoutError:
             self._telemetry_timed_out += 1
@@ -315,9 +303,7 @@ class HaystackPrefetchAdapter:
     ) -> dict[str, Any]:
         record: DecisionRecord | None = None
         if isinstance(candidate, Candidate) and isinstance(policy_context, PolicyContext):
-            selected = decision or Decision(
-                DecisionResult.DEFER, "policy_evaluation_failed"
-            )
+            selected = decision or Decision(DecisionResult.DEFER, "policy_evaluation_failed")
             record = self._record(candidate, policy_context, selected)
             self._emit_sync(record)
         return {
@@ -336,9 +322,7 @@ class HaystackPrefetchAdapter:
     ) -> dict[str, Any]:
         record: DecisionRecord | None = None
         if isinstance(candidate, Candidate) and isinstance(policy_context, PolicyContext):
-            selected = decision or Decision(
-                DecisionResult.DEFER, "policy_evaluation_failed"
-            )
+            selected = decision or Decision(DecisionResult.DEFER, "policy_evaluation_failed")
             record = self._record(candidate, policy_context, selected)
             await self._emit_async(record)
         return {
@@ -362,9 +346,7 @@ class HaystackPrefetchAdapter:
     async def _classify_async(self, output: Mapping[str, Any]) -> OutcomeStatus:
         value = self.outcome_classifier(output)
         if inspect.isawaitable(value):
-            value = await asyncio.wait_for(
-                value, timeout=self.telemetry_timeout_seconds
-            )
+            value = await asyncio.wait_for(value, timeout=self.telemetry_timeout_seconds)
         return OutcomeStatus(value)
 
     @staticmethod
@@ -372,9 +354,7 @@ class HaystackPrefetchAdapter:
         documents = output.get("documents")
         if documents is None:
             return []
-        if not isinstance(documents, Sequence) or isinstance(
-            documents, (str, bytes, bytearray)
-        ):
+        if not isinstance(documents, Sequence) or isinstance(documents, (str, bytes, bytearray)):
             raise HaystackAdapterError(
                 "delegated retriever output 'documents' must be a sequence or None"
             )
@@ -386,9 +366,7 @@ class HaystackPrefetchAdapter:
         policy_context: Any,
         retriever_inputs: Any,
     ) -> dict[str, Any]:
-        if not isinstance(candidate, Candidate) or not isinstance(
-            policy_context, PolicyContext
-        ):
+        if not isinstance(candidate, Candidate) or not isinstance(policy_context, PolicyContext):
             return self._blocked_output(candidate, policy_context, None)
         if not isinstance(retriever_inputs, Mapping):
             return self._blocked_output(
@@ -419,29 +397,21 @@ class HaystackPrefetchAdapter:
             if inspect.isawaitable(output):
                 if inspect.iscoroutine(output):
                     output.close()
-                raise HaystackAdapterError(
-                    "async retriever delegates require Pipeline.run_async()"
-                )
+                raise HaystackAdapterError("async retriever delegates require Pipeline.run_async()")
             if not isinstance(output, Mapping):
-                raise HaystackAdapterError(
-                    "delegated retriever must return a mapping"
-                )
+                raise HaystackAdapterError("delegated retriever must return a mapping")
             documents = self._documents(output)
             status = self._classify_sync(output)
             outcome = Outcome(
                 status=status,
                 observed_at=_timestamp(self.clock),
-                latency_ms=min(
-                    3_600_000.0, max(0.0, (time.perf_counter() - started) * 1000)
-                ),
+                latency_ms=min(3_600_000.0, max(0.0, (time.perf_counter() - started) * 1000)),
             )
         except Exception:
             outcome = Outcome(
                 status=OutcomeStatus.FAILED,
                 observed_at=_timestamp(self.clock),
-                latency_ms=min(
-                    3_600_000.0, max(0.0, (time.perf_counter() - started) * 1000)
-                ),
+                latency_ms=min(3_600_000.0, max(0.0, (time.perf_counter() - started) * 1000)),
                 error_code="adapter_error",
             )
             self._emit_sync(record_outcome(base_record, outcome))
@@ -457,23 +427,17 @@ class HaystackPrefetchAdapter:
             "outcome_status": status.value,
         }
 
-    async def _call_retriever_async(
-        self, retriever_inputs: Mapping[str, Any]
-    ) -> Mapping[str, Any]:
+    async def _call_retriever_async(self, retriever_inputs: Mapping[str, Any]) -> Mapping[str, Any]:
         async_method = getattr(self.retriever, "run_async", None)
         if callable(async_method):
             if _is_async_callable(async_method):
                 output = await async_method(**dict(retriever_inputs))
             else:
-                output = await asyncio.to_thread(
-                    async_method, **dict(retriever_inputs)
-                )
+                output = await asyncio.to_thread(async_method, **dict(retriever_inputs))
                 if inspect.isawaitable(output):
                     output = await output
         else:
-            output = await asyncio.to_thread(
-                self.retriever.run, **dict(retriever_inputs)
-            )
+            output = await asyncio.to_thread(self.retriever.run, **dict(retriever_inputs))
         if not isinstance(output, Mapping):
             raise HaystackAdapterError("delegated retriever must return a mapping")
         return output
@@ -484,9 +448,7 @@ class HaystackPrefetchAdapter:
         policy_context: Any,
         retriever_inputs: Any,
     ) -> dict[str, Any]:
-        if not isinstance(candidate, Candidate) or not isinstance(
-            policy_context, PolicyContext
-        ):
+        if not isinstance(candidate, Candidate) or not isinstance(policy_context, PolicyContext):
             return await self._blocked_output_async(candidate, policy_context, None)
         if not isinstance(retriever_inputs, Mapping):
             return await self._blocked_output_async(
@@ -516,9 +478,7 @@ class HaystackPrefetchAdapter:
                 Decision(DecisionResult.DEFER, "policy_evaluation_failed"),
             )
         if decision.result != DecisionResult.ALLOW:
-            return await self._blocked_output_async(
-                candidate, policy_context, decision
-            )
+            return await self._blocked_output_async(candidate, policy_context, decision)
 
         base_record = self._record(
             candidate,
@@ -534,17 +494,13 @@ class HaystackPrefetchAdapter:
             outcome = Outcome(
                 status=status,
                 observed_at=_timestamp(self.clock),
-                latency_ms=min(
-                    3_600_000.0, max(0.0, (time.perf_counter() - started) * 1000)
-                ),
+                latency_ms=min(3_600_000.0, max(0.0, (time.perf_counter() - started) * 1000)),
             )
         except asyncio.CancelledError:
             outcome = Outcome(
                 status=OutcomeStatus.CANCELLED,
                 observed_at=_timestamp(self.clock),
-                latency_ms=min(
-                    3_600_000.0, max(0.0, (time.perf_counter() - started) * 1000)
-                ),
+                latency_ms=min(3_600_000.0, max(0.0, (time.perf_counter() - started) * 1000)),
                 error_code="request_cancelled",
             )
             await self._emit_async(record_outcome(base_record, outcome))
@@ -553,9 +509,7 @@ class HaystackPrefetchAdapter:
             outcome = Outcome(
                 status=OutcomeStatus.FAILED,
                 observed_at=_timestamp(self.clock),
-                latency_ms=min(
-                    3_600_000.0, max(0.0, (time.perf_counter() - started) * 1000)
-                ),
+                latency_ms=min(3_600_000.0, max(0.0, (time.perf_counter() - started) * 1000)),
                 error_code="adapter_error",
             )
             await self._emit_async(record_outcome(base_record, outcome))
@@ -618,8 +572,6 @@ class HaystackPrefetchAdapter:
                 policy_context: PolicyContext,
                 retriever_inputs: dict[str, Any],
             ) -> dict[str, Any]:
-                return await adapter._run_async(
-                    candidate, policy_context, retriever_inputs
-                )
+                return await adapter._run_async(candidate, policy_context, retriever_inputs)
 
         return GuardedSpeculativeRetriever()
