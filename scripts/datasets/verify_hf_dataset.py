@@ -37,7 +37,7 @@ REQUIRED_FILES = {
     "docs/data-quality-and-benchmarks.md",
     "docs/operations-and-governance.md",
     "dataset-version.json",
-)
+}
 
 
 def sha256(path: Path) -> str:
