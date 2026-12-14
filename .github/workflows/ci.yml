@@ -85,7 +85,6 @@ jobs:
       - name: Lint and format LlamaIndex adapter
         run: |
           ruff check packages/adapters/python/llamaindex
-          ruff format --diff packages/adapters/python/llamaindex/src/prefetchguard_llamaindex/adapter.py packages/adapters/python/llamaindex/tests/test_adapter.py || true
           ruff format --check packages/adapters/python/llamaindex
       - name: Run LlamaIndex adapter contract tests
         run: python -m unittest discover -s packages/adapters/python/llamaindex/tests -v
