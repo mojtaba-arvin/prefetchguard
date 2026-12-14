@@ -74,7 +74,7 @@ The `retriever_inputs` mapping is passed to the delegated component's `run()` me
 - `Pipeline.run_async()` invokes the component's `run_async()` method. The adapter prefers a delegate's `run_async()`; if absent, it uses `asyncio.to_thread(delegate.run, ...)`, matching Haystack's sync-component fallback.
 - Cancellation of a native async delegate is propagated and recorded as `cancelled`.
 - Cancelling an async pipeline while a sync-only delegate is executing in `asyncio.to_thread` does **not** stop the underlying worker thread. The adapter records cancellation and propagates it to the caller, but the delegate may continue. Do not use this fallback when hard interruption of a side effect is required.
-- The policy evaluator is bounded. A timed-out synchronous evaluator may continue in its daemon worker; while it remains active, subsequent evaluations fail closed as busy.
+- Policy evaluation is single-flight per adapter instance: a concurrent call while an evaluator is active fails closed rather than queueing another speculative retrieval. A timed-out synchronous evaluator may continue in its daemon worker; while it remains active, subsequent evaluations fail closed as busy.
 
 ## Outcomes and privacy
 
