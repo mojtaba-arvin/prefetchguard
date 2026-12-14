@@ -1,11 +1,9 @@
-from __future__ import annotations
-
-from pathlib import Path
+import pathlib
 
 import yaml
 
 
-WORKFLOW_DIRECTORY = Path(".github/workflows")
+WORKFLOW_DIRECTORY = pathlib.Path(".github/workflows")
 DATASET_WORKFLOW = WORKFLOW_DIRECTORY / "sync-huggingface-dataset.yml"
 
 
