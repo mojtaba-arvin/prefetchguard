@@ -52,6 +52,8 @@ These are prioritization scores, not benchmark measurements. Dify's score applie
 
 **Outcome and privacy.** The adapter can record allow/deny and the operation's hit/miss/failed/unknown outcome. A successful retrieval is not evidence that downstream application logic used the returned nodes or that the prefetch was useful. Records remain metadata-only; query strings, node text, embeddings, and document metadata are not exported.
 
+**License:** The repository-root license is MIT; verify the exact package release and transitive dependencies before distribution.
+
 **Primary sources:** [BaseRetriever API](https://developers.llamaindex.ai/python/framework-api-reference/retrievers/), [retriever guide](https://developers.llamaindex.ai/python/framework/module_guides/querying/retriever/), [instrumentation](https://developers.llamaindex.ai/python/framework/module_guides/observability/instrumentation/), [0.14.26 package release](https://pypi.org/project/llama-index-core/0.14.26/), [license](https://github.com/run-llama/llama_index/blob/main/LICENSE).
 
 ### Haystack — feasible through an explicitly wired component
@@ -66,6 +68,8 @@ These are prioritization scores, not benchmark measurements. Dify's score applie
 
 **Decision.** Continue only through existing [issue #423](https://github.com/mojtaba-arvin/prefetchguard/issues/423). Select and pin one `haystack-ai` version in that issue, build a local synthetic pipeline, and prove that deny/defer results in zero delegate calls while a mandatory sibling branch still executes. Do not create another Haystack issue.
 
+**License:** The repository-root license is Apache-2.0; verify the exact package release and transitive dependencies before distribution.
+
 **Primary sources:** [components](https://docs.haystack.deepset.ai/docs/components), [pipelines](https://docs.haystack.deepset.ai/docs/pipelines), [retrievers](https://docs.haystack.deepset.ai/docs/retrievers), [hooks](https://docs.haystack.deepset.ai/docs/hooks), [async/cancellation migration notes](https://docs.haystack.deepset.ai/docs/migration), [license](https://github.com/deepset-ai/haystack/blob/main/LICENSE).
 
 ### Dify — external knowledge endpoint only; defer a dedicated adapter
@@ -75,6 +79,8 @@ These are prioritization scores, not benchmark measurements. Dify's score applie
 **Enforcement.** Dify documents an External Knowledge API: Dify sends a retrieval request to a user-owned endpoint, which returns chunks. If that endpoint itself owns the retriever, it can evaluate a PrefetchGuard decision before invoking its backend. This is a real pre-execution boundary for an external knowledge base. It is not a supported hook into Dify's internal knowledge-base implementation and does not govern other retrieval paths.
 
 **Outcome and privacy.** The external endpoint can record its own delegate invocation and returned-chunk count, but Dify's request includes query content. The service must keep that payload out of PrefetchGuard records, use opaque correlation identifiers, and separately instrument downstream consumption if usefulness is required. The endpoint also introduces a separately deployed service and API credential/configuration surface.
+
+**License:** Dify's repository-root license is a modified Apache-2.0 license with additional conditions, including restrictions around multi-tenant service use and logo/copyright presentation. This is a material deployment/distribution review item, not an ordinary Apache-2.0 assumption.
 
 **Decision.** Defer a Dify-specific adapter. Reconsider only if a self-hosted external-knowledge service is an explicit product priority and a local test against a pinned Dify release proves the External Knowledge API contract. Do not claim control over Dify's built-in Knowledge Retrieval node.
 
@@ -91,6 +97,8 @@ These are prioritization scores, not benchmark measurements. Dify's score applie
 **Decision.** No-go for a native RAGFlow adapter on current evidence. Do not use global monkey-patching, internal Go/Python service hooks, or unsupported plugin assumptions. Reassess only if RAGFlow publishes a stable component extension/interceptor API that runs before the built-in retrieval operation.
 
 **Version and licensing note.** The reviewed documentation is RAGFlow v1.1.0; this is a documentation review, not a tested compatibility claim. Review the exact release and its license before any future distribution.
+
+**License:** The repository-root license is Apache-2.0; verify the exact release and bundled dependencies before distribution.
 
 **Primary sources:** [v1.1.0 basic components and Retrieval](https://ragflow.io/docs/v1.1.0/basic_component), [workflow overview](https://ragflow.io/docs/v1.1.0/agent_overview), [v1.1.0 release notes](https://ragflow.io/docs/v1.1.0/release_notes), [license](https://github.com/infiniflow/ragflow/blob/main/LICENSE).
 
@@ -117,5 +125,5 @@ These are prioritization scores, not benchmark measurements. Dify's score applie
 - A hit or returned document is not downstream usefulness; usefulness requires an explicit, privacy-safe consumption signal.
 - Never claim global interception when the integration only governs an explicitly wired component, wrapper, external endpoint, or workflow branch.
 - Record exact dependency versions and rerun the integration suite before widening a compatibility range.
-- Review each project's license at the exact release and distribution boundary before publishing an adapter.
+- License triage from repository-root files: LlamaIndex MIT, Haystack Apache-2.0, Dify modified Apache-2.0 with additional conditions, and RAGFlow Apache-2.0. This is not legal clearance; re-check the exact pinned release, plugins, and transitive dependencies before distribution.
 
