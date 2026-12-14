@@ -17,6 +17,7 @@ from prefetchguard_core.decision import (
     PolicyContext,
 )
 from prefetchguard_haystack import (
+    HaystackDependencyError,
     HaystackPrefetchAdapter,
     supported_haystack_version,
 )
@@ -488,6 +489,23 @@ sys.meta_path.insert(0, BlockHaystack())
 import prefetchguard_core
 import prefetchguard_haystack
 assert "haystack" not in sys.modules
+
+from prefetchguard_haystack import HaystackDependencyError, HaystackPrefetchAdapter
+
+class DummyRetriever:
+    def run(self, **kwargs):
+        return {"documents": []}
+
+adapter = HaystackPrefetchAdapter(
+    DummyRetriever(),
+    lambda _candidate, _policy: None,
+)
+try:
+    adapter.as_component()
+except HaystackDependencyError:
+    pass
+else:
+    raise AssertionError("as_component() must require the optional Haystack extra")
 """
         completed = subprocess.run(
             [sys.executable, "-c", script],
