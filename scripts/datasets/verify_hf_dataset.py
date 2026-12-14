@@ -69,7 +69,13 @@ def verify(root: Path) -> dict[str, Any]:
         if sha256(path) != metadata["sha256"]:
             raise ValueError(f"SHA-256 mismatch: {relative}")
 
+    dataset_version = json.loads((root / "dataset-version.json").read_text(encoding="utf-8"))
     schema = json.loads((root / "schema/workload-record.schema.json").read_text(encoding="utf-8"))
+    schema_version = schema.get("$id", "").rsplit(":", 1)[-1]
+    if dataset_version.get("schemaVersion") != schema_version:
+        raise ValueError("dataset release metadata and schema version do not match")
+    if dataset_version.get("recordCount") != 9:
+        raise ValueError("dataset release metadata record count mismatch")
     try:
         from jsonschema import Draft202012Validator, FormatChecker
     except ImportError as exc:
