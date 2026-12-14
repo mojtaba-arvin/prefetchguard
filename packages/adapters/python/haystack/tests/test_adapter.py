@@ -6,6 +6,7 @@ import sys
 import threading
 import unittest
 from datetime import datetime, timezone
+from unittest.mock import patch
 
 from haystack import Document, Pipeline, component
 
@@ -18,6 +19,7 @@ from prefetchguard_core.decision import (
 )
 from prefetchguard_haystack import (
     HaystackPrefetchAdapter,
+    UnsupportedHaystackVersion,
     supported_haystack_version,
 )
 
@@ -109,6 +111,15 @@ class HaystackAdapterTests(unittest.TestCase):
         self.assertTrue(supported_haystack_version("3.6.0"))
         self.assertFalse(supported_haystack_version("3.5.0"))
         self.assertFalse(supported_haystack_version("3.7.0.dev20261213002529"))
+
+    def test_component_rejects_unverified_haystack_version(self):
+        adapter, _retriever, _records = self.make_adapter()
+        with patch(
+            "prefetchguard_haystack.adapter.importlib.metadata.version",
+            return_value="3.5.0",
+        ):
+            with self.assertRaises(UnsupportedHaystackVersion):
+                adapter.as_component()
 
     def test_allow_invokes_delegate_once_and_records_metadata_only_hit(self):
         raw_document = Document(
