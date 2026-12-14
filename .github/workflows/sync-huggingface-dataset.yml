@@ -93,11 +93,12 @@ jobs:
           PY
           HF_DATASET_REVISION="$(cat "$RUNNER_TEMP/hf-revision")"
           test "${#HF_DATASET_REVISION}" -eq 40
+          DATASET_VERSION="$(python -c 'import json; print(json.load(open("datasets/huggingface/dataset-version.json", encoding="utf-8"))["datasetVersion"])')"
           {
             echo "## Hugging Face dataset publication"
-            echo "- Source commit: `$GITHUB_SHA`"
-            echo "- Dataset version: `$(python -c 'import json; print(json.load(open("datasets/huggingface/dataset-version.json"))["datasetVersion"])')`"
-            echo "- Hub revision: `$HF_DATASET_REVISION`"
+            echo "- Source commit: $GITHUB_SHA"
+            echo "- Dataset version: $DATASET_VERSION"
+            echo "- Hub revision: $HF_DATASET_REVISION"
             echo "- Read-back mode: anonymous, pinned to the immutable Hub revision"
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Download the published dataset anonymously at the immutable revision
