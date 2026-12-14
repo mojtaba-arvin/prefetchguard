@@ -49,7 +49,7 @@ class HuggingFaceReadbackTests(unittest.TestCase):
             "bytes": path.stat().st_size,
             "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
         }
-        manifest_path.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\\n")
+        manifest_path.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
 
     def test_accepts_complete_reproducible_snapshot_and_reports_distributions(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -72,7 +72,7 @@ class HuggingFaceReadbackTests(unittest.TestCase):
             snapshot = Path(temporary) / "dataset"
             self.build_snapshot(snapshot)
             data = snapshot / "data/train.jsonl"
-            data.write_bytes(data.read_bytes() + b"{}\\n")
+            data.write_bytes(data.read_bytes() + b"{}\n")
             result = self.run_verifier(snapshot)
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("byte-size mismatch", result.stderr)
@@ -84,7 +84,7 @@ class HuggingFaceReadbackTests(unittest.TestCase):
             data = snapshot / "data/train.jsonl"
             records = [json.loads(line) for line in data.read_text().splitlines()]
             records[0]["expected"]["outcomeStatus"] = "miss"
-            data.write_text("".join(json.dumps(row, separators=(",", ":"), sort_keys=True) + "\\n" for row in records))
+            data.write_text("".join(json.dumps(row, separators=(",", ":"), sort_keys=True) + "\n" for row in records))
             self.refresh_manifest_entry(snapshot, "data/train.jsonl")
             result = self.run_verifier(snapshot)
             self.assertNotEqual(result.returncode, 0)
