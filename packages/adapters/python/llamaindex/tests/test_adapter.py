@@ -191,7 +191,11 @@ class LlamaIndexAdapterTests(unittest.TestCase):
             self.assertEqual(retriever.calls, 0)
             self.assertEqual(adapter.policy_timed_out_count, 1)
             with self.assertRaisesRegex(AdapterError, "still running"):
-                await adapter.ainvoke(candidate(), policy_context(), lambda: _async_value(["must-not-run"]))
+                await adapter.ainvoke(
+                    candidate(),
+                    policy_context(),
+                    lambda: _async_value(["must-not-run"]),
+                )
             self.assertEqual(adapter.policy_saturated_count, 1)
             self.assertEqual(retriever.calls, 0)
             release.set()
