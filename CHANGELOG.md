@@ -56,6 +56,6 @@ version and are not implicitly coupled to the package release version.
 
 ## Unreleased
 
-- Record follow-up changes after the 1.1.1 release here.
+- Add a pinned Langflow 1.14.0 consumer-image qualification candidate in #447; compatibility remains pending exact-head Docker/API CI.
 - Do not interpret synthetic fixtures or local evaluator timings as production
   retrieval or deployment performance.
