@@ -185,13 +185,12 @@ class HaystackAdapterTests(unittest.TestCase):
             slow_policy,
             policy_timeout_seconds=1,
         )
-        first_component = adapter.as_component()
-        second_component = adapter.as_component()
+        component_instance = adapter.as_component()
         first_result = {}
 
         def first_call():
             first_result.update(
-                first_component.run(
+                component_instance.run(
                     candidate(), policy_context(), {"query": "first"}
                 )
             )
@@ -199,7 +198,7 @@ class HaystackAdapterTests(unittest.TestCase):
         worker = threading.Thread(target=first_call)
         worker.start()
         self.assertTrue(entered.wait(1))
-        second = second_component.run(
+        second = component_instance.run(
             candidate(), policy_context(), {"query": "second"}
         )
         release.set()
