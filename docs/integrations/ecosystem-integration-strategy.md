@@ -103,15 +103,15 @@ TensorRT-LLM documents buffered and streaming KV-cache events for external cache
 
 ### 4.4 Data, database, cache, and delivery domains
 
-These domains are strategically relevant but not yet sufficiently researched to rank individual products. The next pass must separate:
-- database read-ahead/page prefetch from ordinary buffer-cache behavior;
-- query-result cache warming from normal query execution;
-- Redis/object-cache warming from cache lookup and invalidation;
-- Kafka/Spark/Flink scheduling and storage tiers from predictive data prefetch;
-- browser navigation hints from externally generated candidate streams;
-- CDN cache fill/refresh from mandatory origin fetches.
+Early product-specific findings narrow the broad domain:
 
-For each product, the assessment must identify the exact extension API, whether the API is stable/public, whether the decision occurs before I/O, and how cache invalidation, consistency, tenancy, cancellation, and measured usefulness are handled.
+- **MySQL InnoDB** has genuine internal predictive read-ahead: linear read-ahead predicts the next extent after sequential page access, while random read-ahead uses page-residency patterns. Its public controls tune the engine's own heuristics and expose read-ahead/eviction counters. This is evidence of native prefetch, but not of an external candidate API where PrefetchGuard can veto an individual speculative read. Do not build an adapter around configuration knobs or counters.
+- **Redis** documents an application-managed prefetch-cache pattern: an application loads a reference-data working set into Redis and a separate sync worker keeps it current. This is a plausible application-owned loader boundary, but not a Redis server-side predictor or global Redis hook. A product-specific integration is justified only if it governs the loader's externally generated optional candidates and preserves source-of-truth consistency.
+- **OpenSearch** documents request/query caching and eager filter-bitset loading. These accelerate repeated work, but the reviewed settings are cache controls, not evidence of an externally predicted candidate stream or per-candidate pre-execution veto.
+- **Kafka** consumer fetch settings such as `fetch.min.bytes` tune batching/latency; they do not establish predictive prefetch. **Spark** RDD persistence is lazy caching of computed partitions, not a prediction interface. **Airflow** task callbacks are lifecycle callbacks; the official documentation notes that state callbacks run after task completion, while `on_execute_callback` runs immediately before task execution. Neither fact alone establishes speculative-prefetch candidates.
+- **NGINX** documents background cache update and stale response behavior. These are cache freshness/refresh mechanisms; no external predictive candidate API with per-item Deny/Defer was verified. **Cloudflare Cache Reserve** is persistent cache storage and should not be mistaken for prefetch admission.
+
+The next pass must still assess PostgreSQL, ClickHouse, MongoDB, Dragonfly, Elasticsearch, Flink, Feast, Varnish, and browser/router prefetch against exact source/version hooks. For each product, identify whether a public extension point makes the decision before I/O, and how cache invalidation, consistency, tenancy, cancellation, and measured usefulness are handled.
 
 ## 5. Initial prioritization
 
@@ -167,6 +167,19 @@ Primary documentation reviewed for this initial pass:
 ### Agent and tool execution
 - [LangChain custom middleware hooks](https://docs.langchain.com/oss/python/langchain/middleware/custom)
 - [Semantic Kernel filters](https://learn.microsoft.com/en-us/semantic-kernel/concepts/enterprise-readiness/filters/)
+
+### Database, cache, data platform, and delivery
+- [MySQL InnoDB read-ahead prefetch](https://dev.mysql.com/doc/refman/8.4/en/innodb-performance-read_ahead.html)
+- [MySQL InnoDB buffer pool and read-ahead behavior](https://dev.mysql.com/doc/refman/8.4/en/innodb-buffer-pool.html)
+- [Redis prefetch-cache application pattern](https://redis.io/docs/latest/develop/use-cases/prefetch-cache/)
+- [Redis keyspace notifications](https://redis.io/docs/latest/develop/pubsub/keyspace-notifications/)
+- [OpenSearch cache settings](https://docs.opensearch.org/latest/search-plugins/caching/index/)
+- [OpenSearch index settings and index warmer controls](https://docs.opensearch.org/latest/install-and-configure/configuring-opensearch/index-settings/)
+- [Apache Kafka consumer configuration](https://kafka.apache.org/40/configuration/consumer-configs/)
+- [Apache Spark RDD persistence](https://spark.apache.org/docs/latest/rdd-programming-guide.html)
+- [Apache Airflow callbacks](https://airflow.apache.org/docs/apache-airflow/stable/administration-and-deployment/logging-monitoring/callbacks.html)
+- [NGINX proxy cache and background update](https://nginx.org/en/docs/http/ngx_http_proxy_module.html)
+- [Cloudflare Cache Reserve](https://developers.cloudflare.com/cache/advanced-configuration/cache-reserve/)
 
 ### Inference and KV cache
 - [vLLM automatic prefix caching](https://docs.vllm.ai/en/v0.15.0/design/prefix_caching/)
