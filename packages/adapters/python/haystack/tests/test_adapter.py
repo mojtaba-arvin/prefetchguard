@@ -8,8 +8,6 @@ import unittest
 from datetime import datetime, timezone
 from unittest.mock import patch
 
-from haystack import Document, Pipeline, component
-
 from prefetchguard_core.decision import (
     Candidate,
     Decision,
@@ -17,6 +15,9 @@ from prefetchguard_core.decision import (
     OutcomeStatus,
     PolicyContext,
 )
+
+from haystack import Document, Pipeline, component
+
 from prefetchguard_haystack import (
     HaystackPrefetchAdapter,
     UnsupportedHaystackVersion,
