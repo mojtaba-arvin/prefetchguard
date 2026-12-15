@@ -43,6 +43,13 @@ class PythonDistributionsWorkflowContractTests(unittest.TestCase):
             self.workflow,
         )
 
+    def test_outdated_pull_request_runs_are_cancelled(self) -> None:
+        self.assertIn("cancel-in-progress: true", self.workflow)
+        self.assertIn(
+            "group: python-distribution-${{ github.event.pull_request.number || github.ref }}",
+            self.workflow,
+        )
+
     def test_classifier_uses_exact_event_shas_and_full_history(self) -> None:
         self.assertIn("fetch-depth: 0", self.workflow)
         self.assertIn(
