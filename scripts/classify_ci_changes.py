@@ -173,6 +173,11 @@ def _classify_one(path: str, flags: dict[str, bool]) -> bool:
             flags["collector_published_image"] = True
         return True
 
+    if path == "scripts/integration/run_langflow_docker_acceptance.sh":
+        flags["langflow_adapter"] = True
+        flags["python"] = True
+        return True
+
     if path == "scripts/release/test_published_collector_install.sh":
         flags["collector_published_image"] = True
         flags["container_hardening"] = True
@@ -226,6 +231,8 @@ def classify_paths(paths: Iterable[str]) -> dict[str, object]:
                 "scripts/classify_ci_changes.py",
                 "scripts/validate_branch_name.py",
                 "scripts/validate_workflow_yaml.py",
+                "scripts/check_doc_links.py",
+                "scripts/validate_ops_qualification_templates.py",
             }
             or (
                 path.startswith("tests/")
