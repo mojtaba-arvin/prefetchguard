@@ -49,6 +49,6 @@ Create `src/routes/items.tsx` when using this example. The root route already ha
 
 Keep secrets in server code; don't expose them in loader return values or `VITE_*` variables. Use absolute URLs for server-side `fetch`. In browser-only event handlers, same-origin relative API paths are appropriate. Validate remote responses and check HTTP statuses before using their contents.
 
-For mutations, validate with `.validator(z.object(...))`, await the write, and invalidate affected route data after success. Choose the appropriate Netlify data/auth skill for the feature instead of inventing storage or authentication.
+For mutations, validate with `.validator(z.object(...))`, await the write, and invalidate affected route data after success. Use the application's documented data and authentication integration instead of inventing storage or authentication.
 
 Add TanStack Query when client-side caching, background refresh, or mutation coordination is needed. Create its QueryClient inside `getRouter()` so server requests don't share cached user data, wire its provider and router context together, and use the installed TanStack SSR integration for cache dehydration/hydration. Don't add a module-level shared server cache or a provider without the corresponding SSR setup.

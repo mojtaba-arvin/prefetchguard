@@ -29,6 +29,6 @@ export function ContactForm() {
 
 The endpoint is an example address, not a route supplied by Basic. Validate input again on the server. Don't return success until the requested operation has completed.
 
-For Netlify Forms, use the supplied Netlify Forms skill instead of this JSON endpoint: mirror the fields in static HTML, send URL-encoded data to that static path, and check the response status. Keep the example's validation, pending, and failure behaviour.
+For provider-specific form handling, follow that provider's documented integration. Keep the example's validation, pending, and failure behaviour.
 
 Keep a visible label for every field. Give required fields both a schema rule and a `required` attribute. Use `FormDescription` for hints and `FormMessage` for field errors. Show submission failures in a separate `role="alert"` message without displaying internal exception details. Test invalid input, a rejected response, pending submission, success, and retry.
