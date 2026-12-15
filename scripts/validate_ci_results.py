@@ -53,6 +53,13 @@ def _result(needs: dict[str, Any], name: str) -> str:
     return _job(needs, name)["result"]
 
 
+def _outputs(needs: dict[str, Any], name: str) -> dict[str, Any]:
+    outputs = _job(needs, name).get("outputs")
+    if not isinstance(outputs, dict):
+        raise ValueError(f"missing outputs for job {name}")
+    return outputs
+
+
 def _boolean(value: Any, label: str) -> bool:
     if value not in ("true", "false"):
         raise ValueError(f"{label} must be the string true or false")
@@ -89,11 +96,11 @@ def validate_ci_results(needs: dict[str, Any]) -> None:
             raise ValueError(f"always-on job {name} did not succeed: {result}")
 
     haystack_present = _boolean(
-        _job(needs, "haystack-paths").get("outputs", {}).get("present"),
+        _outputs(needs, "haystack-paths").get("present"),
         "Haystack package-presence output",
     )
     langflow_relevant = _boolean(
-        _job(needs, "langflow-paths").get("outputs", {}).get("relevant"),
+        _outputs(needs, "langflow-paths").get("relevant"),
         "Langflow selection output",
     )
 
