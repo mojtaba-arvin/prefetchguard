@@ -112,6 +112,15 @@ class CiResultsGateTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "missing result for job docs"):
             validate_ci_results(needs)
 
+    def test_empty_classifier_plan_fails_gate(self) -> None:
+        plan = classify_paths(["docs/operations/operational-readiness-roadmap.md"])
+        needs = make_needs(plan)
+        outputs = needs["classify-changes"]["outputs"]
+        for name in PLAN_FLAGS:
+            outputs[name] = "false"
+        with self.assertRaisesRegex(ValueError, "selected no validation dimension"):
+            validate_ci_results(needs)
+
     def test_classifier_failure_fails_gate(self) -> None:
         plan = classify_paths(["docs/operations/operational-readiness-roadmap.md"])
         needs = make_needs(plan)
