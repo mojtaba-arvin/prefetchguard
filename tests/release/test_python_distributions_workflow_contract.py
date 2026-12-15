@@ -15,9 +15,7 @@ class PythonDistributionsWorkflowContractTests(unittest.TestCase):
         cls.workflow = WORKFLOW.read_text(encoding="utf-8")
 
     def test_pull_request_and_push_paths_cover_the_same_release_inputs(self) -> None:
-        self.assertEqual(
-            self.workflow.count('      - "packages/python/prefetchguard_core/**"'), 2
-        )
+        self.assertEqual(self.workflow.count('      - "packages/python/prefetchguard_core/**"'), 2)
         self.assertEqual(
             self.workflow.count('      - "packages/python/prefetchguard_policy/**"'), 2
         )
@@ -30,12 +28,8 @@ class PythonDistributionsWorkflowContractTests(unittest.TestCase):
             "tests/release/test_python_distributions_workflow_contract.py",
         ):
             self.assertEqual(self.workflow.count(f'      - "{path}"'), 2, path)
-        self.assertEqual(
-            self.workflow.count('      - "scripts/classify_ci_changes.py"'), 2
-        )
-        self.assertEqual(
-            self.workflow.count('      - "tests/test_ci_change_classifier.py"'), 2
-        )
+        self.assertEqual(self.workflow.count('      - "scripts/classify_ci_changes.py"'), 2)
+        self.assertEqual(self.workflow.count('      - "tests/test_ci_change_classifier.py"'), 2)
 
     def test_generic_docs_do_not_trigger_distribution_workflow(self) -> None:
         self.assertNotIn("docs/architecture/architecture-decisions.md", self.workflow)
