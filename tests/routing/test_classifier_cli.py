@@ -1,14 +1,13 @@
 """Integration tests for the CI changed-path classifier CLI."""
 
 import os
-import pathlib
 import subprocess
 import sys
 import tempfile
 import unittest
 
 
-REPOSITORY_ROOT = pathlib.Path(__file__).resolve().parents[2]
+REPOSITORY_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 CLASSIFIER = REPOSITORY_ROOT / "scripts" / "classify_ci_changes.py"
 UNSELECTED_FLAGS = (
     "typescript",
@@ -28,7 +27,7 @@ UNSELECTED_FLAGS = (
 class ClassifierCliIntegrationTests(unittest.TestCase):
     def classify(self, changed_paths: tuple[str, ...]) -> dict[str, str]:
         with tempfile.TemporaryDirectory() as temporary_directory:
-            repository = pathlib.Path(temporary_directory)
+            repository = temporary_directory
             self.git(repository, "init", "-q")
             self.git(repository, "config", "user.name", "CI Routing Test")
             self.git(
@@ -37,22 +36,22 @@ class ClassifierCliIntegrationTests(unittest.TestCase):
                 "user.email",
                 "ci-routing-test@example.invalid",
             )
-            (repository / "README.md").write_text("baseline\n", encoding="utf-8")
+            open(os.path.join(repository, "README.md"), "w", encoding="utf-8").write_text("baseline\n", encoding="utf-8")
             self.git(repository, "add", "README.md")
             self.git(repository, "commit", "-m", "test: create classifier fixture")
             base_sha = self.git(repository, "rev-parse", "HEAD").stdout.strip()
 
             for changed_path in changed_paths:
-                target = repository / changed_path
-                target.parent.mkdir(parents=True, exist_ok=True)
+                target = os.path.join(repository, changed_path)
+                os.makedirs(os.path.dirname(target), exist_ok=True)
                 target.write_text("fixture\n", encoding="utf-8")
 
             self.git(repository, "add", "--all")
             self.git(repository, "commit", "-m", "test: add classifier changes")
             head_sha = self.git(repository, "rev-parse", "HEAD").stdout.strip()
 
-            output_file = repository / "github-output"
-            output_file.touch()
+            output_file = os.path.join(repository, "github-output")
+            open(output_file, "w", encoding="utf-8").close()
             environment = os.environ.copy()
             environment["GITHUB_OUTPUT"] = str(output_file)
             subprocess.run(
@@ -72,14 +71,14 @@ class ClassifierCliIntegrationTests(unittest.TestCase):
             )
 
             outputs: dict[str, str] = {}
-            for line in output_file.read_text(encoding="utf-8").splitlines():
+            for line in open(output_file, encoding="utf-8").read().splitlines():
                 key, separator, value = line.partition("=")
                 self.assertTrue(separator, f"invalid GitHub output line: {line!r}")
                 outputs[key] = value
             return outputs
 
     @staticmethod
-    def git(repository: pathlib.Path, *arguments: str) -> subprocess.CompletedProcess[str]:
+    def git(repository: str, *arguments: str) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
             ["git", *arguments],
             cwd=repository,
