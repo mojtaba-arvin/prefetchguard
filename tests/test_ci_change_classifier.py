@@ -128,6 +128,7 @@ class ClassifyPathsTests(unittest.TestCase):
             "scripts/validate_branch_name.py",
             "scripts/check_doc_links.py",
             "scripts/validate_ops_qualification_templates.py",
+            "scripts/validate_ci_results.py",
             "tests/test_ci_change_classifier.py",
         ):
             with self.subTest(path=path):
