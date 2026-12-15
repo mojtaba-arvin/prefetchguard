@@ -35,12 +35,12 @@ jobs:
           node-version: "24"
       - name: Install dependencies
         run: npm install --no-audit --no-fund
+      - name: Build static site
+        run: npm run build
       - name: Type-check
         run: npm run typecheck
       - name: Run tests
         run: npm test
-      - name: Build static site
-        run: npm run build
       - name: Upload Pages artifact
         if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v3
