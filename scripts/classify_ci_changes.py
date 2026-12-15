@@ -219,7 +219,6 @@ def _classify_one(path: str, flags: dict[str, bool]) -> bool:
             flags["typescript"] = True
         else:
             flags["python"] = True
-            flags["python_distribution"] = True
         return True
 
     if path.startswith("benchmarks/"):
