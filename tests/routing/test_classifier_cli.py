@@ -3,12 +3,8 @@
 import unittest
 
 
-REPOSITORY_ROOT = __import__("os").path.dirname(
-    __import__("os").path.dirname(
-        __import__("os").path.dirname(__import__("os").path.abspath(__file__))
-    )
-)
-CLASSIFIER = __import__("os").path.join(REPOSITORY_ROOT, "scripts", "classify_ci_changes.py")
+REPOSITORY_ROOT = "/".join(__file__.split("/")[:-3])
+CLASSIFIER = f"{REPOSITORY_ROOT}/scripts/classify_ci_changes.py"
 UNSELECTED_FLAGS = (
     "typescript",
     "langflow_adapter",
