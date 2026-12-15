@@ -116,9 +116,13 @@ def validate_ci_results(needs: dict[str, Any]) -> None:
 
     haystack_result = _result(needs, "haystack-adapter")
     if expected["haystack_adapter"] and haystack_result != "success":
-        raise ValueError(f"selected job haystack-adapter did not succeed: {haystack_result}")
+        raise ValueError(
+            f"selected job haystack-adapter did not succeed: {haystack_result}"
+        )
     if not expected["haystack_adapter"] and haystack_result != "skipped":
-        raise ValueError(f"unselected job haystack-adapter did not skip: {haystack_result}")
+        raise ValueError(
+            f"unselected job haystack-adapter did not skip: {haystack_result}"
+        )
 
     langflow_result = _result(needs, "langflow-docker-integration")
     if expected["langflow_docker"] and langflow_result != "success":
