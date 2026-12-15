@@ -53,6 +53,17 @@ class ClassifyPathsTests(unittest.TestCase):
         self.assertTrue(haystack["haystack_adapter"])
         self.assertFalse(haystack["llamaindex_adapter"])
 
+    def test_langflow_docker_acceptance_inputs_select_langflow(self) -> None:
+        plan = classify_paths(
+            ["scripts/integration/run_langflow_docker_acceptance.sh"]
+        )
+        self.assertTrue(plan["langflow_adapter"])
+        self.assertTrue(plan["python"])
+
+        docs = classify_paths(["docs/compatibility.md"])
+        self.assertTrue(docs["docs"])
+        self.assertTrue(docs["langflow_adapter"])
+
     def test_typescript_change_selects_typescript_only(self) -> None:
         plan = classify_paths(["packages/typescript/prefetchguard-core/src/index.ts"])
         self.assertTrue(plan["typescript"])
@@ -100,6 +111,8 @@ class ClassifyPathsTests(unittest.TestCase):
             ".agents/skills/ci-optimization/SKILL.md",
             "scripts/classify_ci_changes.py",
             "scripts/validate_branch_name.py",
+            "scripts/check_doc_links.py",
+            "scripts/validate_ops_qualification_templates.py",
             "tests/test_ci_change_classifier.py",
         ):
             with self.subTest(path=path):
