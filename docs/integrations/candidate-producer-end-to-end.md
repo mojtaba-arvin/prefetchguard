@@ -13,7 +13,7 @@ Install the framework-neutral evaluator and core record contract:
 ```bash
 python -m pip install "prefetchguard-policy[core]==1.1.2"
 python examples/candidate_pipeline.py
-pytest -q tests/integration/test_candidate_pipeline.py
+python -m unittest discover -s tests -p "test_candidate_pipeline.py" -v
 ```
 
 Try an allowed but unused candidate:
