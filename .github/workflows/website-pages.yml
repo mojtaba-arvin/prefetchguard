@@ -1,5 +1,7 @@
 name: Website — GitHub Pages
 
+run-name: GitHub Pages (${{ inputs.gateway_request_id || github.event_name }})
+
 on:
   push:
     branches: [main]
@@ -12,6 +14,11 @@ on:
       - "website/**"
       - ".github/workflows/website-pages.yml"
   workflow_dispatch:
+    inputs:
+      gateway_request_id:
+        description: Gateway request ID for exact run correlation
+        required: true
+        type: string
 
 permissions:
   contents: read
