@@ -72,12 +72,9 @@ def validate_ci_results(needs: dict[str, Any]) -> None:
         raise ValueError("change classifier outputs are missing")
 
     selected = {
-        name: _boolean(outputs.get(name), f"classifier output {name}")
-        for name in PLAN_FLAGS
+        name: _boolean(outputs.get(name), f"classifier output {name}") for name in PLAN_FLAGS
     }
-    full_validation = _boolean(
-        outputs.get("full_validation"), "classifier output full_validation"
-    )
+    full_validation = _boolean(outputs.get("full_validation"), "classifier output full_validation")
     unknown = _boolean(outputs.get("unknown"), "classifier output unknown")
     if unknown and not full_validation:
         raise ValueError("unknown changes must select full validation")
@@ -101,12 +98,8 @@ def validate_ci_results(needs: dict[str, Any]) -> None:
     )
 
     expected = dict(selected)
-    expected["haystack_adapter"] = (
-        selected["haystack_adapter"] and haystack_present
-    )
-    expected["langflow_docker"] = (
-        selected["langflow_adapter"] and langflow_relevant
-    )
+    expected["haystack_adapter"] = selected["haystack_adapter"] and haystack_present
+    expected["langflow_docker"] = selected["langflow_adapter"] and langflow_relevant
 
     for flag, job_name in SELECTED_JOBS.items():
         result = _result(needs, job_name)
@@ -118,24 +111,18 @@ def validate_ci_results(needs: dict[str, Any]) -> None:
 
     haystack_result = _result(needs, "haystack-adapter")
     if expected["haystack_adapter"] and haystack_result != "success":
-        raise ValueError(
-            f"selected job haystack-adapter did not succeed: {haystack_result}"
-        )
+        raise ValueError(f"selected job haystack-adapter did not succeed: {haystack_result}")
     if not expected["haystack_adapter"] and haystack_result != "skipped":
-        raise ValueError(
-            f"unselected job haystack-adapter did not skip: {haystack_result}"
-        )
+        raise ValueError(f"unselected job haystack-adapter did not skip: {haystack_result}")
 
     langflow_result = _result(needs, "langflow-docker-integration")
     if expected["langflow_docker"] and langflow_result != "success":
         raise ValueError(
-            "selected job langflow-docker-integration did not succeed: "
-            f"{langflow_result}"
+            f"selected job langflow-docker-integration did not succeed: {langflow_result}"
         )
     if not expected["langflow_docker"] and langflow_result != "skipped":
         raise ValueError(
-            "unselected job langflow-docker-integration did not skip: "
-            f"{langflow_result}"
+            f"unselected job langflow-docker-integration did not skip: {langflow_result}"
         )
 
 
