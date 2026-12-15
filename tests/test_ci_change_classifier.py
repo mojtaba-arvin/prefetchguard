@@ -29,7 +29,7 @@ class ClassifyPathsTests(unittest.TestCase):
             if name != "docs":
                 self.assertFalse(plan[name], name)
 
-    def test_python_core_change_selects_shared_python_adapters_and_distribution(self) -> None:
+    def test_python_core_change_selects_shared_adapters_and_distribution(self) -> None:
         plan = classify_paths(["packages/python/prefetchguard_core/src/policy.py"])
         self.assertTrue(plan["python"])
         self.assertTrue(plan["python_distribution"])
@@ -77,12 +77,17 @@ class ClassifyPathsTests(unittest.TestCase):
         self.assertTrue(plan["python"])
         self.assertTrue(plan["python_distribution"])
 
-        npm = classify_paths(["packages/typescript/prefetchguard-core/package-lock.json"])
+        npm = classify_paths(
+            ["packages/typescript/prefetchguard-core/package-lock.json"]
+        )
         self.assertTrue(npm["typescript"])
 
     def test_mixed_changes_select_the_union(self) -> None:
         plan = classify_paths(
-            ["docs/architecture/architecture-decisions.md", "packages/typescript/prefetchguard-core/src/index.ts"]
+            [
+                "docs/architecture/architecture-decisions.md",
+                "packages/typescript/prefetchguard-core/src/index.ts",
+            ]
         )
         self.assertTrue(plan["docs"])
         self.assertTrue(plan["typescript"])
