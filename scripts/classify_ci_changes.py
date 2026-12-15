@@ -217,19 +217,22 @@ def classify_paths(paths: Iterable[str]) -> dict[str, object]:
     for path in items:
         if not _valid_path(path):
             return _full_plan(unknown=True, reason="unknown_or_unsafe_path")
-        if (
+        high_risk_path = (
             path == "AGENTS.md"
             or path.startswith(FULL_VALIDATION_PREFIXES)
             or path.startswith("scripts/ci/")
-            or path in {
-            "scripts/classify_ci_changes.py",
-            "scripts/validate_branch_name.py",
+            or path
+            in {
+                "scripts/classify_ci_changes.py",
+                "scripts/validate_branch_name.py",
                 "scripts/validate_workflow_yaml.py",
             }
             or (
-            path.startswith("tests/")
-            and PurePosixPath(path).name.startswith("test_ci")
-        ):
+                path.startswith("tests/")
+                and PurePosixPath(path).name.startswith("test_ci")
+            )
+        )
+        if high_risk_path:
             return _full_plan(reason="high_risk_ci_or_policy_change")
         if not _classify_one(path, flags):
             return _full_plan(unknown=True, reason="unknown_or_unsafe_path")
