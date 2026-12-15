@@ -114,7 +114,7 @@ class ClassifyPathsTests(unittest.TestCase):
         plan = classify_paths(["uv.lock"])
         self.assertTrue(plan["dependency_audit"])
         self.assertTrue(plan["python"])
-        self.assertTrue(plan["python_distribution"])
+        self.assertFalse(plan["python_distribution"])
 
         npm = classify_paths(
             ["packages/typescript/prefetchguard-core/package-lock.json"]
