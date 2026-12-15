@@ -1,5 +1,7 @@
 """Integration tests for the CI changed-path classifier CLI."""
 
+from __future__ import annotations
+
 import unittest
 
 
@@ -23,8 +25,11 @@ UNSELECTED_FLAGS = (
 class ClassifierCliIntegrationTests(unittest.TestCase):
     def classify(self, changed_paths: tuple[str, ...]) -> dict[str, str]:
         import os
+
         import subprocess
+
         import sys
+
         import tempfile
 
         with tempfile.TemporaryDirectory() as temporary_directory:
