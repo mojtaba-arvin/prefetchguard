@@ -4,7 +4,7 @@
 - **Date:** 2026-12-09
 - **Decision owner:** Repository owner
 - **Related issues:** #328, #329, #330, #363
-- **Related pilot tracking:** #109, #130, #131, #177, #183, #193
+- **Historical pilot references (not OSS delivery gates):** #109, #130, #131, #177, #183, #193
 
 ## Context
 
@@ -51,7 +51,7 @@ The integration must invoke the flow through Langflow's supported API, verify co
 The API host must set `LANGFLOW_TWEAKS_POLICY=off`. A caller attempt to replace a server-owned deny policy with an allow policy through the API `tweaks` field must be rejected with HTTP 422 `TWEAKS_REFUSED` before retrieval.
 
 
-## Implementation status and pinned-host evidence — 2026-12-09
+## Historical implementation status and pinned-host evidence — 2026-12-09
 
 The selected integration is implemented:
 
@@ -76,15 +76,28 @@ The exact-host API matrix passed:
 | Attempted deny-to-allow policy override through API tweaks | 422 `TWEAKS_REFUSED` | 0 |
 | Deliberate unguarded bypass sentinel | 200 | 1; independent counter detects the bypass |
 
-This evidence qualifies only the pinned image, trusted component modules, and synthetic flow. It does not prove global interception of arbitrary Langflow flows or qualify an operator deployment. #193 remains open and requires #130 and #131. Host-driven cancellation and rollback remain live-operator acceptance items; async cancellation propagation is separately covered by the framework-neutral adapter unit tests.
+This evidence qualifies only the pinned image, trusted component modules, and synthetic flow. It does not prove global interception of arbitrary Langflow flows or qualify an operator deployment. The earlier #193/#130/#131 sequence is historical optional external-deployment tracking, not an OSS implementation, testing, documentation, packaging, or release prerequisite. No external pilot is active or required. Host-triggered cancellation and rollback in an independently operated deployment remain outside the repository-owned synthetic qualification boundary; framework-neutral async cancellation propagation is tested separately.
 
-## Self-hosted image delivery — 2026-12-12
+## Historical self-hosted image delivery — 2026-12-12 (Langflow 1.13.2)
 
 [PR #363](https://github.com/mojtaba-arvin/prefetchguard/pull/363) adds a reproducible self-hosted Langflow image under `deploy/langflow`. The Dockerfile pins the exact 1.13.2 base-image digest already used by the synthetic API acceptance, installs the four locally built PrefetchGuard wheels offline, and copies only the reviewed server-side component loader. CI builds this production image first, verifies its non-root runtime and absence of test-only components, then builds a separate test overlay containing the synthetic retriever and bypass probes.
 
 PR #363 merged at `b37cc0689d94a5272af8b966b5ca834e64527e4`. The exact PR-head required aggregate passed, including Docker/API acceptance. The post-merge roadmap reconciliation is in PR #365, merged at `e49ea908111cc2ee412c1e019a0590f7394ff747`.
 
 This completes the repository-owned adapter, pinned synthetic host integration, and reproducible self-hosted image path. It does not qualify an independently operated Langflow deployment or every possible flow topology. This repository-owned path is sufficient for OSS implementation and engineering acceptance; it requires no external operator opt-in. The independent pilot under #130/#131/#193 is optional post-completion deployment validation only. No operator opt-in, environment inventory, outreach, or live test is claimed.
+
+## Current pinned-host baseline — 2026-12-14
+
+The current repository-owned synthetic consumer qualification supersedes the historical 1.13.2 baseline above:
+
+- Current host: `langflowai/langflow:base-1.14.0` with immutable multi-platform index digest `sha256:d61d923ad1bc8b6f785f228b14220ff40ade9236e5b64bbf840efe9fd2edc1db`.
+- Implementation and acceptance: [PR #450](https://github.com/mojtaba-arvin/prefetchguard/pull/450), merged as `fcc5a5a60e0ee3fee55e27e1dad9470434aa1212`.
+- Exact PR head: `7bfc158c99d29f2e74c0042a539adc2587520f30`; Docker/API acceptance run [#49317880622](https://github.com/mojtaba-arvin/prefetchguard/actions/runs/49317880622) passed.
+- The tested Python 3.14 image installed all four local PrefetchGuard wheels, passed `pip check`, and exercised authenticated synthetic Flow API execution, the guarded invocation matrix, server-owned policy-tweak refusal, and the bypass sentinel.
+- This evidence applies only to the exact image digest and synthetic flow. It does not establish arbitrary flow coverage, every Langflow release, an independent operator deployment, or production readiness.
+- The earlier 1.13.2 / PR #334 and PR #363 evidence remains historical and is not the current pinned-host baseline.
+
+The repository-owned Langflow acceptance is complete without an external operator or pilot. Any separately requested third-party deployment remains outside OSS delivery and requires authorization from that environment's owner.
 
 ## Alternatives considered
 
