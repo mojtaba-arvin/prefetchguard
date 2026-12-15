@@ -1,12 +1,12 @@
 """Integration tests for the CI changed-path classifier CLI."""
 
+from pathlib import Path
+
 import os
 import subprocess
 import sys
 import tempfile
 import unittest
-
-from pathlib import Path
 
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
