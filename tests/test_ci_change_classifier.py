@@ -20,9 +20,7 @@ class ClassifyPathsTests(unittest.TestCase):
         self.assertTrue(all(plan[name] for name in OUTPUT_FLAGS))
 
     def test_docs_only_selects_docs_without_product_suites(self) -> None:
-        plan = classify_paths(
-            ["docs/operations/operational-readiness-roadmap.md", "README.md"]
-        )
+        plan = classify_paths(["docs/operations/operational-readiness-roadmap.md", "README.md"])
         self.assertFalse(plan["full_validation"])
         self.assertTrue(plan["docs"])
         for name in OUTPUT_FLAGS:
@@ -54,9 +52,7 @@ class ClassifyPathsTests(unittest.TestCase):
         self.assertFalse(haystack["llamaindex_adapter"])
 
     def test_langflow_docker_acceptance_inputs_select_langflow(self) -> None:
-        plan = classify_paths(
-            ["scripts/integration/run_langflow_docker_acceptance.sh"]
-        )
+        plan = classify_paths(["scripts/integration/run_langflow_docker_acceptance.sh"])
         self.assertTrue(plan["langflow_adapter"])
         self.assertTrue(plan["python"])
 
@@ -96,9 +92,7 @@ class ClassifyPathsTests(unittest.TestCase):
         self.assertFalse(plan["python_distribution"])
 
     def test_release_adr_documentation_runs_docs_not_package_matrix(self) -> None:
-        plan = classify_paths(
-            ["docs/architecture/adr/adr-013-pypi-release-authorization.md"]
-        )
+        plan = classify_paths(["docs/architecture/adr/adr-013-pypi-release-authorization.md"])
         self.assertTrue(plan["docs"])
         self.assertFalse(plan["python_distribution"])
         self.assertFalse(plan["full_validation"])
@@ -116,9 +110,7 @@ class ClassifyPathsTests(unittest.TestCase):
         self.assertTrue(plan["python"])
         self.assertFalse(plan["python_distribution"])
 
-        npm = classify_paths(
-            ["packages/typescript/prefetchguard-core/package-lock.json"]
-        )
+        npm = classify_paths(["packages/typescript/prefetchguard-core/package-lock.json"])
         self.assertTrue(npm["typescript"])
 
     def test_mixed_changes_select_the_union(self) -> None:
