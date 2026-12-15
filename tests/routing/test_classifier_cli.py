@@ -8,7 +8,7 @@ import tempfile
 import unittest
 
 
-REPOSITORY_ROOT = pathlib.Path(__file__).resolve().parents[2]
+REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 CLASSIFIER = REPOSITORY_ROOT / "scripts" / "classify_ci_changes.py"
 UNSELECTED_FLAGS = (
     "typescript",
