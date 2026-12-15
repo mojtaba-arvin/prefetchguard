@@ -30,7 +30,7 @@ class PythonDistributionsWorkflowContractTests(unittest.TestCase):
             self.workflow.count('      - "tests/test_ci_change_classifier.py"'), 2
         )
 
-    def test_generic_architecture_and_readiness_docs_do_not_trigger_workflow(self) -> None:
+    def test_generic_docs_do_not_trigger_distribution_workflow(self) -> None:
         self.assertNotIn("docs/architecture/architecture-decisions.md", self.workflow)
         self.assertNotIn("docs/release/readiness.md", self.workflow)
         self.assertIn(
