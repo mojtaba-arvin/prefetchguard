@@ -1,8 +1,7 @@
 """Integration tests for the CI changed-path classifier CLI."""
 
-from pathlib import Path
-
 import os
+from pathlib import Path
 import subprocess
 import sys
 import tempfile
