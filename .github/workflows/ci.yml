@@ -13,6 +13,39 @@ permissions:
   contents: read
 
 jobs:
+  classify-changes:
+    name: classify-changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      docs: \${{ steps.plan.outputs.docs }}
+      python: \${{ steps.plan.outputs.python }}
+      typescript: \${{ steps.plan.outputs.typescript }}
+      langflow_adapter: \${{ steps.plan.outputs.langflow_adapter }}
+      llamaindex_adapter: \${{ steps.plan.outputs.llamaindex_adapter }}
+      haystack_adapter: \${{ steps.plan.outputs.haystack_adapter }}
+      schema: \${{ steps.plan.outputs.schema }}
+      container_hardening: \${{ steps.plan.outputs.container_hardening }}
+      collector_published_image: \${{ steps.plan.outputs.collector_published_image }}
+      dependency_audit: \${{ steps.plan.outputs.dependency_audit }}
+      python_distribution: \${{ steps.plan.outputs.python_distribution }}
+      full_validation: \${{ steps.plan.outputs.full_validation }}
+      unknown: \${{ steps.plan.outputs.unknown }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: \${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - id: plan
+        name: Classify exact base-to-head changes
+        env:
+          BASE_SHA: \${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: \${{ github.event.pull_request.head.sha || github.sha }}
+        run: python scripts/classify_ci_changes.py --base-sha "$BASE_SHA" --head-sha "$HEAD_SHA"
+
   lint:
     name: lint
     runs-on: ubuntu-latest
@@ -32,6 +65,8 @@ jobs:
 
   python:
     name: python
+    needs: [classify-changes]
+    if: needs.classify-changes.outputs.python == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -47,6 +82,8 @@ jobs:
 
   langflow-adapter:
     name: langflow-adapter
+    needs: [classify-changes]
+    if: needs.classify-changes.outputs.langflow_adapter == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -71,6 +108,8 @@ jobs:
 
   llamaindex-adapter:
     name: llamaindex-adapter
+    needs: [classify-changes]
+    if: needs.classify-changes.outputs.llamaindex_adapter == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -109,8 +148,8 @@ jobs:
 
   haystack-adapter:
     name: haystack-adapter
-    needs: [haystack-paths]
-    if: needs.haystack-paths.outputs.present == 'true'
+    needs: [classify-changes, haystack-paths]
+    if: needs.classify-changes.outputs.haystack_adapter == 'true' && needs.haystack-paths.outputs.present == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -135,6 +174,8 @@ jobs:
 
   typescript:
     name: typescript
+    needs: [classify-changes]
+    if: needs.classify-changes.outputs.typescript == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -150,6 +191,8 @@ jobs:
 
   schema:
     name: schema
+    needs: [classify-changes]
+    if: needs.classify-changes.outputs.schema == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -171,6 +214,8 @@ jobs:
 
   docs:
     name: docs
+    needs: [classify-changes]
+    if: needs.classify-changes.outputs.docs == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -199,6 +244,8 @@ jobs:
 
   dependency-audit:
     name: dependency-audit
+    needs: [classify-changes]
+    if: needs.classify-changes.outputs.dependency_audit == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -250,6 +297,8 @@ jobs:
 
   collector-published-image:
     name: collector-published-image
+    needs: [classify-changes]
+    if: needs.classify-changes.outputs.collector_published_image == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -260,6 +309,8 @@ jobs:
 
   container-hardening:
     name: container-hardening
+    needs: [classify-changes]
+    if: needs.classify-changes.outputs.container_hardening == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -296,8 +347,8 @@ jobs:
 
   langflow-docker-integration:
     name: langflow-docker-integration
-    needs: [langflow-paths]
-    if: needs.langflow-paths.outputs.relevant == 'true'
+    needs: [classify-changes, langflow-paths]
+    if: needs.classify-changes.outputs.langflow_adapter == 'true' && needs.langflow-paths.outputs.relevant == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
@@ -321,43 +372,82 @@ jobs:
   required:
     name: required
     if: always()
-    needs: [lint, python, langflow-adapter, llamaindex-adapter, haystack-paths, haystack-adapter, langflow-paths, langflow-docker-integration, typescript, schema, docs, security, dependency-audit, container-hardening, collector-published-image]
+    needs: [classify-changes, lint, python, langflow-adapter, llamaindex-adapter, haystack-paths, haystack-adapter, langflow-paths, langflow-docker-integration, typescript, schema, docs, security, dependency-audit, container-hardening, collector-published-image]
     runs-on: ubuntu-latest
     steps:
-      - name: Fail closed unless every validation job passed
+      - name: Fail closed on classifier and every selected validation result
         env:
-          LINT_RESULT: ${{ needs.lint.result }}
-          PYTHON_RESULT: ${{ needs.python.result }}
-          LANGFLOW_ADAPTER_RESULT: ${{ needs.langflow-adapter.result }}
-          LLAMAINDEX_ADAPTER_RESULT: ${{ needs.llamaindex-adapter.result }}
-          HAYSTACK_PATHS_RESULT: ${{ needs.haystack-paths.result }}
-          HAYSTACK_PACKAGE_PRESENT: ${{ needs.haystack-paths.outputs.present }}
-          HAYSTACK_ADAPTER_RESULT: ${{ needs.haystack-adapter.result }}
-          LANGFLOW_PATHS_RESULT: ${{ needs.langflow-paths.result }}
-          LANGFLOW_RELEVANT: ${{ needs.langflow-paths.outputs.relevant }}
-          LANGFLOW_DOCKER_RESULT: ${{ needs.langflow-docker-integration.result }}
-          TYPESCRIPT_RESULT: ${{ needs.typescript.result }}
-          SCHEMA_RESULT: ${{ needs.schema.result }}
-          DOCS_RESULT: ${{ needs.docs.result }}
-          SECURITY_RESULT: ${{ needs.security.result }}
-          DEPENDENCY_AUDIT_RESULT: ${{ needs.dependency-audit.result }}
-          CONTAINER_HARDENING_RESULT: ${{ needs.container-hardening.result }}
-          COLLECTOR_PUBLISHED_IMAGE_RESULT: ${{ needs.collector-published-image.result }}
+          CLASSIFIER_RESULT: \${{ needs.classify-changes.result }}
+          DOCS_SELECTED: \${{ needs.classify-changes.outputs.docs }}
+          PYTHON_SELECTED: \${{ needs.classify-changes.outputs.python }}
+          TYPESCRIPT_SELECTED: \${{ needs.classify-changes.outputs.typescript }}
+          LANGFLOW_SELECTED: \${{ needs.classify-changes.outputs.langflow_adapter }}
+          LLAMAINDEX_SELECTED: \${{ needs.classify-changes.outputs.llamaindex_adapter }}
+          HAYSTACK_SELECTED: \${{ needs.classify-changes.outputs.haystack_adapter }}
+          SCHEMA_SELECTED: \${{ needs.classify-changes.outputs.schema }}
+          CONTAINER_SELECTED: \${{ needs.classify-changes.outputs.container_hardening }}
+          COLLECTOR_IMAGE_SELECTED: \${{ needs.classify-changes.outputs.collector_published_image }}
+          DEPENDENCY_AUDIT_SELECTED: \${{ needs.classify-changes.outputs.dependency_audit }}
+          LINT_RESULT: \${{ needs.lint.result }}
+          PYTHON_RESULT: \${{ needs.python.result }}
+          LANGFLOW_ADAPTER_RESULT: \${{ needs.langflow-adapter.result }}
+          LLAMAINDEX_ADAPTER_RESULT: \${{ needs.llamaindex-adapter.result }}
+          HAYSTACK_PATHS_RESULT: \${{ needs.haystack-paths.result }}
+          HAYSTACK_PACKAGE_PRESENT: \${{ needs.haystack-paths.outputs.present }}
+          HAYSTACK_ADAPTER_RESULT: \${{ needs.haystack-adapter.result }}
+          LANGFLOW_PATHS_RESULT: \${{ needs.langflow-paths.result }}
+          LANGFLOW_RELEVANT: \${{ needs.langflow-paths.outputs.relevant }}
+          LANGFLOW_DOCKER_RESULT: \${{ needs.langflow-docker-integration.result }}
+          TYPESCRIPT_RESULT: \${{ needs.typescript.result }}
+          SCHEMA_RESULT: \${{ needs.schema.result }}
+          DOCS_RESULT: \${{ needs.docs.result }}
+          SECURITY_RESULT: \${{ needs.security.result }}
+          DEPENDENCY_AUDIT_RESULT: \${{ needs.dependency-audit.result }}
+          CONTAINER_HARDENING_RESULT: \${{ needs.container-hardening.result }}
+          COLLECTOR_PUBLISHED_IMAGE_RESULT: \${{ needs.collector-published-image.result }}
         run: |
-          for result in "$LINT_RESULT" "$PYTHON_RESULT" "$LANGFLOW_ADAPTER_RESULT" "$LLAMAINDEX_ADAPTER_RESULT" "$HAYSTACK_PATHS_RESULT" "$LANGFLOW_PATHS_RESULT" "$TYPESCRIPT_RESULT" "$SCHEMA_RESULT" "$DOCS_RESULT" "$SECURITY_RESULT" "$DEPENDENCY_AUDIT_RESULT" "$CONTAINER_HARDENING_RESULT" "$COLLECTOR_PUBLISHED_IMAGE_RESULT"; do
+          if [ "$CLASSIFIER_RESULT" != "success" ]; then
+            echo "Change classifier did not succeed: $CLASSIFIER_RESULT"
+            exit 1
+          fi
+          for result in "$LINT_RESULT" "$SECURITY_RESULT" "$HAYSTACK_PATHS_RESULT" "$LANGFLOW_PATHS_RESULT"; do
             if [ "$result" != "success" ]; then
-              echo "A required validation job did not succeed: $result"
+              echo "An always-on validation job did not succeed: $result"
               exit 1
             fi
           done
-          if [ "$HAYSTACK_PACKAGE_PRESENT" = "true" ]; then
-            if [ "$HAYSTACK_ADAPTER_RESULT" != "success" ]; then
-              echo "Haystack adapter package is present but its validation did not pass: $HAYSTACK_ADAPTER_RESULT"
+          check_selected() {
+            name="$1"
+            selected="$2"
+            result="$3"
+            if [ "$selected" = "true" ]; then
+              if [ "$result" != "success" ]; then
+                echo "$name was selected but did not pass: $result"
+                exit 1
+              fi
+            elif [ "$result" != "skipped" ]; then
+              echo "$name was not selected but did not skip: $result"
               exit 1
             fi
+          }
+          check_selected "Python" "$PYTHON_SELECTED" "$PYTHON_RESULT"
+          check_selected "TypeScript" "$TYPESCRIPT_SELECTED" "$TYPESCRIPT_RESULT"
+          check_selected "Langflow adapter" "$LANGFLOW_SELECTED" "$LANGFLOW_ADAPTER_RESULT"
+          check_selected "LlamaIndex adapter" "$LLAMAINDEX_SELECTED" "$LLAMAINDEX_ADAPTER_RESULT"
+          check_selected "Schema" "$SCHEMA_SELECTED" "$SCHEMA_RESULT"
+          check_selected "Docs" "$DOCS_SELECTED" "$DOCS_RESULT"
+          check_selected "Dependency audit" "$DEPENDENCY_AUDIT_SELECTED" "$DEPENDENCY_AUDIT_RESULT"
+          check_selected "Container hardening" "$CONTAINER_SELECTED" "$CONTAINER_HARDENING_RESULT"
+          check_selected "Published Collector image" "$COLLECTOR_IMAGE_SELECTED" "$COLLECTOR_PUBLISHED_IMAGE_RESULT"
+          if [ "$HAYSTACK_PACKAGE_PRESENT" = "true" ]; then
+            check_selected "Haystack adapter" "$HAYSTACK_SELECTED" "$HAYSTACK_ADAPTER_RESULT"
           elif [ "$HAYSTACK_PACKAGE_PRESENT" = "false" ]; then
-            if [ "$HAYSTACK_ADAPTER_RESULT" != "skipped" ] && [ "$HAYSTACK_ADAPTER_RESULT" != "success" ]; then
-              echo "Unexpected Haystack adapter validation result without a package: $HAYSTACK_ADAPTER_RESULT"
+            if [ "$HAYSTACK_SELECTED" = "true" ] && [ "$HAYSTACK_ADAPTER_RESULT" != "skipped" ]; then
+              echo "Haystack package is absent but adapter validation was not skipped: $HAYSTACK_ADAPTER_RESULT"
+              exit 1
+            fi
+            if [ "$HAYSTACK_SELECTED" != "true" ] && [ "$HAYSTACK_ADAPTER_RESULT" != "skipped" ]; then
+              echo "Unselected Haystack adapter validation did not skip: $HAYSTACK_ADAPTER_RESULT"
               exit 1
             fi
           else
@@ -365,17 +455,14 @@ jobs:
             exit 1
           fi
           if [ "$LANGFLOW_RELEVANT" = "true" ]; then
-            if [ "$LANGFLOW_DOCKER_RESULT" != "success" ]; then
-              echo "Langflow Docker integration was required but did not pass: $LANGFLOW_DOCKER_RESULT"
-              exit 1
-            fi
+            check_selected "Langflow Docker integration" "$LANGFLOW_SELECTED" "$LANGFLOW_DOCKER_RESULT"
           elif [ "$LANGFLOW_RELEVANT" = "false" ]; then
-            if [ "$LANGFLOW_DOCKER_RESULT" != "skipped" ] && [ "$LANGFLOW_DOCKER_RESULT" != "success" ]; then
-              echo "Unexpected Langflow Docker integration result: $LANGFLOW_DOCKER_RESULT"
+            if [ "$LANGFLOW_DOCKER_RESULT" != "skipped" ]; then
+              echo "Langflow Docker integration was irrelevant but did not skip: $LANGFLOW_DOCKER_RESULT"
               exit 1
             fi
           else
             echo "Langflow path filter did not produce true/false."
             exit 1
           fi
-          echo "All component validation jobs passed."
+          echo "All always-on and selected validation jobs passed."
