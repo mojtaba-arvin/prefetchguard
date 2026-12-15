@@ -47,6 +47,18 @@ RESOURCES = {
 }
 
 
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class CandidateProposal:
+    """Application-side envelope that explicitly marks optional speculative work."""
+
+    candidate: Candidate
+    resource_id: str
+    speculative: bool = True
+
+
 class TransitionTableProducer:
     """Small, deterministic producer trained from application-owned transitions."""
 
@@ -59,7 +71,7 @@ class TransitionTableProducer:
             counts[current_intent][next_resource] += 1
         self._counts = counts
 
-    def propose(self, current_intent: str) -> tuple[Candidate, str] | None:
+    def propose(self, current_intent: str) -> CandidateProposal | None:
         choices = self._counts.get(current_intent)
         if not choices:
             return None
@@ -74,7 +86,7 @@ class TransitionTableProducer:
             resource_category="help_article",
             confidence=confidence,
         )
-        return candidate, resource_id
+        return CandidateProposal(candidate=candidate, resource_id=resource_id)
 
 
 class InMemoryRetriever:
@@ -128,7 +140,10 @@ def run_scenario(
             "usefulness": {"status": "not_applicable"},
         }
 
-    candidate, resource_id = proposal
+    if not proposal.speculative:
+        raise ValueError("only explicitly speculative proposals enter this pipeline")
+    candidate = proposal.candidate
+    resource_id = proposal.resource_id
     policy_text = POLICY.replace(
         "minConfidence: 0.6", f"minConfidence: {minimum_confidence}"
     )
