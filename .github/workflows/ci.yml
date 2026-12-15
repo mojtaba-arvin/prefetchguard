@@ -365,5 +365,5 @@ jobs:
     steps:
       - name: Validate classifier and selected job results
         env:
-          CI_NEEDS_JSON: \${{ toJson(needs) }}
+          CI_NEEDS_JSON: ${{ toJson(needs) }}
         run: python scripts/validate_ci_results.py
