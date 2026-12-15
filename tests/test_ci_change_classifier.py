@@ -82,6 +82,19 @@ class ClassifyPathsTests(unittest.TestCase):
         self.assertTrue(plan["python"])
         self.assertTrue(plan["typescript"])
 
+    def test_collector_release_verifier_does_not_select_pypi_matrix(self) -> None:
+        plan = classify_paths(
+            ["scripts/release/test_published_collector_install.sh"]
+        )
+        self.assertTrue(plan["collector_published_image"])
+        self.assertTrue(plan["container_hardening"])
+        self.assertFalse(plan["python_distribution"])
+
+    def test_non_p0_release_script_does_not_select_pypi_matrix(self) -> None:
+        plan = classify_paths(["scripts/release/verify_oci_release.py"])
+        self.assertTrue(plan["python"])
+        self.assertFalse(plan["python_distribution"])
+
     def test_release_adr_documentation_runs_docs_not_package_matrix(self) -> None:
         plan = classify_paths(
             ["docs/architecture/adr/adr-013-pypi-release-authorization.md"]
