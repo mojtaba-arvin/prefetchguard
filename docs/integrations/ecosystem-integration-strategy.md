@@ -56,7 +56,7 @@ These capabilities are already present and must not be recreated as new integrat
 | Haystack Python adapter | Implemented | Optional haystack-ai==3.6.0 package; explicit pipeline component; sync/async tests; no global interception |
 | MCP TypeScript middleware | Implemented | Only explicitly marked speculative tool calls; offline package-install and middleware tests |
 | Langflow component | Implemented | Trusted server-side retriever component; only flows wired through it |
-| Langflow host integration | Synthetic host validation | Pinned Langflow 1.13.2 image/digest and synthetic API flow; not all flow paths/releases or independent deployment |
+| Langflow host integration | Synthetic host validation | Pinned Langflow 1.14.0 image/index digest `sha256:d61d923ad1bc8b6f785f228b14220ff40ade9236e5b64bbf840efe9fd2edc1db`; PR [#450](https://github.com/mojtaba-arvin/prefetchguard/pull/450), exact Docker/API acceptance [run #49317880622](https://github.com/mojtaba-arvin/prefetchguard/actions/runs/49317880622); qualifies only the pinned image and synthetic flow, not arbitrary flow paths/releases or independent deployment |
 | Collector and dashboard | Implemented optional services | Production Collector profile remains separately deferred in #364 |
 
 See the [compatibility matrix](../compatibility.md), [LangChain adapter](../../packages/adapters/python/langchain/README.md), [LlamaIndex adapter](../../packages/adapters/python/llamaindex/README.md), [Haystack adapter](../../packages/adapters/python/haystack/README.md), [MCP middleware](../../packages/adapters/typescript/mcp/README.md), and [Langflow integration](../../packages/adapters/python/langflow/README.md).
