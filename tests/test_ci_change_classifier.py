@@ -105,7 +105,7 @@ class ClassifyPathsTests(unittest.TestCase):
             "unmapped/runtime-component.xyz",
             "../outside.py",
             "/absolute/path.py",
-            "scripts/unknown-special-tool.bin",
+            "tools/unknown-special-tool.bin",
         ):
             with self.subTest(path=path):
                 self.assert_full([path], unknown=True)
