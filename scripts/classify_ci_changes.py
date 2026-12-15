@@ -78,7 +78,9 @@ def _valid_path(path: str) -> bool:
     if not isinstance(path, str) or not path or "\x00" in path or "\\" in path:
         return False
     candidate = PurePosixPath(path)
-    return not candidate.is_absolute() and all(part not in ("", ".", "..") for part in candidate.parts)
+    return not candidate.is_absolute() and all(
+        part not in ("", ".", "..") for part in candidate.parts
+    )
 
 
 def _classify_one(path: str, flags: dict[str, bool]) -> bool:
@@ -95,7 +97,9 @@ def _classify_one(path: str, flags: dict[str, bool]) -> bool:
             flags["langflow_adapter"] = True
         return True
 
-    if path.startswith(("schemas/", "fixtures/")) or path == "scripts/validate_ops_qualification_templates.py":
+    if path.startswith(("schemas/", "fixtures/")) or path == (
+        "scripts/validate_ops_qualification_templates.py"
+    ):
         flags["schema"] = True
         flags["python"] = True
         flags["typescript"] = True
@@ -112,7 +116,9 @@ def _classify_one(path: str, flags: dict[str, bool]) -> bool:
             flags["dependency_audit"] = True
         return True
 
-    if path.startswith(("packages/adapters/python/langflow/", "packages/adapters/python/langchain/")):
+    if path.startswith(
+        ("packages/adapters/python/langflow/", "packages/adapters/python/langchain/")
+    ):
         flags["langflow_adapter"] = True
         if PurePosixPath(path).name in DEPENDENCY_FILES:
             flags["dependency_audit"] = True
@@ -184,7 +190,9 @@ def _classify_one(path: str, flags: dict[str, bool]) -> bool:
         flags["python"] = True
         return True
 
-    if path in DEPENDENCY_FILES or path.endswith((".lock", ".lockb", ".toml", ".cfg", ".ini")):
+    if path in DEPENDENCY_FILES or path.endswith(
+        (".lock", ".lockb", ".toml", ".cfg", ".ini")
+    ):
         flags["dependency_audit"] = True
         if path.endswith((".json", ".yaml", ".yml")) or "package" in path:
             flags["typescript"] = True
@@ -214,7 +222,10 @@ def classify_paths(paths: Iterable[str]) -> dict[str, object]:
             "scripts/classify_ci_changes.py",
             "scripts/validate_branch_name.py",
             "scripts/validate_workflow_yaml.py",
-        } or (path.startswith("tests/") and PurePosixPath(path).name.startswith("test_ci")):
+        } or (
+            path.startswith("tests/")
+            and PurePosixPath(path).name.startswith("test_ci")
+        ):
             return _full_plan(reason="high_risk_ci_or_policy_change")
         if not _classify_one(path, flags):
             return _full_plan(unknown=True, reason="unknown_or_unsafe_path")
@@ -268,7 +279,9 @@ def parse_name_status(raw: bytes) -> list[str]:
 def changed_paths(base_sha: str, head_sha: str) -> list[str]:
     """Resolve the exact base-to-head diff; fail closed on any invalid input."""
     sha_pattern = re.compile(r"^[0-9a-f]{40}$")
-    if not sha_pattern.fullmatch(base_sha or "") or not sha_pattern.fullmatch(head_sha or ""):
+    if not sha_pattern.fullmatch(base_sha or "") or not sha_pattern.fullmatch(
+        head_sha or ""
+    ):
         raise ValueError("base/head SHA is missing or malformed")
     if base_sha == "0" * 40:
         raise ValueError("base SHA is unavailable for this event")
