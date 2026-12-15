@@ -102,11 +102,17 @@ class ClassifyPathsTests(unittest.TestCase):
         tests = classify_paths(["tests/release/test_python_publish_guard.py"])
         self.assertTrue(tests["python_distribution"])
 
-    def test_dependency_manifest_selects_audit_and_distribution(self) -> None:
+    def test_root_dependency_manifest_selects_audit_not_distribution(self) -> None:
         plan = classify_paths(["uv.lock"])
         self.assertTrue(plan["dependency_audit"])
         self.assertTrue(plan["python"])
         self.assertFalse(plan["python_distribution"])
+
+        p0_metadata = classify_paths(
+            ["packages/python/prefetchguard_core/pyproject.toml"]
+        )
+        self.assertTrue(p0_metadata["python_distribution"])
+        self.assertTrue(p0_metadata["dependency_audit"])
 
         npm = classify_paths(["packages/typescript/prefetchguard-core/package-lock.json"])
         self.assertTrue(npm["typescript"])
