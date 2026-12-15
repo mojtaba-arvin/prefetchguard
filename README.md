@@ -7,7 +7,7 @@
 
 **PrefetchGuard is an open-source governance and observability layer for explicitly speculative prefetch operations in RAG, MCP, and LLM applications.** It evaluates caller-supplied candidates against deterministic policies, controls whether the speculative operation may execute, and records privacy-filtered decision, provenance, and outcome metadata.
 
-It does **not** generate predictions, train or host models, replace your retriever/vector database, or govern mandatory work required to answer the current user request.
+It does **not** generate predictions, train or host models, replace your retriever or vector database, or govern mandatory work required to answer the current user request.
 
 - **Current Python package release:** `1.1.2`
 - **Decision/provenance contract:** `1.0.0`
