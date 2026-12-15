@@ -8,7 +8,7 @@ import unittest
 
 
 REPOSITORY_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-CLASSIFIER = REPOSITORY_ROOT / "scripts" / "classify_ci_changes.py"
+CLASSIFIER = os.path.join(REPOSITORY_ROOT, "scripts", "classify_ci_changes.py")
 UNSELECTED_FLAGS = (
     "typescript",
     "langflow_adapter",
@@ -36,7 +36,8 @@ class ClassifierCliIntegrationTests(unittest.TestCase):
                 "user.email",
                 "ci-routing-test@example.invalid",
             )
-            open(os.path.join(repository, "README.md"), "w", encoding="utf-8").write_text("baseline\n", encoding="utf-8")
+            with open(os.path.join(repository, "README.md"), "w", encoding="utf-8") as file:
+                file.write("baseline\n")
             self.git(repository, "add", "README.md")
             self.git(repository, "commit", "-m", "test: create classifier fixture")
             base_sha = self.git(repository, "rev-parse", "HEAD").stdout.strip()
@@ -44,20 +45,22 @@ class ClassifierCliIntegrationTests(unittest.TestCase):
             for changed_path in changed_paths:
                 target = os.path.join(repository, changed_path)
                 os.makedirs(os.path.dirname(target), exist_ok=True)
-                target.write_text("fixture\n", encoding="utf-8")
+                with open(target, "w", encoding="utf-8") as file:
+                    file.write("fixture\n")
 
             self.git(repository, "add", "--all")
             self.git(repository, "commit", "-m", "test: add classifier changes")
             head_sha = self.git(repository, "rev-parse", "HEAD").stdout.strip()
 
             output_file = os.path.join(repository, "github-output")
-            open(output_file, "w", encoding="utf-8").close()
+            with open(output_file, "w", encoding="utf-8"):
+                pass
             environment = os.environ.copy()
-            environment["GITHUB_OUTPUT"] = str(output_file)
+            environment["GITHUB_OUTPUT"] = output_file
             subprocess.run(
                 [
                     sys.executable,
-                    str(CLASSIFIER),
+                    CLASSIFIER,
                     "--base-sha",
                     base_sha,
                     "--head-sha",
@@ -71,10 +74,11 @@ class ClassifierCliIntegrationTests(unittest.TestCase):
             )
 
             outputs: dict[str, str] = {}
-            for line in open(output_file, encoding="utf-8").read().splitlines():
-                key, separator, value = line.partition("=")
-                self.assertTrue(separator, f"invalid GitHub output line: {line!r}")
-                outputs[key] = value
+            with open(output_file, encoding="utf-8") as file:
+                for line in file:
+                    key, separator, value = line.rstrip("\n").partition("=")
+                    self.assertTrue(separator, f"invalid GitHub output line: {line!r}")
+                    outputs[key] = value
             return outputs
 
     @staticmethod
