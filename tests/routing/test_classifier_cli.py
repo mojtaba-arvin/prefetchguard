@@ -1,16 +1,14 @@
 """Integration tests for the CI changed-path classifier CLI."""
 
-from __future__ import annotations
-
-import os
-import subprocess
-import sys
-import tempfile
 import unittest
 
 
-REPOSITORY_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-CLASSIFIER = os.path.join(REPOSITORY_ROOT, "scripts", "classify_ci_changes.py")
+REPOSITORY_ROOT = __import__("os").path.dirname(
+    __import__("os").path.dirname(
+        __import__("os").path.dirname(__import__("os").path.abspath(__file__))
+    )
+)
+CLASSIFIER = __import__("os").path.join(REPOSITORY_ROOT, "scripts", "classify_ci_changes.py")
 UNSELECTED_FLAGS = (
     "typescript",
     "langflow_adapter",
@@ -28,6 +26,11 @@ UNSELECTED_FLAGS = (
 
 class ClassifierCliIntegrationTests(unittest.TestCase):
     def classify(self, changed_paths: tuple[str, ...]) -> dict[str, str]:
+        import os
+        import subprocess
+        import sys
+        import tempfile
+
         with tempfile.TemporaryDirectory() as temporary_directory:
             repository = temporary_directory
             self.git(repository, "init", "-q")
@@ -84,7 +87,9 @@ class ClassifierCliIntegrationTests(unittest.TestCase):
             return outputs
 
     @staticmethod
-    def git(repository: str, *arguments: str) -> subprocess.CompletedProcess[str]:
+    def git(repository: str, *arguments: str):
+        import subprocess
+
         return subprocess.run(
             ["git", *arguments],
             cwd=repository,
