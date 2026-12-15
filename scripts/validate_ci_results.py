@@ -81,6 +81,8 @@ def validate_ci_results(needs: dict[str, Any]) -> None:
     unknown = _boolean(outputs.get("unknown"), "classifier output unknown")
     if unknown and not full_validation:
         raise ValueError("unknown changes must select full validation")
+    if not any(selected.values()):
+        raise ValueError("classifier selected no validation dimension")
     if full_validation and not all(selected.values()):
         raise ValueError("full validation must select every validation dimension")
 
