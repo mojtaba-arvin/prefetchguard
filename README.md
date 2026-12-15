@@ -1,6 +1,5 @@
 # PrefetchGuard
 
-[![PyPI: prefetchguard-core](https://img.shields.io/pypi/v/prefetchguard-core)](https://pypi.org/project/prefetchguard-core/)
 [![PyPI: prefetchguard-policy](https://img.shields.io/pypi/v/prefetchguard-policy)](https://pypi.org/project/prefetchguard-policy/)
 [![Release](https://img.shields.io/github/v/release/mojtaba-arvin/prefetchguard)](https://github.com/mojtaba-arvin/prefetchguard/releases)
 [![License: MIT](https://img.shields.io/github/license/mojtaba-arvin/prefetchguard)](LICENSE)
@@ -51,9 +50,11 @@ Missing or invalid facts, malformed policy, evaluator failures, and timeouts mus
 
 The producer must pass an explicit speculative marker, stable candidate ID, candidate type, bounded resource metadata, and provenance to the integration. Do not treat an ordinary model-generated tool call, parallel call, retry, workflow plan, or normal user-request retrieval as predictive prefetch.
 
-**Are we integrated with a predictor out of the box? No.** The current integrations provide policy evaluation and enforcement points in frameworks; they do not supply a prediction model or connect to a native predictive-prefetch engine. The repository's ecosystem research has not identified a supported native candidate producer in the reviewed frameworks. Vincio was documented as a possible future technical candidate for review, not as an implemented or deployed PrefetchGuard integration.
+**Do we ship an external trained predictor? No.** PrefetchGuard remains the governance and enforcement layer; it does not train or host a prediction model. The repository now includes a runnable end-to-end integration with a concrete, deterministic application-owned candidate producer: a transition-table producer generates a next-resource candidate, PrefetchGuard evaluates it before speculative retrieval, and the example attaches the observed outcome and measures whether the prefetch was later used.
 
-This separation is intentional: applications can keep their existing predictor and retrieval stack while using PrefetchGuard to govern only the explicitly speculative branch.
+Run the complete [candidate producer to usefulness example](docs/integrations/candidate-producer-end-to-end.md). It covers allow/hit, allow/unused, and deny-with-primary-retrieval-continuity with automated tests. Replace the example producer with an application's existing predictor or business logic when integrating a real production signal source.
+
+Vincio remains documented as a technically interesting external candidate, not as a shipped or deployed PrefetchGuard connector. The example above is a real, executable integration seam, but it is not a production deployment or a claim of integration with Vincio.
 
 ## Integrations and what is actually supported
 
@@ -175,6 +176,7 @@ These services are not prerequisites for local policy evaluation or adapter use.
 ### Adoption and integrations
 
 - [Getting started](docs/getting-started.md) — install, create records, evaluate policy, and choose an integration.
+- [Candidate producer to usefulness](docs/integrations/candidate-producer-end-to-end.md) — runnable producer, policy gate, speculative and primary retrieval, outcomes, and usefulness measurement.
 - [Product boundaries](docs/product/product-boundaries.md) — intended users, capabilities, and non-goals.
 - [Compatibility matrix](docs/compatibility.md) — tested dependency and host versions.
 - [Integration strategy](docs/integrations/ecosystem-integration-strategy.md) — supported integration boundaries and ecosystem decisions.
