@@ -35,6 +35,10 @@ on:
       - "scripts/classify_ci_changes.py"
       - "tests/test_ci_change_classifier.py"
 
+concurrency:
+  group: python-distribution-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
