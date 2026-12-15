@@ -58,3 +58,16 @@ PR validation does not publish artifacts. GHCR/PyPI publication remains on its e
 ## Evidence required for completion
 
 For each representative scenario, retain the exact PR head SHA, event, changed paths, classifier output, selected/skipped job names and reasons, workflow run links/conclusions, queue time, critical-path duration, total runner-minutes, and started job count. Compare like-for-like events and runner/cache conditions. If a comparable baseline/optimized pair is unavailable, state that latency improvement is unmeasured.
+
+## Observed baseline and high-risk evidence
+
+| Scenario | Pull request | Actions run | Job records | Started jobs | Result |
+|---|---:|---|---:|---:|---|
+| Pre-optimization docs-only baseline | [#469](https://github.com/mojtaba-arvin/prefetchguard/pull/469) | [CI #49457053107](https://github.com/mojtaba-arvin/prefetchguard/actions/runs/49457053107) | 16 | 15 | All completed successfully; one unrelated Langflow Docker job was skipped. |
+| Pre-optimization docs-only baseline | [#469](https://github.com/mojtaba-arvin/prefetchguard/pull/469) | [Python Distribution #49457053187](https://github.com/mojtaba-arvin/prefetchguard/actions/runs/49457053187) | 9 | 9 | Adversarial guard and all eight Python/package matrix jobs completed successfully. |
+| High-risk CI-policy change | [#471](https://github.com/mojtaba-arvin/prefetchguard/pull/471) | [CI #49460521603](https://github.com/mojtaba-arvin/prefetchguard/actions/runs/49460521603) | 17 | 17 | Full validation, including the stable aggregate gate, completed successfully. |
+| High-risk CI-policy change | [#471](https://github.com/mojtaba-arvin/prefetchguard/pull/471) | [Python Distribution #49460521504](https://github.com/mojtaba-arvin/prefetchguard/actions/runs/49460521504) | 10 | 10 | Classifier, adversarial release guard, and all eight Python/package matrix jobs completed successfully. |
+
+The pre-optimization docs-only baseline therefore started 24 CI/distribution jobs (15 + 9), before counting the two always-on branch/commit policy jobs. The high-risk implementation PR intentionally selected the full validation matrix. The post-change docs-only, source-only, and mixed exact-head runs are tracked by [issue #470](https://github.com/mojtaba-arvin/prefetchguard/issues/470) and will be added here before that issue is closed.
+
+Queue time, critical-path duration, and total runner-minutes are not reported here because the available run/job records did not expose comparable measurements. Job-start counts are the measured cost proxy; latency improvement remains unmeasured.
