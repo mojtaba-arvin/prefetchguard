@@ -21,8 +21,15 @@ class PythonDistributionsWorkflowContractTests(unittest.TestCase):
         self.assertEqual(
             self.workflow.count('      - "packages/python/prefetchguard_policy/**"'), 2
         )
-        self.assertEqual(self.workflow.count('      - "scripts/release/**"'), 2)
-        self.assertEqual(self.workflow.count('      - "tests/release/**"'), 2)
+        for path in (
+            "scripts/release/python_publish_guard.py",
+            "tests/release/test_python_publish_guard.py",
+            "scripts/release/verify_existing_pypi_publication.py",
+            "tests/release/test_verify_existing_pypi_publication.py",
+            "tests/release/test_publish_workflow_contract.py",
+            "tests/release/test_python_distributions_workflow_contract.py",
+        ):
+            self.assertEqual(self.workflow.count(f'      - "{path}"'), 2, path)
         self.assertEqual(
             self.workflow.count('      - "scripts/classify_ci_changes.py"'), 2
         )
