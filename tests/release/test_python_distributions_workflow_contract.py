@@ -15,23 +15,43 @@ class PythonDistributionsWorkflowContractTests(unittest.TestCase):
         cls.workflow = WORKFLOW.read_text(encoding="utf-8")
 
     def test_pull_request_and_push_paths_cover_the_same_release_inputs(self) -> None:
-        self.assertEqual(self.workflow.count('      - "packages/python/prefetchguard_core/**"'), 2)
-        self.assertEqual(self.workflow.count('      - "packages/python/prefetchguard_policy/**"'), 2)
+        self.assertEqual(
+            self.workflow.count('      - "packages/python/prefetchguard_core/**"'), 2
+        )
+        self.assertEqual(
+            self.workflow.count('      - "packages/python/prefetchguard_policy/**"'), 2
+        )
         self.assertEqual(self.workflow.count('      - "scripts/release/**"'), 2)
         self.assertEqual(self.workflow.count('      - "tests/release/**"'), 2)
-        self.assertEqual(self.workflow.count('      - "scripts/classify_ci_changes.py"'), 2)
-        self.assertEqual(self.workflow.count('      - "tests/test_ci_change_classifier.py"'), 2)
+        self.assertEqual(
+            self.workflow.count('      - "scripts/classify_ci_changes.py"'), 2
+        )
+        self.assertEqual(
+            self.workflow.count('      - "tests/test_ci_change_classifier.py"'), 2
+        )
 
-    def test_generic_architecture_register_and_readiness_docs_do_not_start_distribution_workflow(self) -> None:
+    def test_generic_architecture_and_readiness_docs_do_not_trigger_workflow(self) -> None:
         self.assertNotIn("docs/architecture/architecture-decisions.md", self.workflow)
         self.assertNotIn("docs/release/readiness.md", self.workflow)
-        self.assertIn("docs/architecture/adr/adr-012-pypi-python-distribution.md", self.workflow)
-        self.assertIn("docs/architecture/adr/adr-013-pypi-release-authorization.md", self.workflow)
+        self.assertIn(
+            "docs/architecture/adr/adr-012-pypi-python-distribution.md",
+            self.workflow,
+        )
+        self.assertIn(
+            "docs/architecture/adr/adr-013-pypi-release-authorization.md",
+            self.workflow,
+        )
 
     def test_classifier_uses_exact_event_shas_and_full_history(self) -> None:
         self.assertIn("fetch-depth: 0", self.workflow)
-        self.assertIn("github.event.pull_request.base.sha || github.event.before", self.workflow)
-        self.assertIn("github.event.pull_request.head.sha || github.sha", self.workflow)
+        self.assertIn(
+            "github.event.pull_request.base.sha || github.event.before",
+            self.workflow,
+        )
+        self.assertIn(
+            "github.event.pull_request.head.sha || github.sha",
+            self.workflow,
+        )
         self.assertIn("python scripts/classify_ci_changes.py", self.workflow)
 
     def test_adversarial_guard_always_checks_classifier_output(self) -> None:
