@@ -1,6 +1,6 @@
 """Integration tests for the CI changed-path classifier CLI."""
 
-import unittest
+import unittest  # noqa: I001
 
 
 REPOSITORY_ROOT = "/".join(__file__.split("/")[:-3])
