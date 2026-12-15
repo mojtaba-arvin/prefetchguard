@@ -25,7 +25,7 @@ This matrix is the policy contract for path-selective GitHub Actions validation.
 | container_hardening | container-hardening | Collector service, Dockerfiles, Compose, deployment and security-container inputs |
 | collector_published_image | collector-published-image | Published-image install verifier or explicit prebuilt Collector deployment inputs; not ordinary docs/source changes |
 | dependency_audit | dependency-audit | Python/Node dependency manifests and lockfiles |
-| python_distribution | Python Distribution Qualification workflow | P0 core/policy package, release-verifier, distribution test, and publication-contract changes |
+| python_distribution | Python Distribution Qualification workflow | P0 core/policy package, release verifier/tests, workflow/classifier, and publication-contract changes |
 
 Lint, security, classifier, and stable required aggregation are not path-skipped. Branch naming and commit-message policy remain independent always-on PR workflows.
 
@@ -53,7 +53,7 @@ Lint, security, classifier, and stable required aggregation are not path-skipped
 
 ## Artifact boundary
 
-PR validation does not publish artifacts. GHCR/PyPI publication remains on its existing protected release/default-branch path. A changed workflow is self-validated as CI code; it does not automatically publish a new image or package unless it changes the artifact's build inputs and the release process explicitly selects that producer.
+PR validation does not publish artifacts. GHCR/PyPI publication remains on its existing protected release/default-branch path. The Python Distribution Qualification workflow has a narrower trigger set: P0 core/policy, release scripts/tests, its own workflow, publish workflow, classifier/tests, and the two canonical P0/authorization ADRs. The adversarial release-guard tests still run for those ADR edits, but the Python 3.10–3.13 artifact matrix is skipped unless the classifier selects python_distribution. Generic architecture-register, release-readiness, and operational-roadmap documentation do not start that workflow. A changed workflow is self-validated as CI code; it does not automatically publish a new image or package unless it changes the artifact's build inputs and the release process explicitly selects that producer.
 
 ## Evidence required for completion
 
