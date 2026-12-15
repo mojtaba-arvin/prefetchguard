@@ -233,6 +233,7 @@ def classify_paths(paths: Iterable[str]) -> dict[str, object]:
                 "scripts/validate_workflow_yaml.py",
                 "scripts/check_doc_links.py",
                 "scripts/validate_ops_qualification_templates.py",
+                "scripts/validate_ci_results.py",
             }
             or (
                 path.startswith("tests/")
