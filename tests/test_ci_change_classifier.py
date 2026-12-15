@@ -108,9 +108,7 @@ class ClassifyPathsTests(unittest.TestCase):
         self.assertTrue(plan["python"])
         self.assertFalse(plan["python_distribution"])
 
-        p0_metadata = classify_paths(
-            ["packages/python/prefetchguard_core/pyproject.toml"]
-        )
+        p0_metadata = classify_paths(["packages/python/prefetchguard_core/pyproject.toml"])
         self.assertTrue(p0_metadata["python_distribution"])
         self.assertTrue(p0_metadata["dependency_audit"])
 
