@@ -1,7 +1,5 @@
 """Integration tests for the CI changed-path classifier CLI."""
 
-from __future__ import annotations
-
 from pathlib import Path
 import os
 import subprocess
