@@ -1,6 +1,7 @@
 """Integration tests for the CI changed-path classifier CLI."""
 
 from __future__ import annotations
+
 import unittest
 
 
