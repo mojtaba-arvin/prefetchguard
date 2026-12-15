@@ -33,7 +33,7 @@ The shim imports the reviewed component from the installed package; do not copy 
 LANGFLOW_COMPONENTS_PATH=/app/prefetchguard_components
 ```
 
-The shim subclasses the installed package component so Langflow resolves the trusted class from the server-owned loader module. This loader path is validated in CI against the pinned Langflow 1.13.2 base-image digest `sha256:3c08da866809d5d9f3b6825b8aec67b5b7b6011764d2677102587fc859793f5c` in PR #334. Other releases and image digests require their own pinned integration run.
+The shim subclasses the installed package component so Langflow resolves the trusted class from the server-owned loader module. The current repository-owned Docker/API qualification uses Langflow 1.14.0, pinned to base-image index digest `sha256:d61d923ad1bc8b6f785f228b14220ff40ade9236e5b64bbf840efe9fd2edc1db`; the exact-head acceptance passed in [PR #450](https://github.com/mojtaba-arvin/prefetchguard/pull/450) ([run #49317880622](https://github.com/mojtaba-arvin/prefetchguard/actions/runs/49317880622)). The earlier Langflow 1.13.2 loader-path qualification in [PR #334](https://github.com/mojtaba-arvin/prefetchguard/pull/334) is historical evidence, not the current pinned host. Other releases and image digests require their own pinned integration run.
 
 Keep arbitrary flow-stored custom code disabled and retain administrator-only custom component authoring. Do not enable public custom components or execute untrusted flow exports. A server-installed reviewed component is the only supported registration path for this integration. The tested host security settings are:
 
@@ -92,8 +92,8 @@ rules:
 - The component does not log query text, document content, embeddings, metadata, credentials, or retriever results.
 - Returned documents are passed to Langflow as output data because they are the retrieval result; downstream flow nodes remain responsible for their own data handling.
 - Unit tests use synthetic values and an independent retriever invocation counter.
-- The pinned Langflow 1.13.2 Docker flow/API integration is implemented and merged in [#334](https://github.com/mojtaba-arvin/prefetchguard/pull/334). It validates the exact server-installed component path, API flow execution, guarded invocation matrix, tweak refusal, and bypass sentinel for the tested synthetic flow only. It does not prove all retrieval paths in arbitrary flows or other Langflow versions.
-- Live deployment qualification remains separate under [#193](https://github.com/mojtaba-arvin/prefetchguard/issues/193), after operator opt-in [#130](https://github.com/mojtaba-arvin/prefetchguard/issues/130) and authorized environment inventory [#131](https://github.com/mojtaba-arvin/prefetchguard/issues/131).
+- The current pinned Langflow 1.14.0 Docker/API integration is implemented and merged in [#450](https://github.com/mojtaba-arvin/prefetchguard/pull/450) (exact-head run [#49317880622](https://github.com/mojtaba-arvin/prefetchguard/actions/runs/49317880622)). It validates the exact server-installed component path, authenticated API flow execution, guarded invocation matrix, tweak refusal, and bypass sentinel for the tested synthetic flow only. It does not prove all retrieval paths in arbitrary flows, every Langflow release, an independent operator deployment, or production readiness. The earlier 1.13.2 qualification is retained in [#334](https://github.com/mojtaba-arvin/prefetchguard/pull/334) as historical evidence.
+- This synthetic repository-owned acceptance is sufficient for OSS engineering validation and does not require an external operator or live pilot. A separately requested external deployment is outside OSS delivery scope and requires authorization from that environment's owner; it is not a product or release gate.
 
 ## Tests
 
