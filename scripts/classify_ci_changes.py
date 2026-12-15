@@ -12,7 +12,6 @@ import json
 import os
 import re
 import subprocess
-import sys
 from pathlib import PurePosixPath
 from typing import Iterable
 
@@ -218,11 +217,16 @@ def classify_paths(paths: Iterable[str]) -> dict[str, object]:
     for path in items:
         if not _valid_path(path):
             return _full_plan(unknown=True, reason="unknown_or_unsafe_path")
-        if path == "AGENTS.md" or path.startswith(FULL_VALIDATION_PREFIXES) or path in {
+        if (
+            path == "AGENTS.md"
+            or path.startswith(FULL_VALIDATION_PREFIXES)
+            or path.startswith("scripts/ci/")
+            or path in {
             "scripts/classify_ci_changes.py",
             "scripts/validate_branch_name.py",
-            "scripts/validate_workflow_yaml.py",
-        } or (
+                "scripts/validate_workflow_yaml.py",
+            }
+            or (
             path.startswith("tests/")
             and PurePosixPath(path).name.startswith("test_ci")
         ):
@@ -315,7 +319,8 @@ def main() -> int:
     if args.output:
         with open(args.output, "a", encoding="utf-8") as output:
             for name, value in plan.items():
-                output.write(f"{name}={str(value).lower() if isinstance(value, bool) else value}\n")
+                rendered = str(value).lower() if isinstance(value, bool) else value
+                output.write(f"{name}={rendered}\n")
     return 0
 
 
