@@ -134,11 +134,13 @@ class CiResultsGateTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "did not skip"):
             validate_ci_results(needs)
 
-    def test_langflow_docker_job_is_required_for_selected_langflow_changes(self) -> None:
+    def test_selected_langflow_changes_require_docker_acceptance(self) -> None:
         plan = classify_paths(["packages/adapters/python/langflow/adapter.py"])
         needs = make_needs(plan)
         needs["langflow-docker-integration"]["result"] = "skipped"
-        with self.assertRaisesRegex(ValueError, "langflow-docker-integration did not succeed"):
+        with self.assertRaisesRegex(
+            ValueError, "langflow-docker-integration did not succeed"
+        ):
             validate_ci_results(needs)
 
     def test_unselected_langflow_docker_job_must_skip(self) -> None:
