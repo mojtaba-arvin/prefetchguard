@@ -82,6 +82,21 @@ class ClassifyPathsTests(unittest.TestCase):
         self.assertTrue(plan["python"])
         self.assertTrue(plan["typescript"])
 
+    def test_release_adr_documentation_runs_docs_not_package_matrix(self) -> None:
+        plan = classify_paths(
+            ["docs/architecture/adr/adr-013-pypi-release-authorization.md"]
+        )
+        self.assertTrue(plan["docs"])
+        self.assertFalse(plan["python_distribution"])
+        self.assertFalse(plan["full_validation"])
+
+    def test_p0_release_code_and_release_tests_select_distribution_matrix(self) -> None:
+        code = classify_paths(["scripts/release/python_publish_guard.py"])
+        self.assertTrue(code["python_distribution"])
+
+        tests = classify_paths(["tests/release/test_python_publish_guard.py"])
+        self.assertTrue(tests["python_distribution"])
+
     def test_dependency_manifest_selects_audit_and_distribution(self) -> None:
         plan = classify_paths(["uv.lock"])
         self.assertTrue(plan["dependency_audit"])
