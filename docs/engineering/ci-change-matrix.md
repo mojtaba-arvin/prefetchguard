@@ -72,3 +72,8 @@ For each representative scenario, retain the exact PR head SHA, event, changed p
 The pre-optimization docs-only baseline started 24 CI/distribution jobs (15 + 9). The post-change docs-only PR started 7 CI jobs and no distribution workflow: 17 fewer CI/distribution jobs, a 70.8% reduction; the two branch/commit policy checks remained on and are excluded from this comparison. The high-risk implementation PR intentionally selected the full validation matrix. Exact-head source-only and mixed-routing evidence remains tracked by [issue #470](https://github.com/mojtaba-arvin/prefetchguard/issues/470) and will be added before that issue is closed.
 
 Queue time, critical-path duration, and total runner-minutes are not reported here because the available run/job records did not expose comparable measurements. Job-start counts are the measured cost proxy; latency improvement remains unmeasured.
+
+
+## Source-only and mixed-routing integration evidence
+
+The classifier CLI integration tests exercise a source-only change (`tests/routing/probe.py`) and a mixed Python-plus-documentation change (`tests/routing/probe.py` with `docs/engineering/ci-change-matrix.md`) against temporary Git repositories. They assert the selected `python`/`docs` dimensions and verify that unrelated adapter, schema, container, dependency, published-image, distribution, and full-validation dimensions remain unselected. The CI workflow must also run these tests on the pull request head; the pull request itself includes both a Python test change and this documentation change so the live classifier selects both `python` and `docs`.
