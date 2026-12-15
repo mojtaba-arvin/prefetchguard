@@ -1,0 +1,60 @@
+# CI change-to-validation matrix
+
+This matrix is the policy contract for path-selective GitHub Actions validation. The classifier is deliberately conservative: an unknown path, incomplete diff, malformed rename, or unavailable base/head selects full validation. A docs-only selection is valid only when every changed path is positively recognized as documentation.
+
+## Stable always-on PR controls
+
+- Branch Naming and PR Commit Message Policy workflows remain active for every PR.
+- CI lint and secret scanning remain active for every PR.
+- The changed-path classifier runs for every PR and default-branch push.
+- The required aggregate check remains stable and must fail if classification fails, a selected job fails/cancels, or a required result is missing.
+- The aggregate check distinguishes an intentional classifier-selected skip from an unexpected skip. It does not convert an unknown output into a skip.
+- Workflow, classifier, policy, action-pin, and aggregate-gate changes select the full applicable validation matrix.
+
+## Validation dimensions
+
+| Classifier output | Existing validation job / workflow | Selection rule |
+|---|---|---|
+| docs | docs | docs/** and explicitly recognized root documentation files |
+| python | python | Python SDKs, tests, scripts, Collector, and benchmark code |
+| typescript | typescript | TypeScript core and TypeScript adapters; also canonical schemas/fixtures |
+| langflow_adapter | langflow-adapter; langflow-docker-integration where host inputs change | Langflow/related LangChain adapter, shared core/policy, pinned deployment and acceptance inputs |
+| llamaindex_adapter | llamaindex-adapter | LlamaIndex adapter and shared core/policy |
+| haystack_adapter | haystack-adapter | Haystack adapter and shared core/policy; package-presence detection remains fail-closed |
+| schema | schema | Canonical schemas, fixtures, and their validators |
+| container_hardening | container-hardening | Collector service, Dockerfiles, Compose, deployment and security-container inputs |
+| collector_published_image | collector-published-image | Published-image install verifier or explicit prebuilt Collector deployment inputs; not ordinary docs/source changes |
+| dependency_audit | dependency-audit | Python/Node dependency manifests and lockfiles |
+| python_distribution | Python Distribution Qualification workflow | P0 core/policy package, release-verifier, distribution test, and publication-contract changes |
+
+Lint, security, classifier, and stable required aggregation are not path-skipped. Branch naming and commit-message policy remain independent always-on PR workflows.
+
+## Scenario selection
+
+| Change class | Expected validation |
+|---|---|
+| Docs-only | docs plus always-on controls; no Python, TypeScript, adapter, container, published-image, dependency-audit, or distribution suites |
+| Python core/policy | Python, P0 distribution, and shared-core adapter contract suites |
+| Other Python SDK package | Python suite; dependency audit/distribution only when package metadata or release inputs change |
+| Langflow/related LangChain adapter | Langflow adapter contract suite |
+| LlamaIndex adapter | LlamaIndex adapter contract suite |
+| Haystack adapter | Haystack package detection and adapter contract suite |
+| TypeScript core/adapter | TypeScript compile/build |
+| Collector service | Python suite and container hardening |
+| Docker/Compose/deployment | Container hardening; add the specific adapter or published-image check only when its inputs change |
+| Schema/fixture | Python, TypeScript, and schema validation |
+| Python dependency/lockfile | Python, dependency audit, and P0 distribution qualification when P0 build inputs are affected |
+| Node dependency/lockfile | TypeScript and dependency audit |
+| Release verifier / P0 packaging | Python Distribution Qualification; published Collector image check only when its own consumer verifier or prebuilt image inputs change |
+| Workflow, classifier, action pin, policy, or aggregate-gate change | Full applicable validation and classifier/gate contract tests |
+| Mixed changes | Union of every applicable validation dimension |
+| Rename/delete | Classify both old and new paths; if either is unknown, full validation |
+| Unknown path, missing base SHA, failed diff, malformed output, or empty/unavailable diff | Full validation; never a low-cost skip |
+
+## Artifact boundary
+
+PR validation does not publish artifacts. GHCR/PyPI publication remains on its existing protected release/default-branch path. A changed workflow is self-validated as CI code; it does not automatically publish a new image or package unless it changes the artifact's build inputs and the release process explicitly selects that producer.
+
+## Evidence required for completion
+
+For each representative scenario, retain the exact PR head SHA, event, changed paths, classifier output, selected/skipped job names and reasons, workflow run links/conclusions, queue time, critical-path duration, total runner-minutes, and started job count. Compare like-for-like events and runner/cache conditions. If a comparable baseline/optimized pair is unavailable, state that latency improvement is unmeasured.
