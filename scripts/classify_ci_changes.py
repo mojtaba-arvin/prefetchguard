@@ -226,8 +226,7 @@ def classify_paths(paths: Iterable[str]) -> dict[str, object]:
             path == "AGENTS.md"
             or path.startswith(FULL_VALIDATION_PREFIXES)
             or path.startswith("scripts/ci/")
-            or path
-            in {
+            or path in {
                 "scripts/classify_ci_changes.py",
                 "scripts/validate_branch_name.py",
                 "scripts/validate_workflow_yaml.py",
