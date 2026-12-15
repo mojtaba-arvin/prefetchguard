@@ -6,10 +6,10 @@ import sys
 import tempfile
 import unittest
 
-from pathlib import Path
+import pathlib
 
 
-REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
+REPOSITORY_ROOT = pathlib.Path(__file__).resolve().parents[2]
 CLASSIFIER = REPOSITORY_ROOT / "scripts" / "classify_ci_changes.py"
 UNSELECTED_FLAGS = (
     "typescript",
@@ -29,7 +29,7 @@ UNSELECTED_FLAGS = (
 class ClassifierCliIntegrationTests(unittest.TestCase):
     def classify(self, changed_paths: tuple[str, ...]) -> dict[str, str]:
         with tempfile.TemporaryDirectory() as temporary_directory:
-            repository = Path(temporary_directory)
+            repository = pathlib.Path(temporary_directory)
             self.git(repository, "init", "-q")
             self.git(repository, "config", "user.name", "CI Routing Test")
             self.git(
@@ -80,7 +80,7 @@ class ClassifierCliIntegrationTests(unittest.TestCase):
             return outputs
 
     @staticmethod
-    def git(repository: Path, *arguments: str) -> subprocess.CompletedProcess[str]:
+    def git(repository: pathlib.Path, *arguments: str) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
             ["git", *arguments],
             cwd=repository,
