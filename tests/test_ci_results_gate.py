@@ -19,10 +19,7 @@ def make_needs(
     haystack_present: bool = True,
     langflow_relevant: bool | None = None,
 ) -> dict[str, object]:
-    outputs = {
-        name: str(bool(plan[name])).lower()
-        for name in PLAN_FLAGS
-    }
+    outputs = {name: str(bool(plan[name])).lower() for name in PLAN_FLAGS}
     outputs["full_validation"] = str(bool(plan["full_validation"])).lower()
     outputs["unknown"] = str(bool(plan["unknown"])).lower()
     needs: dict[str, object] = {
@@ -34,9 +31,7 @@ def make_needs(
             job_outputs["present"] = str(haystack_present).lower()
         if name == "langflow-paths":
             relevant = (
-                bool(plan["langflow_adapter"])
-                if langflow_relevant is None
-                else langflow_relevant
+                bool(plan["langflow_adapter"]) if langflow_relevant is None else langflow_relevant
             )
             job_outputs["relevant"] = str(relevant).lower()
         needs[name] = {"result": "success", "outputs": job_outputs}
@@ -52,9 +47,7 @@ def make_needs(
         "outputs": {},
     }
     langflow_selected = bool(plan["langflow_adapter"]) and (
-        bool(plan["langflow_adapter"])
-        if langflow_relevant is None
-        else langflow_relevant
+        bool(plan["langflow_adapter"]) if langflow_relevant is None else langflow_relevant
     )
     needs["langflow-docker-integration"] = {
         "result": "success" if langflow_selected else "skipped",
@@ -147,9 +140,7 @@ class CiResultsGateTests(unittest.TestCase):
         plan = classify_paths(["packages/adapters/python/langflow/adapter.py"])
         needs = make_needs(plan)
         needs["langflow-docker-integration"]["result"] = "skipped"
-        with self.assertRaisesRegex(
-            ValueError, "langflow-docker-integration did not succeed"
-        ):
+        with self.assertRaisesRegex(ValueError, "langflow-docker-integration did not succeed"):
             validate_ci_results(needs)
 
     def test_unselected_langflow_docker_job_must_skip(self) -> None:
