@@ -98,6 +98,13 @@ class CiResultsGateTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "always-on job security"):
             validate_ci_results(needs)
 
+    def test_missing_path_filter_output_fails_gate(self) -> None:
+        plan = classify_paths(["docs/operations/operational-readiness-roadmap.md"])
+        needs = make_needs(plan)
+        needs["haystack-paths"]["outputs"] = None
+        with self.assertRaisesRegex(ValueError, "missing outputs for job haystack-paths"):
+            validate_ci_results(needs)
+
     def test_missing_selected_job_result_fails_gate(self) -> None:
         plan = classify_paths(["docs/operations/operational-readiness-roadmap.md"])
         needs = make_needs(plan)
