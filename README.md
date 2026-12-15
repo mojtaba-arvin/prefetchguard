@@ -14,6 +14,14 @@ It does **not** generate predictions, train or host models, replace your retriev
 - **Python:** 3.10+
 - **Primary product entry point:** framework-neutral Python SDK and policy evaluator; optional framework adapters and services
 
+## How it works
+
+The animation below walks through the candidate → policy decision → enforcement → evidence flow.
+
+![PrefetchGuard — how it works](docs/assets/prefetchguard-how-it-works.gif)
+
+*Animation source: `mojtaba-arvin/commands/netlify-exported/prefetchguard-gif/prefetchguard-how-it-works-1200x675-light.gif`.*
+
 ## What problem does it solve?
 
 Predictive prefetching tries to prepare data or resources before an application explicitly needs them. A predictor might anticipate which document, retrieval query, tool result, or other resource an application is likely to need next.
