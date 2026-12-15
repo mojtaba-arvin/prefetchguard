@@ -86,7 +86,7 @@ def _classify_one(path: str, flags: dict[str, bool]) -> bool:
     if not _valid_path(path):
         return False
 
-    if path.startswith("docs/") or path in ROOT_DOCS or path.endswith(".md"):
+    if path.startswith("docs/") or path in ROOT_DOCS:
         flags["docs"] = True
         if path in {
             "docs/compatibility.md",
@@ -103,25 +103,35 @@ def _classify_one(path: str, flags: dict[str, bool]) -> bool:
 
     if path.startswith("packages/python/"):
         flags["python"] = True
-        flags["python_distribution"] = True
         if path.startswith((CORE_PYTHON, CORE_POLICY)):
+            flags["python_distribution"] = True
             flags["langflow_adapter"] = True
             flags["llamaindex_adapter"] = True
             flags["haystack_adapter"] = True
+        if PurePosixPath(path).name in DEPENDENCY_FILES:
+            flags["dependency_audit"] = True
         return True
 
     if path.startswith(("packages/adapters/python/langflow/", "packages/adapters/python/langchain/")):
         flags["langflow_adapter"] = True
+        if PurePosixPath(path).name in DEPENDENCY_FILES:
+            flags["dependency_audit"] = True
         return True
     if path.startswith("packages/adapters/python/llamaindex/"):
         flags["llamaindex_adapter"] = True
+        if PurePosixPath(path).name in DEPENDENCY_FILES:
+            flags["dependency_audit"] = True
         return True
     if path.startswith("packages/adapters/python/haystack/"):
         flags["haystack_adapter"] = True
+        if PurePosixPath(path).name in DEPENDENCY_FILES:
+            flags["dependency_audit"] = True
         return True
 
     if path.startswith(("packages/typescript/", "packages/adapters/typescript/")):
         flags["typescript"] = True
+        if PurePosixPath(path).name in DEPENDENCY_FILES:
+            flags["dependency_audit"] = True
         return True
 
     if path.startswith("tests/"):
@@ -158,9 +168,12 @@ def _classify_one(path: str, flags: dict[str, bool]) -> bool:
             flags["collector_published_image"] = True
         return True
 
+    if path == "scripts/release/test_published_collector_install.sh":
+        flags["collector_published_image"] = True
+        flags["container_hardening"] = True
+        return True
     if path.startswith("scripts/release/"):
         flags["python_distribution"] = True
-        flags["collector_published_image"] = True
         flags["python"] = True
         return True
     if path.startswith("scripts/security/"):
@@ -238,13 +251,13 @@ def parse_name_status(raw: bytes) -> list[str]:
             raise ValueError("empty diff status")
         kind = status[0]
         if kind in {"R", "C"}:
-            if index + 1 >= len(fields):
-                raise ValueError("rename/copy diff is missing a path")
+            if not re.fullmatch(r"[RC][0-9]{1,3}", status) or index + 1 >= len(fields):
+                raise ValueError("rename/copy diff is malformed or missing a path")
             paths.extend((fields[index], fields[index + 1]))
             index += 2
         elif kind in {"A", "D", "M", "T", "U", "X", "B"}:
-            if index >= len(fields):
-                raise ValueError("diff status is missing a path")
+            if status != kind or index >= len(fields):
+                raise ValueError("diff status is malformed or missing a path")
             paths.append(fields[index])
             index += 1
         else:
