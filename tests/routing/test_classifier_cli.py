@@ -9,7 +9,7 @@ import unittest
 import pathlib
 
 
-REPOSITORY_ROOT = pathlib.Path(__file__).resolve().parents[2]
+REPOSITORY_ROOT = pathlib.pathlib.Path(__file__).resolve().parents[2]
 CLASSIFIER = REPOSITORY_ROOT / "scripts" / "classify_ci_changes.py"
 UNSELECTED_FLAGS = (
     "typescript",
