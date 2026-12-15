@@ -362,6 +362,7 @@ jobs:
     needs: [classify-changes, lint, python, langflow-adapter, llamaindex-adapter, haystack-paths, haystack-adapter, langflow-paths, langflow-docker-integration, typescript, schema, docs, security, dependency-audit, container-hardening, collector-published-image]
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
       - name: Validate classifier and selected job results
         env:
           CI_NEEDS_JSON: ${{ toJson(needs) }}
