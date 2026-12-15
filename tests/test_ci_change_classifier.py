@@ -79,9 +79,7 @@ class ClassifyPathsTests(unittest.TestCase):
         self.assertTrue(plan["typescript"])
 
     def test_collector_release_verifier_does_not_select_pypi_matrix(self) -> None:
-        plan = classify_paths(
-            ["scripts/release/test_published_collector_install.sh"]
-        )
+        plan = classify_paths(["scripts/release/test_published_collector_install.sh"])
         self.assertTrue(plan["collector_published_image"])
         self.assertTrue(plan["container_hardening"])
         self.assertFalse(plan["python_distribution"])
