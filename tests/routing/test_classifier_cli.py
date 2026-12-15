@@ -1,11 +1,11 @@
 from __future__ import annotations
 
+from pathlib import Path
 import os
 import subprocess
 import sys
 import tempfile
 import unittest
-from pathlib import Path
 
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
@@ -37,7 +37,7 @@ class ClassifierCliIntegrationTests(unittest.TestCase):
                 "user.email",
                 "ci-routing-test@example.invalid",
             )
-            (repository / "README.md").write_text("baseline\n", encoding="utf-8")
+            (repository / "README.md").write_text("baseline\\n", encoding="utf-8")
             self.git(repository, "add", "README.md")
             self.git(repository, "commit", "-m", "test: create classifier fixture")
             base_sha = self.git(repository, "rev-parse", "HEAD").stdout.strip()
@@ -45,7 +45,7 @@ class ClassifierCliIntegrationTests(unittest.TestCase):
             for changed_path in changed_paths:
                 target = repository / changed_path
                 target.parent.mkdir(parents=True, exist_ok=True)
-                target.write_text("fixture\n", encoding="utf-8")
+                target.write_text("fixture\\n", encoding="utf-8")
 
             self.git(repository, "add", "--all")
             self.git(repository, "commit", "-m", "test: add classifier changes")
