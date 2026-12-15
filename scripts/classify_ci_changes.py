@@ -86,10 +86,6 @@ def _classify_one(path: str, flags: dict[str, bool]) -> bool:
     if not _valid_path(path):
         return False
 
-    if path == "AGENTS.md" or path.startswith(FULL_VALIDATION_PREFIXES):
-        return False
-    if path.startswith(".github/") or path.startswith(".agents/"):
-        return False
     if path.startswith("docs/") or path in ROOT_DOCS or path.endswith(".md"):
         flags["docs"] = True
         if path in {
@@ -199,6 +195,14 @@ def classify_paths(paths: Iterable[str]) -> dict[str, object]:
 
     flags = _empty_flags()
     for path in items:
+        if not _valid_path(path):
+            return _full_plan(unknown=True, reason="unknown_or_unsafe_path")
+        if path == "AGENTS.md" or path.startswith(FULL_VALIDATION_PREFIXES) or path in {
+            "scripts/classify_ci_changes.py",
+            "scripts/validate_branch_name.py",
+            "scripts/validate_workflow_yaml.py",
+        } or (path.startswith("tests/") and PurePosixPath(path).name.startswith("test_ci")):
+            return _full_plan(reason="high_risk_ci_or_policy_change")
         if not _classify_one(path, flags):
             return _full_plan(unknown=True, reason="unknown_or_unsafe_path")
 
