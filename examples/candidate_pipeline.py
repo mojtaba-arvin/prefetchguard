@@ -8,6 +8,7 @@ retrieval always runs independently of the speculative decision.
 from __future__ import annotations
 
 import json
+from dataclasses import dataclass
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
 from typing import Mapping, Sequence
@@ -46,8 +47,6 @@ RESOURCES = {
     "tracking_help": "How to track an order",
 }
 
-
-from dataclasses import dataclass
 
 
 @dataclass(frozen=True)
