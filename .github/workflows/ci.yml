@@ -18,32 +18,32 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      docs: \${{ steps.plan.outputs.docs }}
-      python: \${{ steps.plan.outputs.python }}
-      typescript: \${{ steps.plan.outputs.typescript }}
-      langflow_adapter: \${{ steps.plan.outputs.langflow_adapter }}
-      llamaindex_adapter: \${{ steps.plan.outputs.llamaindex_adapter }}
-      haystack_adapter: \${{ steps.plan.outputs.haystack_adapter }}
-      schema: \${{ steps.plan.outputs.schema }}
-      container_hardening: \${{ steps.plan.outputs.container_hardening }}
-      collector_published_image: \${{ steps.plan.outputs.collector_published_image }}
-      dependency_audit: \${{ steps.plan.outputs.dependency_audit }}
-      python_distribution: \${{ steps.plan.outputs.python_distribution }}
-      full_validation: \${{ steps.plan.outputs.full_validation }}
-      unknown: \${{ steps.plan.outputs.unknown }}
+      docs: ${{ steps.plan.outputs.docs }}
+      python: ${{ steps.plan.outputs.python }}
+      typescript: ${{ steps.plan.outputs.typescript }}
+      langflow_adapter: ${{ steps.plan.outputs.langflow_adapter }}
+      llamaindex_adapter: ${{ steps.plan.outputs.llamaindex_adapter }}
+      haystack_adapter: ${{ steps.plan.outputs.haystack_adapter }}
+      schema: ${{ steps.plan.outputs.schema }}
+      container_hardening: ${{ steps.plan.outputs.container_hardening }}
+      collector_published_image: ${{ steps.plan.outputs.collector_published_image }}
+      dependency_audit: ${{ steps.plan.outputs.dependency_audit }}
+      python_distribution: ${{ steps.plan.outputs.python_distribution }}
+      full_validation: ${{ steps.plan.outputs.full_validation }}
+      unknown: ${{ steps.plan.outputs.unknown }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-          ref: \${{ github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - id: plan
         name: Classify exact base-to-head changes
         env:
-          BASE_SHA: \${{ github.event.pull_request.base.sha || github.event.before }}
-          HEAD_SHA: \${{ github.event.pull_request.head.sha || github.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: python scripts/classify_ci_changes.py --base-sha "$BASE_SHA" --head-sha "$HEAD_SHA"
 
   lint:
@@ -321,12 +321,12 @@ jobs:
     name: langflow-paths
     needs: [classify-changes]
     outputs:
-      relevant: \${{ needs.classify-changes.outputs.langflow_adapter }}
+      relevant: ${{ needs.classify-changes.outputs.langflow_adapter }}
     runs-on: ubuntu-latest
     steps:
       - name: Validate classifier output for Langflow integration
         env:
-          LANGFLOW_RELEVANT: \${{ needs.classify-changes.outputs.langflow_adapter }}
+          LANGFLOW_RELEVANT: ${{ needs.classify-changes.outputs.langflow_adapter }}
         run: |
           if [ "$LANGFLOW_RELEVANT" != "true" ] && [ "$LANGFLOW_RELEVANT" != "false" ]; then
             echo "Classifier did not produce a valid Langflow selection."
@@ -365,34 +365,34 @@ jobs:
     steps:
       - name: Fail closed on classifier and every selected validation result
         env:
-          CLASSIFIER_RESULT: \${{ needs.classify-changes.result }}
-          DOCS_SELECTED: \${{ needs.classify-changes.outputs.docs }}
-          PYTHON_SELECTED: \${{ needs.classify-changes.outputs.python }}
-          TYPESCRIPT_SELECTED: \${{ needs.classify-changes.outputs.typescript }}
-          LANGFLOW_SELECTED: \${{ needs.classify-changes.outputs.langflow_adapter }}
-          LLAMAINDEX_SELECTED: \${{ needs.classify-changes.outputs.llamaindex_adapter }}
-          HAYSTACK_SELECTED: \${{ needs.classify-changes.outputs.haystack_adapter }}
-          SCHEMA_SELECTED: \${{ needs.classify-changes.outputs.schema }}
-          CONTAINER_SELECTED: \${{ needs.classify-changes.outputs.container_hardening }}
-          COLLECTOR_IMAGE_SELECTED: \${{ needs.classify-changes.outputs.collector_published_image }}
-          DEPENDENCY_AUDIT_SELECTED: \${{ needs.classify-changes.outputs.dependency_audit }}
-          LINT_RESULT: \${{ needs.lint.result }}
-          PYTHON_RESULT: \${{ needs.python.result }}
-          LANGFLOW_ADAPTER_RESULT: \${{ needs.langflow-adapter.result }}
-          LLAMAINDEX_ADAPTER_RESULT: \${{ needs.llamaindex-adapter.result }}
-          HAYSTACK_PATHS_RESULT: \${{ needs.haystack-paths.result }}
-          HAYSTACK_PACKAGE_PRESENT: \${{ needs.haystack-paths.outputs.present }}
-          HAYSTACK_ADAPTER_RESULT: \${{ needs.haystack-adapter.result }}
-          LANGFLOW_PATHS_RESULT: \${{ needs.langflow-paths.result }}
-          LANGFLOW_RELEVANT: \${{ needs.langflow-paths.outputs.relevant }}
-          LANGFLOW_DOCKER_RESULT: \${{ needs.langflow-docker-integration.result }}
-          TYPESCRIPT_RESULT: \${{ needs.typescript.result }}
-          SCHEMA_RESULT: \${{ needs.schema.result }}
-          DOCS_RESULT: \${{ needs.docs.result }}
-          SECURITY_RESULT: \${{ needs.security.result }}
-          DEPENDENCY_AUDIT_RESULT: \${{ needs.dependency-audit.result }}
-          CONTAINER_HARDENING_RESULT: \${{ needs.container-hardening.result }}
-          COLLECTOR_PUBLISHED_IMAGE_RESULT: \${{ needs.collector-published-image.result }}
+          CLASSIFIER_RESULT: ${{ needs.classify-changes.result }}
+          DOCS_SELECTED: ${{ needs.classify-changes.outputs.docs }}
+          PYTHON_SELECTED: ${{ needs.classify-changes.outputs.python }}
+          TYPESCRIPT_SELECTED: ${{ needs.classify-changes.outputs.typescript }}
+          LANGFLOW_SELECTED: ${{ needs.classify-changes.outputs.langflow_adapter }}
+          LLAMAINDEX_SELECTED: ${{ needs.classify-changes.outputs.llamaindex_adapter }}
+          HAYSTACK_SELECTED: ${{ needs.classify-changes.outputs.haystack_adapter }}
+          SCHEMA_SELECTED: ${{ needs.classify-changes.outputs.schema }}
+          CONTAINER_SELECTED: ${{ needs.classify-changes.outputs.container_hardening }}
+          COLLECTOR_IMAGE_SELECTED: ${{ needs.classify-changes.outputs.collector_published_image }}
+          DEPENDENCY_AUDIT_SELECTED: ${{ needs.classify-changes.outputs.dependency_audit }}
+          LINT_RESULT: ${{ needs.lint.result }}
+          PYTHON_RESULT: ${{ needs.python.result }}
+          LANGFLOW_ADAPTER_RESULT: ${{ needs.langflow-adapter.result }}
+          LLAMAINDEX_ADAPTER_RESULT: ${{ needs.llamaindex-adapter.result }}
+          HAYSTACK_PATHS_RESULT: ${{ needs.haystack-paths.result }}
+          HAYSTACK_PACKAGE_PRESENT: ${{ needs.haystack-paths.outputs.present }}
+          HAYSTACK_ADAPTER_RESULT: ${{ needs.haystack-adapter.result }}
+          LANGFLOW_PATHS_RESULT: ${{ needs.langflow-paths.result }}
+          LANGFLOW_RELEVANT: ${{ needs.langflow-paths.outputs.relevant }}
+          LANGFLOW_DOCKER_RESULT: ${{ needs.langflow-docker-integration.result }}
+          TYPESCRIPT_RESULT: ${{ needs.typescript.result }}
+          SCHEMA_RESULT: ${{ needs.schema.result }}
+          DOCS_RESULT: ${{ needs.docs.result }}
+          SECURITY_RESULT: ${{ needs.security.result }}
+          DEPENDENCY_AUDIT_RESULT: ${{ needs.dependency-audit.result }}
+          CONTAINER_HARDENING_RESULT: ${{ needs.container-hardening.result }}
+          COLLECTOR_PUBLISHED_IMAGE_RESULT: ${{ needs.collector-published-image.result }}
         run: |
           if [ "$CLASSIFIER_RESULT" != "success" ]; then
             echo "Change classifier did not succeed: $CLASSIFIER_RESULT"
