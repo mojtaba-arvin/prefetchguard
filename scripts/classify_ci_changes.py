@@ -57,6 +57,16 @@ DEPENDENCY_FILES = {
 
 CORE_PYTHON = "packages/python/prefetchguard_core/"
 CORE_POLICY = "packages/python/prefetchguard_policy/"
+P0_DISTRIBUTION_SCRIPTS = {
+    "scripts/release/python_publish_guard.py",
+    "scripts/release/verify_existing_pypi_publication.py",
+}
+P0_DISTRIBUTION_TESTS = {
+    "tests/release/test_python_publish_guard.py",
+    "tests/release/test_verify_existing_pypi_publication.py",
+    "tests/release/test_publish_workflow_contract.py",
+    "tests/release/test_python_distributions_workflow_contract.py",
+}
 
 
 def _empty_flags() -> dict[str, bool]:
@@ -139,12 +149,16 @@ def _classify_one(path: str, flags: dict[str, bool]) -> bool:
             flags["dependency_audit"] = True
         return True
 
+    if path.startswith("tests/release/"):
+        flags["python"] = True
+        if path in P0_DISTRIBUTION_TESTS:
+            flags["python_distribution"] = True
+        return True
+
     if path.startswith("tests/"):
         flags["python"] = True
         if "schema" in path or path.startswith("tests/fixtures/"):
             flags["schema"] = True
-        if "release" in path or "distribution" in path:
-            flags["python_distribution"] = True
         if "langflow" in path:
             flags["langflow_adapter"] = True
         if "llamaindex" in path:
@@ -182,8 +196,11 @@ def _classify_one(path: str, flags: dict[str, bool]) -> bool:
         flags["collector_published_image"] = True
         flags["container_hardening"] = True
         return True
-    if path.startswith("scripts/release/"):
+    if path in P0_DISTRIBUTION_SCRIPTS:
         flags["python_distribution"] = True
+        flags["python"] = True
+        return True
+    if path.startswith("scripts/release/"):
         flags["python"] = True
         return True
     if path.startswith("scripts/security/"):
