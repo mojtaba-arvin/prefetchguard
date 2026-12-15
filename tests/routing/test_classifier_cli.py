@@ -1,0 +1,116 @@
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+
+REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
+CLASSIFIER = REPOSITORY_ROOT / "scripts" / "classify_ci_changes.py"
+UNSELECTED_FLAGS = (
+    "typescript",
+    "langflow_adapter",
+    "llamaindex_adapter",
+    "haystack_adapter",
+    "schema",
+    "container_hardening",
+    "collector_published_image",
+    "dependency_audit",
+    "python_distribution",
+    "full_validation",
+    "unknown",
+)
+
+
+class ClassifierCliIntegrationTests(unittest.TestCase):
+    def classify(self, changed_paths: tuple[str, ...]) -> dict[str, str]:
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            repository = Path(temporary_directory)
+            self.git(repository, "init", "-q")
+            self.git(repository, "config", "user.name", "CI Routing Test")
+            self.git(
+                repository,
+                "config",
+                "user.email",
+                "ci-routing-test@example.invalid",
+            )
+            (repository / "README.md").write_text("baseline\n", encoding="utf-8")
+            self.git(repository, "add", "README.md")
+            self.git(repository, "commit", "-m", "test: create classifier fixture")
+            base_sha = self.git(repository, "rev-parse", "HEAD").stdout.strip()
+
+            for changed_path in changed_paths:
+                target = repository / changed_path
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text("fixture\n", encoding="utf-8")
+
+            self.git(repository, "add", "--all")
+            self.git(repository, "commit", "-m", "test: add classifier changes")
+            head_sha = self.git(repository, "rev-parse", "HEAD").stdout.strip()
+
+            output_file = repository / "github-output"
+            output_file.touch()
+            environment = os.environ.copy()
+            environment["GITHUB_OUTPUT"] = str(output_file)
+            subprocess.run(
+                [
+                    sys.executable,
+                    str(CLASSIFIER),
+                    "--base-sha",
+                    base_sha,
+                    "--head-sha",
+                    head_sha,
+                ],
+                cwd=repository,
+                env=environment,
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+
+            outputs: dict[str, str] = {}
+            for line in output_file.read_text(encoding="utf-8").splitlines():
+                key, separator, value = line.partition("=")
+                self.assertTrue(separator, f"invalid GitHub output line: {line!r}")
+                outputs[key] = value
+            return outputs
+
+    @staticmethod
+    def git(repository: Path, *arguments: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            ["git", *arguments],
+            cwd=repository,
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+
+    def assert_unselected(self, outputs: dict[str, str]) -> None:
+        for flag in UNSELECTED_FLAGS:
+            self.assertEqual(outputs[flag], "false", flag)
+
+    def test_source_only_change_selects_python_without_docs_or_matrix(self) -> None:
+        outputs = self.classify(("tests/routing/probe.py",))
+
+        self.assertEqual(outputs["python"], "true")
+        self.assertEqual(outputs["docs"], "false")
+        self.assert_unselected(outputs)
+
+    def test_mixed_python_and_docs_change_selects_both(self) -> None:
+        outputs = self.classify(
+            (
+                "tests/routing/probe.py",
+                "docs/engineering/ci-change-matrix.md",
+            )
+        )
+
+        self.assertEqual(outputs["python"], "true")
+        self.assertEqual(outputs["docs"], "true")
+        self.assert_unselected(outputs)
+
+
+if __name__ == "__main__":
+    unittest.main()
