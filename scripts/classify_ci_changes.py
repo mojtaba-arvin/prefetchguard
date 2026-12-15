@@ -211,9 +211,7 @@ def _classify_one(path: str, flags: dict[str, bool]) -> bool:
         flags["python"] = True
         return True
 
-    if path in DEPENDENCY_FILES or path.endswith(
-        (".lock", ".lockb", ".toml", ".cfg", ".ini")
-    ):
+    if path in DEPENDENCY_FILES or path.endswith((".lock", ".lockb", ".toml", ".cfg", ".ini")):
         flags["dependency_audit"] = True
         if path.endswith((".json", ".yaml", ".yml")) or "package" in path:
             flags["typescript"] = True
@@ -242,7 +240,8 @@ def classify_paths(paths: Iterable[str]) -> dict[str, object]:
             path == "AGENTS.md"
             or path.startswith(FULL_VALIDATION_PREFIXES)
             or path.startswith("scripts/ci/")
-            or path in {
+            or path
+            in {
                 "scripts/classify_ci_changes.py",
                 "scripts/validate_branch_name.py",
                 "scripts/validate_workflow_yaml.py",
@@ -250,10 +249,7 @@ def classify_paths(paths: Iterable[str]) -> dict[str, object]:
                 "scripts/validate_ops_qualification_templates.py",
                 "scripts/validate_ci_results.py",
             }
-            or (
-                path.startswith("tests/")
-                and PurePosixPath(path).name.startswith("test_ci")
-            )
+            or (path.startswith("tests/") and PurePosixPath(path).name.startswith("test_ci"))
         )
         if high_risk_path:
             return _full_plan(reason="high_risk_ci_or_policy_change")
@@ -309,9 +305,7 @@ def parse_name_status(raw: bytes) -> list[str]:
 def changed_paths(base_sha: str, head_sha: str) -> list[str]:
     """Resolve the exact base-to-head diff; fail closed on any invalid input."""
     sha_pattern = re.compile(r"^[0-9a-f]{40}$")
-    if not sha_pattern.fullmatch(base_sha or "") or not sha_pattern.fullmatch(
-        head_sha or ""
-    ):
+    if not sha_pattern.fullmatch(base_sha or "") or not sha_pattern.fullmatch(head_sha or ""):
         raise ValueError("base/head SHA is missing or malformed")
     if base_sha == "0" * 40:
         raise ValueError("base SHA is unavailable for this event")
