@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import unittest
+from pathlib import Path
 
 from scripts.classify_ci_changes import classify_paths
 from scripts.validate_ci_results import (
@@ -57,6 +58,13 @@ def make_needs(
 
 
 class CiResultsGateTests(unittest.TestCase):
+    def test_required_job_checks_out_repository_before_gate(self) -> None:
+        workflow = Path(".github/workflows/ci.yml").read_text(encoding="utf-8")
+        required_job = workflow.split("  required:", 1)[1]
+        checkout_index = required_job.index("- uses: actions/checkout@v4")
+        gate_index = required_job.index("run: python scripts/validate_ci_results.py")
+        self.assertLess(checkout_index, gate_index)
+
     def test_docs_only_plan_passes_with_only_docs_job_selected(self) -> None:
         plan = classify_paths(["docs/operations/operational-readiness-roadmap.md"])
         validate_ci_results(make_needs(plan))
