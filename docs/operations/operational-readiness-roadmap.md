@@ -143,6 +143,17 @@ The production Collector profile [#364](https://github.com/mojtaba-arvin/prefetc
 2. **Maintain existing evidence:** rerun the pinned Langflow acceptance when its image, adapter, or package inputs change; run comparative/performance harnesses when their code or methodology changes; retain immutable evidence bundles.
 3. **Collector image access evidence — completed:** the published GHCR digest is publicly pullable without credentials, verified by the exact-digest anonymous pull in [run #49361105355](https://github.com/mojtaba-arvin/prefetchguard/actions/runs/49361105355). Keep this evidence current if the published image digest or installation workflow changes; do not describe the check as a fresh release or deployment qualification.
 
+## Governance evidence reconciliation — 2026-12-15
+
+**Completed:** [Issue #486](https://github.com/mojtaba-arvin/prefetchguard/issues/486), [PR #487](https://github.com/mojtaba-arvin/prefetchguard/pull/487), merged as `5c0dca72761989e95f47450c0f378f2fa0c1d0bb`.
+
+- ADR-011 and the architecture decision register now identify the pinned Langflow 1.14.0 image digest `sha256:d61d923ad1bc8b6f785f228b14220ff40ade9236e5b64bbf840efe9fd2edc1db`, PR #450, and exact Docker/API acceptance run #49317880622 as current evidence. Langflow 1.13.2 / PR #334 remain historical.
+- ADR-013 and release readiness now record the current Gateway GH-022 qualification [#6506](https://github.com/mojtaba-arvin/github-agent-gateway/issues/6506) and successful GH-005 deletion [#6536](https://github.com/mojtaba-arvin/github-agent-gateway/issues/6536) / queue run [#49506706817](https://github.com/mojtaba-arvin/github-agent-gateway/actions/runs/49506706817).
+- The superseded Langflow documentation branch was deleted after exact-SHA and content-preservation checks. The complete target branch inventory contains only protected `main`.
+- GitHub's delete-ref endpoint does not provide atomic compare-and-delete. Every future deletion still requires exact-ref and expected-SHA review, a per-ref race-window acknowledgement, terminal Gateway evidence, and target read-back.
+
+This is documentation/evidence reconciliation only. It does not change product capabilities, package versions, published artifacts, permissions, or production-readiness claims. The production Collector profile remains deferred post-v1 under #364.
+
 ## Change control
 
 - Keep each implementation slice in its own issue/branch/PR when it has independent acceptance criteria.
