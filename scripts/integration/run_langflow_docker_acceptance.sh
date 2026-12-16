@@ -61,6 +61,7 @@ docker run -d --name "$name" -p 127.0.0.1:7860:7860 \
   -e LANGFLOW_CONFIG_DIR=/app/langflow \
   -e LANGFLOW_SAVE_DB_IN_CONFIG_DIR=true \
   -e LANGFLOW_WORKERS=1 \
+  -e LANGFLOW_DEVELOPER_API_ENABLED=true \
   -e LANGFLOW_LOG_LEVEL=ERROR \
   -e LANGFLOW_API_KEY_SOURCE=db \
   "$test_image_tag" >/dev/null
