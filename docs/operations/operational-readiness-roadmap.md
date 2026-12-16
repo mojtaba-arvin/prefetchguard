@@ -154,6 +154,27 @@ The production Collector profile [#364](https://github.com/mojtaba-arvin/prefetc
 
 This is documentation/evidence reconciliation only. It does not change product capabilities, package versions, published artifacts, permissions, or production-readiness claims. The production Collector profile remains deferred post-v1 under #364.
 
+## Gateway and branch-lifecycle reconciliation — 2026-12-16
+
+### Gateway alignment and authorization
+
+- [PR #508](https://github.com/mojtaba-arvin/prefetchguard/pull/508) merged the target's Gateway configuration and Skill lock alignment at `0.1.0-dev.24`, source SHA `02f80f6c40089e7689b4e470c49b1b3289a13084`; target `main` remained at `02945e9ba0d01777785fb809413a65632cbf67e9`.
+- [GH-022 #6834](https://github.com/mojtaba-arvin/github-agent-gateway/issues/6834) verified the configured pin and target App installation. [GH-022 #6841](https://github.com/mojtaba-arvin/github-agent-gateway/issues/6841) verified the full GH-005 permission set: `contents:write`, `administration:read`, `pull_requests:read`, `issues:read`, and `actions:read`; installation ID `189590100`.
+- Multi-ref authorization was recorded in closed [Gateway authorization #6842](https://github.com/mojtaba-arvin/github-agent-gateway/issues/6842), binding the exact target, `main` SHA, reviewed refs, expected ref SHAs, and `DELETE` dispositions.
+
+### Terminal branch dispositions
+
+- `chore/issue-undefined-align-gateway-skill-lock` at `ccd718549abbc8e13f1c859aef80313637124a14`: deleted through [GH-005 request #6845](https://github.com/mojtaba-arvin/github-agent-gateway/issues/6845) ([Apply run](https://github.com/mojtaba-arvin/github-agent-gateway/actions/runs/49705023791)). Its only changed path was already identical on `main`; the corresponding work was preserved by merged PR #508.
+- `docs/issue-502-langflow-host-evidence` at `83ed1c0eca2a52b6645af8dba92b949096629740`: the first request [#6847](https://github.com/mojtaba-arvin/github-agent-gateway/issues/6847) failed closed before mutation because the exact compare response exceeded the 1 MB cap. No ref was deleted by that attempt. The complete tree audit found a 3-entry/1-leaf branch tree versus a 717-entry/529-leaf default tree, zero branch-only or differing leaf blobs, and an identical blob for `docs/integrations/ecosystem-integration-strategy.md` (`95cdffff6dd47fab4711d4cd450acec62b699174`). All paths absent from the stale branch remained on `main`; there was no unique content to preserve.
+- The GH-005 response-size defect was fixed under reopened [Gateway issue #3959](https://github.com/mojtaba-arvin/github-agent-gateway/issues/3959) and merged by [Gateway PR #6866](https://github.com/mojtaba-arvin/github-agent-gateway/pull/6866) at `dbf29308d9dcac00829600ee92e6491fa004d718). The fix retains the 1 MB cap, routes only the exact oversized compare GET through bounded tree-only inspection, and returns typed `LIFECYCLE_EVIDENCE_INCOMPLETE` failures when that proof cannot complete.
+- The remaining ref was then deleted by single-ref retry [GH-005 request #6867](https://github.com/mojtaba-arvin/github-agent-gateway/issues/6867) ([Apply run](https://github.com/mojtaba-arvin/github-agent-gateway/actions/runs/49706538409)). The terminal result reported `comparison_mode=tree_only`, `tree_lookup_count=7`, `changed_path_count=1`, `changed_paths_preserved=true`, `unique_content_discarded=false`, complete branch/issue/workflow inventories, successful expected-SHA guard, and read-after-delete verification.
+
+### Post-cleanup inventory and policy clarification
+
+- After both deletions, target `main` remained protected at `02945e9ba0d01777785fb809413a65632cbf67e9`. The only remaining non-default ref at this read-back is the active documentation task branch `docs/issue-509-refresh-gateway-branch-lifecycle-evidence`; it is tied to this open Issue #509 and is not orphaned. The target had zero open PRs at the inventory read-back. This task branch is intended to merge through the normal PR path and be auto-deleted.
+- The open `bootstrap:state` Issue #482 remains untouched; it is authored by `github-actions[bot]` and is the machine-state index excluded by the exact GH-005 policy. Production Collector profile #364 remains deferred. No operator-consent, external-pilot, or deployment requirement was introduced.
+- **Batch race acknowledgement correction:** the 2026-12-15 wording about per-ref acknowledgement is superseded for multi-ref cleanup. Current GH-005 requires one closed, actor-matched `gateway-authorization:v1` record to bind the complete ref/SHA/disposition set and acknowledge the non-atomic ref-delete race once per batch. Each child operation still performs its own immediate SHA preflight and read-after-delete verification. A single-ref operation may omit batch fields.
+
 ## Change control
 
 - Keep each implementation slice in its own issue/branch/PR when it has independent acceptance criteria.
