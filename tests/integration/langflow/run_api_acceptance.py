@@ -278,7 +278,14 @@ def create_flow(
 def docker_counter(action: str) -> int:
     if action == "reset":
         subprocess.run(
-            ["docker", "exec", CONTAINER, "sh", "-c", f"printf 0 > {COUNTER_PATH}; printf 0 > {CANCELLATION_COUNTER_PATH}"],
+            [
+                "docker",
+                "exec",
+                CONTAINER,
+                "sh",
+                "-c",
+                f"printf 0 > {COUNTER_PATH}; printf 0 > {CANCELLATION_COUNTER_PATH}",
+            ],
             check=True,
             capture_output=True,
             text=True,
