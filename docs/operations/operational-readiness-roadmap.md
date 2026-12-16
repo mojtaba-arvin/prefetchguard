@@ -183,3 +183,16 @@ This is documentation/evidence reconciliation only. It does not change product c
 - Do not weaken existing CI, skip failing tests, bypass branch protections, or merge against stale successful checks.
 - Report exact branch head SHA and exact-head check status. Distinguish passed, queued, failed, skipped, and not run.
 - Update this roadmap when an issue is created, merged, closed, or when external authorization changes; do not treat this document as a substitute for issue state.
+
+
+## Changelog reconciliation and branch-lifecycle read-back — 2026-12-16
+
+**Completed:** [Issue #513](https://github.com/mojtaba-arvin/prefetchguard/issues/513), [PR #514](https://github.com/mojtaba-arvin/prefetchguard/pull/514), merged as `e765f417e931d47e5b128bff85cfb22a99f648dd`.
+
+- Removed only the completed Langflow 1.14.0 qualification bullet from the `Unreleased` section of `CHANGELOG.md`; retained the heading, historical release sections, and synthetic-evidence caution.
+- Exact PR head `65b01c6626d587bdcb3ecbaa50081f611b7cfa8b` passed CI run [#49728088785](https://github.com/mojtaba-arvin/prefetchguard/actions/runs/49728088785), including the `required` gate, documentation checks, lint, security scan, and exact-change classifier. The CI path-routed product suites were skipped because the only changed file was `CHANGELOG.md`; this is not a product qualification run.
+- Branch Naming run [#49728088778](https://github.com/mojtaba-arvin/prefetchguard/actions/runs/49728088778) and PR Commit Message Policy run [#49728088765](https://github.com/mojtaba-arvin/prefetchguard/actions/runs/49728088765) both succeeded.
+- The task branch `docs/issue-513-clean-unreleased-changelog` was the only non-default branch; it was removed automatically after merge. Live read-back confirms only protected `main` remains and there are zero open pull requests.
+- Issue #513 is closed as completed. Machine-maintained pending-work index #482 and deferred post-v1 Collector profile #364 remain distinct from active repository-owned OSS delivery work.
+
+This is documentation and inventory reconciliation only. It changes no package version, published artifact, product behavior, deployment qualification, or production-readiness claim.
