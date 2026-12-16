@@ -33,6 +33,7 @@ A green CI run does not convert class 1 or 2 into class 3. Do not claim producti
 - Exact PR head `7bfc158c99d29f2e74c0042a539adc2587520f30` passed the Docker/API acceptance workflow [#49317880622](https://github.com/mojtaba-arvin/prefetchguard/actions/runs/49317880622). The Python 3.14 base image built successfully, all four local PrefetchGuard wheels installed, `pip check` passed, and the authenticated synthetic flow verified the guarded invocation matrix, policy-tweak refusal, and bypass sentinel.
 - The qualification applies only to this exact image digest and synthetic flow. It is not a claim about arbitrary Langflow versions, every flow topology, an external operator deployment, or production readiness.
 - Langflow 1.13.2 remains in historical release notes as the previous baseline; 1.14.0 is now the repository's tested pinned host image.
+- **Host-triggered cancellation follow-up:** [Issue #519](https://github.com/mojtaba-arvin/prefetchguard/issues/519) adds a CI-only async retriever and exercises Langflow 1.14.0 Workflow API background stop. The prior qualification covered adapter-level cancellation only; host-level cancellation remains unqualified until the exact-head Docker/API run passes.
 
 ### R8 — Workflow YAML and Gateway dispatch validation
 
