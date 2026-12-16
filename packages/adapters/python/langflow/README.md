@@ -55,7 +55,7 @@ Connect the actual retriever handle and supply:
 - candidate confidence and resource category;
 - a bounded policy-evaluation timeout.
 
-The component uses Langflow's asynchronous output method and the retriever's native ainvoke interface. It evaluates the policy locally using the canonical policy evaluator, then invokes the connected retriever itself through the existing guarded LangChain adapter. A visual predecessor node cannot authorize or bypass the invocation. The retriever timeout is enforced by the adapter, and Langflow task cancellation propagates through the in-flight async call. Cancellation propagation is covered by the framework-neutral async adapter unit suite; the pinned Langflow host integration does not claim host-triggered cancellation acceptance.
+The component uses Langflow's asynchronous output method and the retriever's native ainvoke interface. It evaluates the policy locally using the canonical policy evaluator, then invokes the connected retriever itself through the existing guarded LangChain adapter. A visual predecessor node cannot authorize or bypass the invocation. The retriever timeout is enforced by the adapter, and Langflow task cancellation propagates through the in-flight async call. The pinned Langflow 1.14.0 host acceptance exercises this through Workflow API background mode and `POST /api/v2/workflows/stop`, asserting that the in-flight synthetic async retriever receives `asyncio.CancelledError`. This evidence applies only to the pinned host image and tested flow topology.
 
 | Condition | Retriever invocation count |
 |---|---:|

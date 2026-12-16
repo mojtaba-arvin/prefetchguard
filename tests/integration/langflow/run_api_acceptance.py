@@ -8,6 +8,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -25,6 +26,7 @@ IMAGE_REF = os.environ["LANGFLOW_IMAGE_REF"]
 ADAPTER_REVISION = os.environ["LANGFLOW_ADAPTER_REVISION"]
 CHECKOUT_SHA = os.environ["LANGFLOW_CI_CHECKOUT_SHA"]
 COUNTER_PATH = "/tmp/prefetchguard-invocations.txt"
+CANCELLATION_COUNTER_PATH = "/tmp/prefetchguard-cancellations.txt"
 SUMMARY_PATH = Path(
     os.environ.get(
         "LANGFLOW_SUMMARY_PATH",
@@ -276,7 +278,14 @@ def create_flow(
 def docker_counter(action: str) -> int:
     if action == "reset":
         subprocess.run(
-            ["docker", "exec", CONTAINER, "sh", "-c", f"printf '0' > {COUNTER_PATH}"],
+            [
+                "docker",
+                "exec",
+                CONTAINER,
+                "sh",
+                "-c",
+                f"printf 0 > {COUNTER_PATH}; printf 0 > {CANCELLATION_COUNTER_PATH}",
+            ],
             check=True,
             capture_output=True,
             text=True,
@@ -292,6 +301,119 @@ def docker_counter(action: str) -> int:
         return int(result.stdout.strip())
     except ValueError as error:
         raise RuntimeError("Synthetic retriever counter was not an integer") from error
+
+
+def docker_cancellation_counter() -> int:
+    result = subprocess.run(
+        ["docker", "exec", CONTAINER, "cat", CANCELLATION_COUNTER_PATH],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    try:
+        return int(result.stdout.strip())
+    except ValueError as error:
+        raise RuntimeError("Synthetic cancellation counter was not an integer") from error
+
+
+def assert_host_triggered_cancellation(
+    api: LangflowApi,
+    synthetic_definition: dict[str, Any],
+    guard_definition: dict[str, Any],
+    flow_ids: list[str],
+) -> dict[str, Any]:
+    flow_id, _, _ = create_flow(
+        api,
+        "PrefetchGuard Host Cancellation Acceptance",
+        "SyntheticRetriever",
+        synthetic_definition,
+        "PrefetchGuardRetriever",
+        guard_definition,
+        "retriever",
+        {"test_mode": "slow"},
+        {
+            "query": "synthetic cancellation probe",
+            "policy_yaml": ALLOW_POLICY,
+            "confidence": 0.95,
+            "resource_category": "rag_document_reference",
+            "policy_timeout_seconds": 1.0,
+            "retriever_timeout_seconds": 60.0,
+        },
+    )
+    flow_ids.append(flow_id)
+    docker_counter("reset")
+    started = api.json(
+        "POST",
+        "/api/v2/workflows",
+        {
+            "flow_id": flow_id,
+            "input_value": "synthetic cancellation probe",
+            "mode": "background",
+            "session_id": uuid.uuid4().hex,
+        },
+    )
+    job_id = started.get("job_id") if isinstance(started, dict) else None
+    if not isinstance(job_id, str) or not job_id:
+        raise RuntimeError("Langflow Workflow API did not return a background job ID")
+
+    def workflow_status() -> str:
+        value = api.json(
+            "GET",
+            f"/api/v2/workflows?job_id={urllib.parse.quote(job_id)}",
+        )
+        status_value = value.get("status") if isinstance(value, dict) else None
+        if not isinstance(status_value, str):
+            raise RuntimeError("Langflow Workflow API returned no background job status")
+        return status_value
+
+    deadline = time.monotonic() + 20.0
+    try:
+        while time.monotonic() < deadline:
+            status = workflow_status()
+            invocations = docker_counter("read")
+            if status == "in_progress" and invocations == 1:
+                break
+            if status in {"completed", "failed", "timed_out", "cancelled"}:
+                raise RuntimeError(
+                    f"Cancellation probe finished before stop; terminal status={status}, "
+                    f"retriever invocations={invocations}"
+                )
+            time.sleep(0.1)
+        else:
+            raise RuntimeError("Cancellation probe never entered the retriever before deadline")
+
+        stop_result = api.json(
+            "POST",
+            "/api/v2/workflows/stop",
+            {"job_id": job_id},
+        )
+        if not isinstance(stop_result, dict) or stop_result.get("job_id") != job_id:
+            raise RuntimeError("Langflow did not acknowledge stopping the requested job")
+
+        while time.monotonic() < deadline:
+            status = workflow_status()
+            cancellations = docker_cancellation_counter()
+            if status == "cancelled" and cancellations == 1:
+                return {
+                    "scenario": "host-triggered-cancellation",
+                    "job_status": status,
+                    "retriever_invocations": docker_counter("read"),
+                    "cancellation_signals": cancellations,
+                    "passed": True,
+                }
+            if status in {"completed", "failed", "timed_out"}:
+                raise RuntimeError(
+                    f"Cancellation probe reached {status}; cancellation signals={cancellations}"
+                )
+            time.sleep(0.1)
+        raise RuntimeError("Langflow background job did not confirm cancellation before deadline")
+    finally:
+        try:
+            status = workflow_status()
+            if status in {"queued", "in_progress", "suspended"}:
+                api.json("POST", "/api/v2/workflows/stop", {"job_id": job_id})
+        except Exception:
+            pass
 
 
 def run_flow(
@@ -582,6 +704,14 @@ def main() -> int:
                 "guard_bypass_would_fail_zero-call_assertion": bypass_detected,
                 "passed": True,
             }
+        )
+        results.append(
+            assert_host_triggered_cancellation(
+                api,
+                synthetic_definition,
+                guard_definition,
+                flow_ids,
+            )
         )
         summary["passed"] = True
         return 0
