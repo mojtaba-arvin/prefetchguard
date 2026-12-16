@@ -46,7 +46,7 @@ An independent test-only retriever invocation counter must establish:
 | Evaluator exception | 0 |
 | Unavailable guard | 0 (required fail-closed condition; not separately exercised in the pinned host matrix) |
 
-The integration must invoke the flow through Langflow's supported API, verify component registration and execution, and fail if any assertion is violated. Exception propagation, privacy-safe metadata, readiness, and clean container shutdown are covered by the pinned host job. Framework-neutral async adapter tests separately cover cancellation propagation; the Langflow host job does not claim host-triggered cancellation or rollback acceptance.
+The integration must invoke the flow through Langflow's supported API, verify component registration and execution, and fail if any assertion is violated. Exception propagation, privacy-safe metadata, readiness, and clean container shutdown are covered by the pinned host job. Framework-neutral async adapter tests cover cancellation propagation; the pinned Langflow 1.14.0 host cancellation path is additionally qualified by the later evidence record below. Neither suite claims rollback acceptance.
 
 The API host must set `LANGFLOW_TWEAKS_POLICY=off`. A caller attempt to replace a server-owned deny policy with an allow policy through the API `tweaks` field must be rejected with HTTP 422 `TWEAKS_REFUSED` before retrieval.
 
@@ -76,7 +76,7 @@ The exact-host API matrix passed:
 | Attempted deny-to-allow policy override through API tweaks | 422 `TWEAKS_REFUSED` | 0 |
 | Deliberate unguarded bypass sentinel | 200 | 1; independent counter detects the bypass |
 
-This evidence qualifies only the pinned image, trusted component modules, and synthetic flow. It does not prove global interception of arbitrary Langflow flows or qualify an operator deployment. The earlier #193/#130/#131 sequence is historical optional external-deployment tracking, not an OSS implementation, testing, documentation, packaging, or release prerequisite. No external pilot is active or required. Host-triggered cancellation and rollback in an independently operated deployment remain outside the repository-owned synthetic qualification boundary; framework-neutral async cancellation propagation is tested separately.
+This evidence qualifies only the pinned image, trusted component modules, and synthetic flow. It does not prove global interception of arbitrary Langflow flows or qualify an operator deployment. The earlier #193/#130/#131 sequence is historical optional external-deployment tracking, not an OSS implementation, testing, documentation, packaging, or release prerequisite. No external pilot is active or required. Host-triggered cancellation is qualified only for the pinned 1.14.0 synthetic host and flow as recorded below; rollback acceptance and cancellation behavior in an independently operated deployment remain outside the repository-owned qualification boundary.
 
 ## Historical self-hosted image delivery — 2026-12-12 (Langflow 1.13.2)
 
@@ -138,3 +138,13 @@ Reconsider this ADR if:
 - the integration requires secrets, paid external providers, or production services to pass CI;
 - a bypass path is found in the controlled synthetic flow;
 - the project changes its framework-neutral/optional-integration product boundary.
+
+
+## Host-triggered cancellation qualification — 2026-12-16
+
+**Completed:** [Issue #519](https://github.com/mojtaba-arvin/prefetchguard/issues/519), [PR #520](https://github.com/mojtaba-arvin/prefetchguard/pull/520), merged to `main` as `22d257bcad524e93ddbb772c55dafba6781c42fa`.
+
+- The CI-only async retriever was exercised through Langflow 1.14.0 Workflow API background execution and the supported stop endpoint.
+- Exact code head `8ccd85bee2576e79254c59e9826f3c36486e956a` passed Docker/API acceptance [run #49735855536](https://github.com/mojtaba-arvin/prefetchguard/actions/runs/49735855536): the workflow reached `cancelled`, the guarded retriever was invoked once, and it observed one `asyncio.CancelledError`.
+- The final PR head `136a765accb450dc417c40d905949fc11a3e6036` passed the required CI gate and Langflow Docker/API acceptance in [run #49736471914](https://github.com/mojtaba-arvin/prefetchguard/actions/runs/49736471914) and [run #49736471924](https://github.com/mojtaba-arvin/prefetchguard/actions/runs/49736471924). Post-merge Langflow integration acceptance also passed on merge commit `22d257bcad524e93ddbb772c55dafba6781c42fa` in [run #49736902165](https://github.com/mojtaba-arvin/prefetchguard/actions/runs/49736902165).
+- This is fixture-derived evidence for the pinned image and tested synthetic flow only. It does not establish cancellation behavior for arbitrary flows, external deployments, or rollback semantics.
