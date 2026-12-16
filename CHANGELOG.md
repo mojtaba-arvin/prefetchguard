@@ -56,6 +56,5 @@ version and are not implicitly coupled to the package release version.
 
 ## Unreleased
 
-- Qualify the pinned Langflow 1.14.0 self-hosted image and authenticated synthetic Docker/API path, limited to the exact digest and synthetic flow (PR #450).
 - Do not interpret synthetic fixtures or local evaluator timings as production
   retrieval or deployment performance.
