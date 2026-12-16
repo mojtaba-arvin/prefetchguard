@@ -3,6 +3,7 @@
 # isort: off
 from __future__ import annotations
 
+import asyncio
 import threading
 import time
 from pathlib import Path
@@ -18,6 +19,7 @@ import prefetchguard_langflow.guard as guard_module
 
 
 _COUNTER_PATH = Path("/tmp/prefetchguard-invocations.txt")
+_CANCELLATION_PATH = Path("/tmp/prefetchguard-cancellations.txt")
 _COUNTER_LOCK = threading.Lock()
 _REAL_EVALUATE_POLICY = guard_module.evaluate_policy
 
@@ -44,12 +46,19 @@ guard_module.evaluate_policy = _evaluation_dispatcher
 def _reset_counter() -> None:
     with _COUNTER_LOCK:
         _COUNTER_PATH.write_text("0", encoding="utf-8")
+        _CANCELLATION_PATH.write_text("0", encoding="utf-8")
 
 
 def _increment_counter() -> None:
     with _COUNTER_LOCK:
         current = int(_COUNTER_PATH.read_text(encoding="utf-8"))
         _COUNTER_PATH.write_text(str(current + 1), encoding="utf-8")
+
+
+def _increment_cancellation_counter() -> None:
+    with _COUNTER_LOCK:
+        current = int(_CANCELLATION_PATH.read_text(encoding="utf-8"))
+        _CANCELLATION_PATH.write_text(str(current + 1), encoding="utf-8")
 
 
 class _CountingRetriever(BaseRetriever):
@@ -69,6 +78,22 @@ class _CountingRetriever(BaseRetriever):
         return self._retrieve(query)
 
 
+class _CancellationAwareRetriever(_CountingRetriever):
+    async def _aget_relevant_documents(self, query: str, *, run_manager: Any) -> list[Document]:
+        _increment_counter()
+        try:
+            await asyncio.sleep(30)
+        except asyncio.CancelledError:
+            _increment_cancellation_counter()
+            raise
+        return [
+            Document(
+                page_content="synthetic-only document",
+                metadata={"fixture": "prefetchguard-langflow"},
+            )
+        ]
+
+
 class _FailingRetriever(_CountingRetriever):
     def _retrieve(self, query: str) -> list[Document]:
         _increment_counter()
@@ -85,7 +110,7 @@ class SyntheticRetrieverComponent(Component):
         DropdownInput(
             name="test_mode",
             display_name="Synthetic retriever mode",
-            options=["normal", "retriever-error"],
+            options=["normal", "retriever-error", "slow"],
             value="normal",
             required=True,
         )
@@ -104,4 +129,6 @@ class SyntheticRetrieverComponent(Component):
         _reset_counter()
         if self.test_mode == "retriever-error":
             return _FailingRetriever()
+        if self.test_mode == "slow":
+            return _CancellationAwareRetriever()
         return _CountingRetriever()
