@@ -119,7 +119,7 @@ jobs:
                 ) {
                   throw new Error(`Dependabot PR commit #${index + 1} must have verified Dependabot authorship and a valid signature`);
                 }
-                const subject = item.commit.message.split(/\\r?\\n/)[0];
+                const subject = item.commit.message.split(/\r?\n/)[0];
                 if (subject !== title) {
                   throw new Error(`Dependabot PR commit #${index + 1} subject does not match the PR title`);
                 }
