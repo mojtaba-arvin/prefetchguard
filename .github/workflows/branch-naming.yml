@@ -23,7 +23,7 @@ jobs:
         with:
           python-version: "3.x"
       - name: Validate actual PR head branch
-        if: github.actor != 'dependabot[bot]'
+        if: github.event.pull_request.user.login != 'dependabot[bot]'
         env:
           PR_HEAD_REF: ${{ github.head_ref }}
         run: python scripts/validate_branch_name.py --branch "$PR_HEAD_REF"
