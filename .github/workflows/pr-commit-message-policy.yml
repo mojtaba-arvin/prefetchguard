@@ -73,6 +73,28 @@ jobs:
               }
             }
 
+            function validateDependabotCommitList(commits, expectedTitle) {
+              if (!Array.isArray(commits) || commits.length === 0) {
+                throw new Error("GitHub returned no Dependabot PR commits; refusing to pass without complete evidence");
+              }
+
+              for (let index = 0; index < commits.length; index += 1) {
+                const item = commits[index];
+                if (
+                  !item ||
+                  item.author?.login !== "dependabot[bot]" ||
+                  item.commit?.verification?.verified !== true ||
+                  typeof item.commit?.message !== "string"
+                ) {
+                  throw new Error(`Dependabot PR commit #${index + 1} must have verified Dependabot authorship and a valid signature`);
+                }
+                const subject = item.commit.message.split(/\r?\n/)[0];
+                if (subject !== expectedTitle) {
+                  throw new Error(`Dependabot PR commit #${index + 1} subject does not match the PR title`);
+                }
+              }
+            }
+
             function expectFailure(label, operation) {
               try {
                 operation();
@@ -96,6 +118,30 @@ jobs:
             expectFailure("breaking commit without footer", () =>
               validate("feat(api)!: remove the legacy response field", "breaking fixture")
             );
+            const dependabotTitle = "chore(deps-dev): bump vite from 8.3.5 to 8.3.7 in /website";
+            const dependabotCommit = {
+              author: { login: "dependabot[bot]" },
+              commit: {
+                message: dependabotTitle + "\\n\\nSigned-off-by: dependabot[bot] <support@github.com>",
+                verification: { verified: true },
+              },
+            };
+            validateDependabotCommitList([dependabotCommit], dependabotTitle);
+            expectFailure("unsigned Dependabot commit", () =>
+              validateDependabotCommitList([{
+                ...dependabotCommit,
+                commit: { ...dependabotCommit.commit, verification: { verified: false } },
+              }], dependabotTitle)
+            );
+            expectFailure("non-Dependabot commit author", () =>
+              validateDependabotCommitList([{
+                ...dependabotCommit,
+                author: { login: "someone-else" },
+              }], dependabotTitle)
+            );
+            expectFailure("Dependabot subject mismatch", () =>
+              validateDependabotCommitList([dependabotCommit], "chore(deps-dev): different update")
+            );
 
             const { owner, repo } = context.repo;
             const pullNumber = context.issue.number;
@@ -105,26 +151,7 @@ jobs:
             );
 
             if (context.payload.pull_request.user.login === "dependabot[bot]") {
-              if (!Array.isArray(commits) || commits.length === 0) {
-                throw new Error("GitHub returned no Dependabot PR commits; refusing to pass without complete evidence");
-              }
-
-              for (let index = 0; index < commits.length; index += 1) {
-                const item = commits[index];
-                if (
-                  !item ||
-                  item.author?.login !== "dependabot[bot]" ||
-                  item.commit?.verification?.verified !== true ||
-                  typeof item.commit?.message !== "string"
-                ) {
-                  throw new Error(`Dependabot PR commit #${index + 1} must have verified Dependabot authorship and a valid signature`);
-                }
-                const subject = item.commit.message.split(/\r?\n/)[0];
-                if (subject !== title) {
-                  throw new Error(`Dependabot PR commit #${index + 1} subject does not match the PR title`);
-                }
-              }
-
+              validateDependabotCommitList(commits, title);
               core.info(`Validated Dependabot authorship, signatures, and title consistency for all ${commits.length} commits.`);
             } else {
               validate(title, "PR title", true);
