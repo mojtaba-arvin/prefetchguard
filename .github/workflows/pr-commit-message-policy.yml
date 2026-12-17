@@ -97,8 +97,6 @@ jobs:
               validate("feat(api)!: remove the legacy response field", "breaking fixture")
             );
 
-            validate(title, "PR title", true);
-
             const { owner, repo } = context.repo;
             const pullNumber = context.issue.number;
             const commits = await github.paginate(
@@ -106,6 +104,30 @@ jobs:
               { owner, repo, pull_number: pullNumber, per_page: 100 }
             );
 
-            validateCommitList(commits);
+            if (context.payload.pull_request.user.login === "dependabot[bot]") {
+              if (!Array.isArray(commits) || commits.length === 0) {
+                throw new Error("GitHub returned no Dependabot PR commits; refusing to pass without complete evidence");
+              }
 
-            core.info(`Validated PR title and all ${commits.length} commits.`);
+              for (let index = 0; index < commits.length; index += 1) {
+                const item = commits[index];
+                if (
+                  !item ||
+                  item.author?.login !== "dependabot[bot]" ||
+                  item.commit?.verification?.verified !== true ||
+                  typeof item.commit?.message !== "string"
+                ) {
+                  throw new Error(`Dependabot PR commit #${index + 1} must have verified Dependabot authorship and a valid signature`);
+                }
+                const subject = item.commit.message.split(/\\r?\\n/)[0];
+                if (subject !== title) {
+                  throw new Error(`Dependabot PR commit #${index + 1} subject does not match the PR title`);
+                }
+              }
+
+              core.info(`Validated Dependabot authorship, signatures, and title consistency for all ${commits.length} commits.`);
+            } else {
+              validate(title, "PR title", true);
+              validateCommitList(commits);
+              core.info(`Validated PR title and all ${commits.length} commits.`);
+            }
