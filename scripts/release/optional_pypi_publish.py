@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+from pathlib import Path
 import subprocess
 import sys
 import tempfile
@@ -12,7 +13,6 @@ import time
 import urllib.error
 import urllib.request
 import venv
-from pathlib import Path
 
 from python_publish_guard import (
     expected_artifact_hashes,
