@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import shutil
@@ -116,12 +117,10 @@ def install_artifact(
             wheel = next(path for path in companion_wheels if path.suffix == ".whl")
             run([str(python), "-m", "pip", "install", str(wheel)])
 
-        run([str(python), "-m", "pip", "install", str(artifact)])
-        for extra in package["extras"]:
-            if extra == "langchain":
-                run([str(python), "-m", "pip", "install", "langchain-core>=0.3,<2"])
-            elif extra == "otel":
-                run([str(python), "-m", "pip", "install", "opentelemetry-api>=1.20,<2"])
+        install_target = str(artifact)
+        if package["extras"] and package["name"] != "prefetchguard-langflow":
+            install_target += "[" + ",".join(package["extras"]) + "]"
+        run([str(python), "-m", "pip", "install", install_target])
 
         run([str(python), "-c", f"import {package['module']}"])
         metadata_check = (
@@ -215,7 +214,7 @@ def main() -> int:
         "artifacts": [
             {
                 "name": path.name,
-                "sha256": __import__("hashlib").sha256(path.read_bytes()).hexdigest(),
+                "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
             }
             for path in all_artifacts
         ],
