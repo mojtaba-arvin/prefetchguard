@@ -46,6 +46,7 @@ Lint, security, classifier, and stable required aggregation are not path-skipped
 | Python dependency/lockfile | Python, dependency audit, and P0 distribution qualification when P0 build inputs are affected |
 | Node dependency/lockfile | TypeScript and dependency audit |
 | Release verifier / P0 packaging | Python Distribution Qualification; published Collector image check only when its own consumer verifier or prebuilt image inputs change |
+| P1/P2 Python package or adapter source, tests, manifest, or qualification script | Full eight-distribution wheel/sdist, package-test, clean-install, optional-extra, and `pip check` qualification; Langflow Docker/API acceptance remains selected for Langflow paths |
 | Workflow, classifier, action pin, policy, or aggregate-gate change | Full applicable validation and classifier/gate contract tests |
 | Mixed changes | Union of every applicable validation dimension |
 | Rename/delete | Classify both old and new paths; if either is unknown, full validation |
