@@ -40,18 +40,13 @@ def read_pypi_hashes(package: str, version: str) -> dict[str, str] | None:
         if error.code == 404:
             return None
         raise
-    return {
-        item["filename"]: item["digests"]["sha256"]
-        for item in payload.get("urls", [])
-    }
+    return {item["filename"]: item["digests"]["sha256"] for item in payload.get("urls", [])}
 
 
 def verify_environment_and_source(arguments: argparse.Namespace) -> None:
     repository = os.environ["GITHUB_REPOSITORY"]
     environment = json.loads(
-        subprocess.check_output(
-            ["gh", "api", f"/repos/{repository}/environments/pypi"], text=True
-        )
+        subprocess.check_output(["gh", "api", f"/repos/{repository}/environments/pypi"], text=True)
     )
     policies = json.loads(
         subprocess.check_output(
@@ -65,9 +60,7 @@ def verify_environment_and_source(arguments: argparse.Namespace) -> None:
     ).get("branch_policies", [])
     python_publish_guard.verify_environment(environment, policies)
 
-    checked_out_sha = subprocess.check_output(
-        ["git", "rev-parse", "HEAD"], text=True
-    ).strip()
+    checked_out_sha = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
     python_publish_guard.validate_exact_sha(os.environ["WORKFLOW_SHA"], checked_out_sha)
 
     artifact_dir = arguments.artifact_dir
