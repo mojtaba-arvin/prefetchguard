@@ -164,15 +164,10 @@ def install_optional_extra(
         python = python_in(environment)
 
         for companion in package["companions"]:
-            wheel = next(
-                path for path in distributions[companion] if path.suffix == ".whl"
-            )
+            wheel = next(path for path in distributions[companion] if path.suffix == ".whl")
             run([str(python), "-m", "pip", "install", str(wheel)])
 
-        requirement = (
-            f"{package['name']}[{','.join(package['extras'])}] "
-            f"@ {artifact.resolve().as_uri()}"
-        )
+        requirement = f"{package['name']}[{','.join(package['extras'])}] @ {artifact.resolve().as_uri()}"
         run([str(python), "-m", "pip", "install", requirement])
         run([str(python), "-c", f"import {package['module']}"])
 
@@ -241,9 +236,7 @@ def main() -> int:
                 distributions,
                 run_tests=artifact.name.endswith(".whl"),
             )
-        wheel = next(
-            path for path in distributions[package["name"]] if path.suffix == ".whl"
-        )
+        wheel = next(path for path in distributions[package["name"]] if path.suffix == ".whl")
         install_optional_extra(wheel, package, distributions)
 
     summary = {
