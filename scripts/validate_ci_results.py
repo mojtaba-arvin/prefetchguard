@@ -37,6 +37,7 @@ SELECTED_JOBS = {
     "schema": "schema",
     "docs": "docs",
     "dependency_audit": "dependency-audit",
+    "python_distribution": "python-distribution-qualification",
     "container_hardening": "container-hardening",
     "collector_published_image": "collector-published-image",
 }
