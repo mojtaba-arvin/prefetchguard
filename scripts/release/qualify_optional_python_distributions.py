@@ -116,14 +116,7 @@ def install_artifact(
             wheel = next(path for path in companion_wheels if path.suffix == ".whl")
             run([str(python), "-m", "pip", "install", str(wheel)])
 
-        if package["extras"] and package["name"] != "prefetchguard-langflow":
-            install_target = (
-                f"{package['name']}[{','.join(package['extras'])}] @ {artifact.resolve().as_uri()}"
-            )
-        else:
-            install_target = str(artifact)
-        run([str(python), "-m", "pip", "install", install_target])
-
+        run([str(python), "-m", "pip", "install", str(artifact)])
         run([str(python), "-c", f"import {package['module']}"])
         metadata_check = (
             "from importlib.metadata import distribution; "
@@ -154,6 +147,48 @@ def install_artifact(
                     "-v",
                 ]
             )
+        run([str(python), "-m", "pip", "check"])
+
+
+def install_optional_extra(
+    artifact: Path,
+    package: dict[str, object],
+    distributions: dict[str, list[Path]],
+) -> None:
+    if not package["extras"] or package["name"] == "prefetchguard-langflow":
+        return
+
+    with tempfile.TemporaryDirectory(prefix="prefetchguard-extra-") as temporary:
+        environment = Path(temporary) / "venv"
+        venv.EnvBuilder(with_pip=True).create(environment)
+        python = python_in(environment)
+
+        for companion in package["companions"]:
+            wheel = next(
+                path for path in distributions[companion] if path.suffix == ".whl"
+            )
+            run([str(python), "-m", "pip", "install", str(wheel)])
+
+        requirement = (
+            f"{package['name']}[{','.join(package['extras'])}] "
+            f"@ {artifact.resolve().as_uri()}"
+        )
+        run([str(python), "-m", "pip", "install", requirement])
+        run([str(python), "-c", f"import {package['module']}"])
+
+        if package["name"] == "prefetchguard-langchain":
+            smoke = (
+                "from prefetchguard_langchain import LangChainPrefetchAdapter; "
+                "adapter=LangChainPrefetchAdapter(object(), lambda *_: None); "
+                "runnable=adapter.as_runnable("
+                "candidate_factory=lambda _: None, "
+                "policy_context_factory=lambda _: None); "
+                "assert runnable.__class__.__name__ == 'RunnableLambda'"
+            )
+            run([str(python), "-c", smoke])
+        elif package["name"] == "prefetchguard-otel":
+            run([str(python), "-c", "from opentelemetry import trace; assert trace"])
+
         run([str(python), "-m", "pip", "check"])
 
 
@@ -206,6 +241,10 @@ def main() -> int:
                 distributions,
                 run_tests=artifact.name.endswith(".whl"),
             )
+        wheel = next(
+            path for path in distributions[package["name"]] if path.suffix == ".whl"
+        )
+        install_optional_extra(wheel, package, distributions)
 
     summary = {
         "status": "passed",
