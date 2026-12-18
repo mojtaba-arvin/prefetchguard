@@ -304,6 +304,8 @@ jobs:
     if: needs.classify-changes.outputs.python_distribution == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    env:
+      PREFETCHGUARD_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
