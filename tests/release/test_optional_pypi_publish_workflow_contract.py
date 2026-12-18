@@ -1,7 +1,7 @@
-from __future__ import annotations
+"""Contract tests for the protected optional PyPI publication workflow."""
 
+import pathlib
 import unittest
-from pathlib import Path
 
 
 REPOSITORY_ROOT = pathlib.Path(__file__).resolve().parents[2]
