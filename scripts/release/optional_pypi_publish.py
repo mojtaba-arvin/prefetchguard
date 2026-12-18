@@ -12,7 +12,7 @@ import time
 import urllib.error
 import urllib.request
 import venv
-from pathlib import Path
+import pathlib
 
 from python_publish_guard import (
     expected_artifact_hashes,
@@ -69,12 +69,12 @@ def verify_environment_and_source(arguments: argparse.Namespace) -> None:
             text=True,
         )
     ).get("branch_policies", [])
-    verify_github_environment(environment, policies)
+    python_publish_guard.verify_environment(environment, policies)
 
     checked_out_sha = subprocess.check_output(
         ["git", "rev-parse", "HEAD"], text=True
     ).strip()
-    validate_exact_sha(os.environ["WORKFLOW_SHA"], checked_out_sha)
+    python_publish_guard.validate_exact_sha(os.environ["WORKFLOW_SHA"], checked_out_sha)
 
     artifact_dir = arguments.artifact_dir
     summary = json.loads((artifact_dir.parent / "summary.json").read_text(encoding="utf-8"))
@@ -86,11 +86,11 @@ def verify_environment_and_source(arguments: argparse.Namespace) -> None:
 
 def preflight(arguments: argparse.Namespace) -> None:
     verify_environment_and_source(arguments)
-    expected = expected_artifact_hashes(arguments.artifact_dir)
+    expected = python_publish_guard.expected_artifact_hashes(arguments.artifact_dir)
     published = read_pypi_hashes(arguments.package, arguments.version)
-    publish = should_publish(expected, published)
+    publish = python_publish_guard.should_publish(expected, published)
     output = os.environ["GITHUB_OUTPUT"]
-    with Path(output).open("a", encoding="utf-8") as handle:
+    with pathlib.Path(output).open("a", encoding="utf-8") as handle:
         handle.write(f"publish={'true' if publish else 'false'}\n")
     print(
         json.dumps(
@@ -112,7 +112,7 @@ def readback(arguments: argparse.Namespace) -> None:
     for attempt in range(24):
         published = read_pypi_hashes(arguments.package, arguments.version)
         if published is not None:
-            verify_published_hashes(expected, published)
+            python_publish_guard.verify_published_hashes(expected, published)
             print(f"Verified PyPI read-back for {arguments.package}=={arguments.version}.")
             return
         if attempt < 23:
@@ -123,7 +123,7 @@ def readback(arguments: argparse.Namespace) -> None:
 
 def install_from_pypi(arguments: argparse.Namespace) -> None:
     with tempfile.TemporaryDirectory(prefix="prefetchguard-pypi-install-") as temporary:
-        environment = Path(temporary) / "venv"
+        environment = pathlib.Path(temporary) / "venv"
         venv.EnvBuilder(with_pip=True).create(environment)
         python = (
             environment / "Scripts" / "python.exe"
@@ -184,7 +184,7 @@ def main() -> int:
     parser.add_argument("--extra", default="")
     parser.add_argument("--companions", default="")
     parser.add_argument("--cli", action="store_true")
-    parser.add_argument("--artifact-dir", type=Path, default=Path("dist/optional-python"))
+    parser.add_argument("--artifact-dir", type=pathlib.Path, default=pathlib.Path("dist/optional-python"))
     arguments = parser.parse_args()
 
     if arguments.command == "preflight":
