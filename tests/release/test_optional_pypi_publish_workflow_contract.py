@@ -1,13 +1,11 @@
 """Contract tests for the protected optional PyPI publication workflow."""
 
-import os
-
 import unittest
 
 
-REPOSITORY_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-WORKFLOW = os.path.join(REPOSITORY_ROOT, ".github", "workflows", "publish-optional-python.yml")
-PUBLISH_HELPER = os.path.join(REPOSITORY_ROOT, "scripts", "release", "optional_pypi_publish.py")
+REPOSITORY_ROOT = __file__.replace("\\", "/").split("tests/release/", 1)[0].rstrip("/")
+WORKFLOW = f"{REPOSITORY_ROOT}/.github/workflows/publish-optional-python.yml"
+PUBLISH_HELPER = f"{REPOSITORY_ROOT}/scripts/release/optional_pypi_publish.py"
 
 
 class OptionalPyPIPublishWorkflowContractTests(unittest.TestCase):
