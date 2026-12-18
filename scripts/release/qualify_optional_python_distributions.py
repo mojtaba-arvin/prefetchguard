@@ -136,9 +136,7 @@ def install_artifact(
 
         if package["name"] == "prefetchguard-audit":
             executable = (
-                "Scripts/prefetchguard-audit.exe"
-                if os.name == "nt"
-                else "bin/prefetchguard-audit"
+                "Scripts/prefetchguard-audit.exe" if os.name == "nt" else "bin/prefetchguard-audit"
             )
             run([str(environment / executable), "--help"])
 
