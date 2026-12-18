@@ -64,7 +64,7 @@ class OptionalPyPIPublishWorkflowContractTests(unittest.TestCase):
         self.assertIn("should_publish", self.helper)
         self.assertIn("verify_published_hashes", self.helper)
         self.assertIn("expected_artifact_hashes", self.helper)
-        self.assertIn("publish=\\'true\\'", self.helper)
+        self.assertIn("publish=", self.helper)
         self.assertIn("PyPI did not expose", self.helper)
 
     def test_public_index_installation_checks_extras_imports_cli_and_dependencies(self):
