@@ -1,7 +1,7 @@
 """Contract tests for the protected optional PyPI publication workflow."""
 
-import os
 import unittest
+import os
 
 
 REPOSITORY_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
