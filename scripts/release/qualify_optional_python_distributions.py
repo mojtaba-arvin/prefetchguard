@@ -117,9 +117,12 @@ def install_artifact(
             wheel = next(path for path in companion_wheels if path.suffix == ".whl")
             run([str(python), "-m", "pip", "install", str(wheel)])
 
-        install_target = str(artifact)
         if package["extras"] and package["name"] != "prefetchguard-langflow":
-            install_target += "[" + ",".join(package["extras"]) + "]"
+            install_target = (
+                f"{package['name']}[{','.join(package['extras'])}] @ {artifact.resolve().as_uri()}"
+            )
+        else:
+            install_target = str(artifact)
         run([str(python), "-m", "pip", "install", install_target])
 
         run([str(python), "-c", f"import {package['module']}"])
