@@ -167,7 +167,9 @@ def install_optional_extra(
             wheel = next(path for path in distributions[companion] if path.suffix == ".whl")
             run([str(python), "-m", "pip", "install", str(wheel)])
 
-        requirement = f"{package['name']}[{','.join(package['extras'])}] @ {artifact.resolve().as_uri()}"
+        package_spec = f"{package['name']}[{','.join(package['extras'])}]"
+        artifact_uri = artifact.resolve().as_uri()
+        requirement = f"{package_spec} @ {artifact_uri}"
         run([str(python), "-m", "pip", "install", requirement])
         run([str(python), "-c", f"import {package['module']}"])
 
