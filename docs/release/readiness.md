@@ -94,7 +94,7 @@ The original upload and read-only verification evidence is:
 - [#49138508236](https://github.com/mojtaba-arvin/prefetchguard/actions/runs/49138508236): exact source-run qualification and PyPI artifact hashes passed; both base-package clean installs passed; the `[core]` extra check failed because PyPI 1.1.1 does not advertise that extra.
 - [#49136300978](https://github.com/mojtaba-arvin/prefetchguard/actions/runs/49136300978): retry stopped at the existing-version/hash guard before either upload; no artifact was overwritten.
 
-Follow-up [#391](https://github.com/mojtaba-arvin/prefetchguard/issues/391) completed with v1.1.2. Preserve the existing `1.1.1` tag, GitHub Release, and PyPI files unchanged. The v1.1.2 P0 publication is fully verified by exact PyPI file-hash read-back and clean public-index installation of core, policy, and policy `[core]` extra. P1/P2 remain deferred.
+Follow-up [#391](https://github.com/mojtaba-arvin/prefetchguard/issues/391) completed with v1.1.2. Preserve the existing `1.1.1` tag, GitHub Release, and PyPI files unchanged. The v1.1.2 P0 publication is fully verified by exact PyPI file-hash read-back and clean public-index installation of core, policy, and policy `[core]` extra. P1/P2 qualification is complete; their separate protected publication workflow and PyPI Trusted Publisher mappings are tracked under Issue #532.
 
 PyPI project settings can be rechecked at [core publishing settings](https://pypi.org/manage/project/prefetchguard-core/settings/publishing/) and [policy publishing settings](https://pypi.org/manage/project/prefetchguard-policy/settings/publishing/). Do not create or store a PyPI API token.
 
