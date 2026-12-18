@@ -177,7 +177,11 @@ def main() -> int:
     parser.add_argument("--extra", default="")
     parser.add_argument("--companions", default="")
     parser.add_argument("--cli", action="store_true")
-    parser.add_argument("--artifact-dir", type=pathlib.Path, default=pathlib.Path("dist/optional-python"))
+    parser.add_argument(
+        "--artifact-dir",
+        type=pathlib.Path,
+        default=pathlib.Path("dist/optional-python"),
+    )
     arguments = parser.parse_args()
 
     if arguments.command == "preflight":
