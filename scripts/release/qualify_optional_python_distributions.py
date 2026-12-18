@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import os
@@ -190,7 +191,11 @@ def install_optional_extra(
 
 
 def main() -> int:
-    global VERSION
+    global ROOT, VERSION
+    parser = argparse.ArgumentParser(description="Build and qualify optional Python distributions.")
+    parser.add_argument("--root", type=Path, default=ROOT)
+    arguments = parser.parse_args()
+    ROOT = arguments.root.resolve()
     metadata = json.loads((ROOT / "release/versions.json").read_text(encoding="utf-8"))
     VERSION = metadata["packageVersion"]
     if metadata.get("releaseStatus") != "released":
