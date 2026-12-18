@@ -78,6 +78,17 @@ class CiResultsGateTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "python did not succeed"):
             validate_ci_results(needs)
 
+    def test_p1_p2_distribution_paths_require_qualification(self) -> None:
+        plan = classify_paths(
+            ["packages/python/prefetchguard_provenance/src/prefetchguard_provenance/builder.py"]
+        )
+        self.assertTrue(plan["python_distribution"])
+        needs = make_needs(plan)
+        validate_ci_results(needs)
+        needs["python-distribution-qualification"]["result"] = "failure"
+        with self.assertRaisesRegex(ValueError, "python-distribution-qualification did not succeed"):
+            validate_ci_results(needs)
+
     def test_selected_job_failure_fails_gate(self) -> None:
         plan = classify_paths(["packages/python/prefetchguard_core/src/policy.py"])
         needs = make_needs(plan)
