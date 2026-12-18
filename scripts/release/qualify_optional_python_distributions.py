@@ -1,0 +1,230 @@
+#!/usr/bin/env python3
+"""Build and clean-install qualify every deferred P1/P2 Python distribution."""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import venv
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+PACKAGES = (
+    {
+        "name": "prefetchguard-provenance",
+        "path": "packages/python/prefetchguard_provenance",
+        "module": "prefetchguard_provenance",
+        "tests": "packages/python/prefetchguard_provenance/tests",
+        "extras": (),
+        "companions": (),
+    },
+    {
+        "name": "prefetchguard-privacy",
+        "path": "packages/python/prefetchguard_privacy",
+        "module": "prefetchguard_privacy",
+        "tests": "packages/python/prefetchguard_privacy/tests",
+        "extras": (),
+        "companions": (),
+    },
+    {
+        "name": "prefetchguard-langchain",
+        "path": "packages/adapters/python/langchain",
+        "module": "prefetchguard_langchain",
+        "tests": "packages/adapters/python/langchain/tests",
+        "extras": ("langchain",),
+        "companions": ("prefetchguard-core",),
+    },
+    {
+        "name": "prefetchguard-otel",
+        "path": "packages/python/prefetchguard_otel",
+        "module": "prefetchguard_otel",
+        "tests": "packages/python/prefetchguard_otel/tests",
+        "extras": ("otel",),
+        "companions": (),
+    },
+    {
+        "name": "prefetchguard-metrics",
+        "path": "packages/python/prefetchguard_metrics",
+        "module": "prefetchguard_metrics",
+        "tests": "packages/python/prefetchguard_metrics/tests",
+        "extras": (),
+        "companions": (),
+    },
+    {
+        "name": "prefetchguard-audit",
+        "path": "packages/python/prefetchguard_audit",
+        "module": "prefetchguard_audit",
+        "tests": "packages/python/prefetchguard_audit/tests",
+        "extras": (),
+        "companions": (),
+    },
+    {
+        "name": "prefetchguard-alerts",
+        "path": "packages/python/prefetchguard_alerts",
+        "module": "prefetchguard_alerts",
+        "tests": "packages/python/prefetchguard_alerts/tests",
+        "extras": (),
+        "companions": (),
+    },
+    {
+        "name": "prefetchguard-langflow",
+        "path": "packages/adapters/python/langflow",
+        "module": "prefetchguard_langflow",
+        "tests": "packages/adapters/python/langflow/tests",
+        "extras": ("langflow",),
+        "companions": (
+            "prefetchguard-core",
+            "prefetchguard-policy",
+            "prefetchguard-langchain",
+        ),
+    },
+)
+BY_NAME = {item["name"]: item for item in PACKAGES}
+CORE = {
+    "prefetchguard-core": "packages/python/prefetchguard_core",
+    "prefetchguard-policy": "packages/python/prefetchguard_policy",
+}
+
+
+def run(command: list[str], *, env: dict[str, str] | None = None) -> None:
+    print("+", " ".join(str(part) for part in command), flush=True)
+    subprocess.run(command, cwd=ROOT, env=env, check=True)
+
+
+def python_in(environment: Path) -> Path:
+    return environment / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+
+
+def install_artifact(
+    artifact: Path,
+    package: dict[str, object],
+    distributions: dict[str, list[Path]],
+    *,
+    run_tests: bool,
+) -> None:
+    with tempfile.TemporaryDirectory(prefix="prefetchguard-pypi-") as temporary:
+        environment = Path(temporary) / "venv"
+        venv.EnvBuilder(with_pip=True).create(environment)
+        python = python_in(environment)
+
+        for companion in package["companions"]:
+            companion_wheels = distributions[companion]
+            wheel = next(path for path in companion_wheels if path.suffix == ".whl")
+            run([str(python), "-m", "pip", "install", str(wheel)])
+
+        run([str(python), "-m", "pip", "install", str(artifact)])
+        for extra in package["extras"]:
+            if extra == "langchain":
+                run([str(python), "-m", "pip", "install", "langchain-core>=0.3,<2"])
+            elif extra == "otel":
+                run([str(python), "-m", "pip", "install", "opentelemetry-api>=1.20,<2"])
+
+        run([str(python), "-c", f"import {package['module']}"])
+        metadata_check = (
+            "from importlib.metadata import distribution; "
+            f"d=distribution({package['name']!r}); "
+            f"assert d.version == {VERSION!r}; "
+            f"extras=set(d.metadata.get_all('Provides-Extra') or []); "
+            f"assert {set(package['extras'])!r} <= extras"
+        )
+        run([str(python), "-c", metadata_check])
+
+        if package["name"] == "prefetchguard-audit":
+            run([str(environment / ("Scripts/prefetchguard-audit.exe" if os.name == "nt" else "bin/prefetchguard-audit")), "--help"])
+
+        if run_tests:
+            run(
+                [
+                    str(python),
+                    "-m",
+                    "unittest",
+                    "discover",
+                    "-s",
+                    str(ROOT / str(package["tests"])),
+                    "-p",
+                    "test_*.py",
+                    "-v",
+                ]
+            )
+        run([str(python), "-m", "pip", "check"])
+
+
+def main() -> int:
+    global VERSION
+    metadata = json.loads((ROOT / "release/versions.json").read_text(encoding="utf-8"))
+    VERSION = metadata["packageVersion"]
+    if metadata.get("releaseStatus") != "released":
+        raise SystemExit("Optional distribution qualification requires released package metadata.")
+
+    output = ROOT / "dist" / "optional-python"
+    if output.exists():
+        shutil.rmtree(output)
+    output.mkdir(parents=True)
+
+    distributions: dict[str, list[Path]] = {}
+    all_projects = {**CORE, **{item["name"]: item["path"] for item in PACKAGES}}
+    for name, relative_path in all_projects.items():
+        project = ROOT / relative_path
+        destination = output / name
+        destination.mkdir()
+        run(
+            [
+                sys.executable,
+                "-m",
+                "build",
+                "--wheel",
+                "--sdist",
+                "--outdir",
+                str(destination),
+                str(project),
+            ]
+        )
+        artifacts = sorted(destination.iterdir())
+        wheels = [path for path in artifacts if path.name.endswith(".whl")]
+        sdists = [path for path in artifacts if path.name.endswith(".tar.gz")]
+        if len(artifacts) != 2 or len(wheels) != 1 or len(sdists) != 1:
+            raise SystemExit(f"{name}: expected exactly one wheel and one sdist.")
+        distributions[name] = artifacts
+
+    all_artifacts = [path for paths in distributions.values() for path in paths]
+    run([sys.executable, "-m", "twine", "check", *map(str, all_artifacts)])
+
+    for package in PACKAGES:
+        print(f"Qualifying {package['name']} {VERSION}", flush=True)
+        for artifact in distributions[package["name"]]:
+            install_artifact(
+                artifact,
+                package,
+                distributions,
+                run_tests=artifact.name.endswith(".whl"),
+            )
+
+    summary = {
+        "status": "passed",
+        "package_version": VERSION,
+        "source_sha": subprocess.check_output(
+            ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True
+        ).strip(),
+        "p1": [item["name"] for item in PACKAGES[:4]],
+        "p2": [item["name"] for item in PACKAGES[4:]],
+        "artifact_count": len(all_artifacts),
+        "artifacts": [
+            {
+                "name": path.name,
+                "sha256": __import__("hashlib").sha256(path.read_bytes()).hexdigest(),
+            }
+            for path in all_artifacts
+        ],
+    }
+    summary_path = output / "qualification-summary.json"
+    summary_path.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps(summary, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
