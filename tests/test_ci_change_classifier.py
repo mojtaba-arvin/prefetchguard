@@ -39,6 +39,7 @@ class ClassifyPathsTests(unittest.TestCase):
     def test_adapter_changes_are_narrowly_routed(self) -> None:
         langflow = classify_paths(["packages/adapters/python/langflow/adapter.py"])
         self.assertTrue(langflow["langflow_adapter"])
+        self.assertTrue(langflow["python_distribution"])
         self.assertFalse(langflow["python"])
         self.assertFalse(langflow["llamaindex_adapter"])
         self.assertFalse(langflow["haystack_adapter"])
@@ -50,6 +51,23 @@ class ClassifyPathsTests(unittest.TestCase):
         haystack = classify_paths(["packages/adapters/python/haystack/adapter.py"])
         self.assertTrue(haystack["haystack_adapter"])
         self.assertFalse(haystack["llamaindex_adapter"])
+
+    def test_p1_p2_distribution_paths_select_artifact_qualification(self) -> None:
+        paths = (
+            "packages/python/prefetchguard_provenance/src/prefetchguard_provenance/builder.py",
+            "packages/python/prefetchguard_privacy/src/prefetchguard_privacy/filters.py",
+            "packages/python/prefetchguard_otel/pyproject.toml",
+            "packages/python/prefetchguard_metrics/src/prefetchguard_metrics/aggregator.py",
+            "packages/python/prefetchguard_audit/src/prefetchguard_audit/audit.py",
+            "packages/python/prefetchguard_alerts/src/prefetchguard_alerts/manager.py",
+            "packages/adapters/python/langchain/src/prefetchguard_langchain/adapter.py",
+            "packages/adapters/python/langflow/src/prefetchguard_langflow/guard.py",
+        )
+        for path in paths:
+            with self.subTest(path=path):
+                plan = classify_paths([path])
+                self.assertTrue(plan["python_distribution"])
+                self.assertFalse(plan["full_validation"])
 
     def test_langflow_docker_acceptance_inputs_select_langflow(self) -> None:
         plan = classify_paths(["scripts/integration/run_langflow_docker_acceptance.sh"])
