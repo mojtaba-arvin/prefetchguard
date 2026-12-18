@@ -84,7 +84,6 @@ PACKAGES = (
         ),
     },
 )
-BY_NAME = {item["name"]: item for item in PACKAGES}
 CORE = {
     "prefetchguard-core": "packages/python/prefetchguard_core",
     "prefetchguard-policy": "packages/python/prefetchguard_policy",
@@ -136,7 +135,12 @@ def install_artifact(
         run([str(python), "-c", metadata_check])
 
         if package["name"] == "prefetchguard-audit":
-            run([str(environment / ("Scripts/prefetchguard-audit.exe" if os.name == "nt" else "bin/prefetchguard-audit")), "--help"])
+            executable = (
+                "Scripts/prefetchguard-audit.exe"
+                if os.name == "nt"
+                else "bin/prefetchguard-audit"
+            )
+            run([str(environment / executable), "--help"])
 
         if run_tests:
             run(
