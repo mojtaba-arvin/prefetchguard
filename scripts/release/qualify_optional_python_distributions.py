@@ -21,7 +21,7 @@ PACKAGES = (
         "module": "prefetchguard_provenance",
         "tests": "packages/python/prefetchguard_provenance/tests",
         "extras": (),
-        "companions": (),
+        "companions": ("prefetchguard-core",),
     },
     {
         "name": "prefetchguard-privacy",
