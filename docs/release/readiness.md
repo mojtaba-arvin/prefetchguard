@@ -98,14 +98,14 @@ Follow-up [#391](https://github.com/mojtaba-arvin/prefetchguard/issues/391) comp
 
 PyPI project settings can be rechecked at [core publishing settings](https://pypi.org/manage/project/prefetchguard-core/settings/publishing/) and [policy publishing settings](https://pypi.org/manage/project/prefetchguard-policy/settings/publishing/). Do not create or store a PyPI API token.
 
-### P1/P2 Python distribution qualification — in progress
+### P1/P2 Python distribution qualification — complete; publication pending
 
-Tracking: [Issue #532](https://github.com/mojtaba-arvin/prefetchguard/issues/532). The repository now has a single exact-head qualification path for all eight deferred distributions. It builds one wheel and one sdist per package, checks Twine metadata, installs each artifact in a fresh virtual environment, verifies imports and declared extras, runs each package's unit suite against the wheel, and runs `pip check`. The LangChain and OpenTelemetry extras are exercised with their declared optional dependencies; the Langflow host integration remains additionally covered by the pinned Langflow 1.14.0 Docker/API acceptance workflow.
+Tracking: [Issue #532](https://github.com/mojtaba-arvin/prefetchguard/issues/532). PR [#534](https://github.com/mojtaba-arvin/prefetchguard/pull/534) merged the exact-head qualification path. Exact source SHA `7f6c13d88757018f1898f76d4edb780abf67b572` passed [CI run #50244028644](https://github.com/mojtaba-arvin/prefetchguard/actions/runs/50244028644): all eight distributions produced one wheel and one sdist, Twine metadata checks passed, fresh virtual-environment installs and package unit suites passed, LangChain and OpenTelemetry extras were exercised separately, the audit CLI smoke test passed, and every environment passed `pip check`. The Langflow host integration also passed against the pinned Langflow 1.14.0 Docker/API acceptance workflow in the same run. The artifact manifest records 20 files including the P0 companion distributions used for isolated adapter tests.
 
 - **P1:** `prefetchguard-provenance`, `prefetchguard-privacy`, `prefetchguard-langchain`, `prefetchguard-otel`.
 - **P2:** `prefetchguard-metrics`, `prefetchguard-audit`, `prefetchguard-alerts`, `prefetchguard-langflow`.
 
-These packages remain unpublished until exact-head qualification passes and each PyPI Trusted Publisher mapping is verified. Do not infer PyPI readiness from the presence of a `pyproject.toml`; do not change the immutable P0 v1.1.2 artifacts.
+The protected OIDC publication workflow is being added under Issue #532. These eight packages are **not yet claimed as published**: publication requires per-project PyPI Trusted Publisher mappings for `.github/workflows/publish-optional-python.yml` in the existing `pypi` environment, followed by exact PyPI hash read-back and clean public-index installation. Existing P0 v1.1.2 artifacts remain unchanged.
 
 ## Validation commands
 
