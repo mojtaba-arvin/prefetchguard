@@ -105,7 +105,7 @@ Tracking: [Issue #532](https://github.com/mojtaba-arvin/prefetchguard/issues/532
 - **P1:** `prefetchguard-provenance`, `prefetchguard-privacy`, `prefetchguard-langchain`, `prefetchguard-otel`.
 - **P2:** `prefetchguard-metrics`, `prefetchguard-audit`, `prefetchguard-alerts`, `prefetchguard-langflow`.
 
-The protected OIDC publication workflow is being added under Issue #532. These eight packages are **not yet claimed as published**: publication requires per-project PyPI Trusted Publisher mappings for `.github/workflows/publish-optional-python.yml` in the existing `pypi` environment, followed by exact PyPI hash read-back and clean public-index installation. Existing P0 v1.1.2 artifacts remain unchanged.
+The protected OIDC publication workflow was merged in [PR #539](https://github.com/mojtaba-arvin/prefetchguard/pull/539) at main SHA `39ac44db6547c6ed69d8ba2109b7157ea7d630cf`. Exact-head CI [#50272676938](https://github.com/mojtaba-arvin/prefetchguard/actions/runs/50272676938) passed all eight P1/P2 builds, package tests, clean artifact installs, and Langflow 1.14.0 Docker/API acceptance. These packages are **not yet claimed as published**. Publication remains gated on: (1) registering `.github/workflows/publish-optional-python.yml` in the externally managed GH-001 routing document ([Gateway issue #8721](https://github.com/mojtaba-arvin/github-agent-gateway/issues/8721)); (2) verifying all eight per-project PyPI Trusted Publisher mappings for Environment `pypi`; and (3) successful exact PyPI JSON hash read-back plus clean public-index installation. Existing P0 v1.1.2 artifacts remain unchanged.
 
 ## Validation commands
 
