@@ -27,6 +27,16 @@ def run(command: list[str]) -> None:
     subprocess.run(command, check=True)
 
 
+def run_with_retries(command: list[str], attempts: int = 24) -> None:
+    for attempt in range(attempts):
+        result = subprocess.run(command, check=False)
+        if result.returncode == 0:
+            return
+        if attempt + 1 < attempts:
+            time.sleep(5)
+    raise subprocess.CalledProcessError(result.returncode, command)
+
+
 def read_pypi_hashes(package: str, version: str) -> dict[str, str] | None:
     url = f"https://pypi.org/pypi/{package}/{version}/json"
     try:
@@ -139,7 +149,7 @@ def install_from_pypi(arguments: argparse.Namespace) -> None:
         requirement = f"{arguments.package}=={arguments.version}"
         if arguments.extra:
             requirement = f"{arguments.package}[{arguments.extra}]=={arguments.version}"
-        run(
+        run_with_retries(
             [
                 str(python),
                 "-m",
