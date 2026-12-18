@@ -107,7 +107,8 @@ def readback(arguments: argparse.Namespace) -> None:
             return
         if attempt < 23:
             time.sleep(5)
-    raise RuntimeError(f"PyPI did not expose {arguments.package}=={arguments.version} after upload.")
+    package_version = f"{arguments.package}=={arguments.version}"
+    raise RuntimeError(f"PyPI did not expose {package_version} after upload.")
 
 
 def install_from_pypi(arguments: argparse.Namespace) -> None:
