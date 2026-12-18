@@ -6,6 +6,7 @@ from __future__ import annotations
 import asyncio
 import threading
 import time
+import uuid
 from pathlib import Path
 from typing import Any
 
@@ -43,22 +44,31 @@ def _evaluation_dispatcher(policy: Any, context: Any) -> Any:
 guard_module.evaluate_policy = _evaluation_dispatcher
 
 
+def _write_counter(path: Path, value: int) -> None:
+    temporary = path.with_name(f".{path.name}.{uuid.uuid4().hex}.tmp")
+    try:
+        temporary.write_text(str(value), encoding="utf-8")
+        temporary.replace(path)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
 def _reset_counter() -> None:
     with _COUNTER_LOCK:
-        _COUNTER_PATH.write_text("0", encoding="utf-8")
-        _CANCELLATION_PATH.write_text("0", encoding="utf-8")
+        _write_counter(_COUNTER_PATH, 0)
+        _write_counter(_CANCELLATION_PATH, 0)
 
 
 def _increment_counter() -> None:
     with _COUNTER_LOCK:
         current = int(_COUNTER_PATH.read_text(encoding="utf-8"))
-        _COUNTER_PATH.write_text(str(current + 1), encoding="utf-8")
+        _write_counter(_COUNTER_PATH, current + 1)
 
 
 def _increment_cancellation_counter() -> None:
     with _COUNTER_LOCK:
         current = int(_CANCELLATION_PATH.read_text(encoding="utf-8"))
-        _CANCELLATION_PATH.write_text(str(current + 1), encoding="utf-8")
+        _write_counter(_CANCELLATION_PATH, current + 1)
 
 
 class _CountingRetriever(BaseRetriever):
