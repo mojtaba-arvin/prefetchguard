@@ -2,7 +2,6 @@
 
 import unittest
 
-
 REPOSITORY_ROOT = __file__.replace("\\", "/").split("tests/release/", 1)[0].rstrip("/") or "."
 WORKFLOW = f"{REPOSITORY_ROOT}/.github/workflows/publish-optional-python.yml"
 PUBLISH_HELPER = f"{REPOSITORY_ROOT}/scripts/release/optional_pypi_publish.py"
