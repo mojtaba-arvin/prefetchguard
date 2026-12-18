@@ -60,6 +60,7 @@ CORE_POLICY = "packages/python/prefetchguard_policy/"
 P0_DISTRIBUTION_SCRIPTS = {
     "scripts/release/python_publish_guard.py",
     "scripts/release/verify_existing_pypi_publication.py",
+    "scripts/release/qualify_optional_python_distributions.py",
 }
 P0_DISTRIBUTION_TESTS = {
     "tests/release/test_python_publish_guard.py",
@@ -116,8 +117,20 @@ def _classify_one(path: str, flags: dict[str, bool]) -> bool:
 
     if path.startswith("packages/python/"):
         flags["python"] = True
-        if path.startswith((CORE_PYTHON, CORE_POLICY)):
+        if path.startswith(
+            (
+                CORE_PYTHON,
+                CORE_POLICY,
+                "packages/python/prefetchguard_provenance/",
+                "packages/python/prefetchguard_privacy/",
+                "packages/python/prefetchguard_otel/",
+                "packages/python/prefetchguard_metrics/",
+                "packages/python/prefetchguard_audit/",
+                "packages/python/prefetchguard_alerts/",
+            )
+        ):
             flags["python_distribution"] = True
+        if path.startswith((CORE_PYTHON, CORE_POLICY)):
             flags["langflow_adapter"] = True
             flags["llamaindex_adapter"] = True
             flags["haystack_adapter"] = True
@@ -129,6 +142,7 @@ def _classify_one(path: str, flags: dict[str, bool]) -> bool:
         ("packages/adapters/python/langflow/", "packages/adapters/python/langchain/")
     ):
         flags["langflow_adapter"] = True
+        flags["python_distribution"] = True
         if PurePosixPath(path).name in DEPENDENCY_FILES:
             flags["dependency_audit"] = True
         return True
