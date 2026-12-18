@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 
 
-REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
+REPOSITORY_ROOT = pathlib.Path(__file__).resolve().parents[2]
 WORKFLOW = REPOSITORY_ROOT / ".github" / "workflows" / "publish-optional-python.yml"
 PUBLISH_HELPER = REPOSITORY_ROOT / "scripts" / "release" / "optional_pypi_publish.py"
 
