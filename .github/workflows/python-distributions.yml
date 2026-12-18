@@ -7,13 +7,17 @@ on:
       - "packages/python/prefetchguard_policy/**"
       - ".github/workflows/python-distributions.yml"
       - ".github/workflows/publish-python.yml"
+      - ".github/workflows/publish-optional-python.yml"
       - "docs/architecture/adr/adr-012-pypi-python-distribution.md"
       - "docs/architecture/adr/adr-013-pypi-release-authorization.md"
       - "scripts/release/python_publish_guard.py"
+      - "scripts/release/qualify_optional_python_distributions.py"
+      - "scripts/release/optional_pypi_publish.py"
       - "tests/release/test_python_publish_guard.py"
       - "scripts/release/verify_existing_pypi_publication.py"
       - "tests/release/test_verify_existing_pypi_publication.py"
       - "tests/release/test_publish_workflow_contract.py"
+      - "tests/release/test_optional_pypi_publish_workflow_contract.py"
       - "tests/release/test_python_distributions_workflow_contract.py"
       - "scripts/classify_ci_changes.py"
       - "tests/test_ci_change_classifier.py"
@@ -91,6 +95,7 @@ jobs:
           for path in (
               Path(".github/workflows/python-distributions.yml"),
               Path(".github/workflows/publish-python.yml"),
+              Path(".github/workflows/publish-optional-python.yml"),
           ):
               yaml.load(path.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
               print(f"Validated YAML syntax: {path}")
