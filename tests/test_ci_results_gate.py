@@ -86,7 +86,9 @@ class CiResultsGateTests(unittest.TestCase):
         needs = make_needs(plan)
         validate_ci_results(needs)
         needs["python-distribution-qualification"]["result"] = "failure"
-        with self.assertRaisesRegex(ValueError, "python-distribution-qualification did not succeed"):
+        with self.assertRaisesRegex(
+            ValueError, "python-distribution-qualification did not succeed"
+        ):
             validate_ci_results(needs)
 
     def test_selected_job_failure_fails_gate(self) -> None:
