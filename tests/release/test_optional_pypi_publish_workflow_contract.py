@@ -1,19 +1,21 @@
 """Contract tests for the protected optional PyPI publication workflow."""
 
-import pathlib
+import os
 import unittest
 
 
-REPOSITORY_ROOT = pathlib.Path(__file__).resolve().parents[2]
-WORKFLOW = REPOSITORY_ROOT / ".github" / "workflows" / "publish-optional-python.yml"
-PUBLISH_HELPER = REPOSITORY_ROOT / "scripts" / "release" / "optional_pypi_publish.py"
+REPOSITORY_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+WORKFLOW = os.path.join(REPOSITORY_ROOT, ".github", "workflows", "publish-optional-python.yml")
+PUBLISH_HELPER = os.path.join(REPOSITORY_ROOT, "scripts", "release", "optional_pypi_publish.py")
 
 
 class OptionalPyPIPublishWorkflowContractTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.workflow = WORKFLOW.read_text(encoding="utf-8")
-        cls.helper = PUBLISH_HELPER.read_text(encoding="utf-8")
+        with open(WORKFLOW, encoding="utf-8") as workflow:
+            cls.workflow = workflow.read()
+        with open(PUBLISH_HELPER, encoding="utf-8") as helper:
+            cls.helper = helper.read()
 
     def test_publication_is_manual_and_requires_an_existing_release_tag(self):
         self.assertIn("workflow_dispatch:", self.workflow)
