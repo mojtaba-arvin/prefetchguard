@@ -6,7 +6,6 @@ import argparse
 import json
 import os
 import pathlib
-import python_publish_guard
 import subprocess
 import sys
 import tempfile
@@ -14,6 +13,8 @@ import time
 import urllib.error
 import urllib.request
 import venv
+
+import python_publish_guard
 
 
 def run(command: list[str]) -> None:
