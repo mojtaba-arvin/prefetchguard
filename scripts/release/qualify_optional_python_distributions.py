@@ -244,9 +244,8 @@ def main() -> int:
     summary = {
         "status": "passed",
         "package_version": VERSION,
-        "source_sha": subprocess.check_output(
-            ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True
-        ).strip(),
+        "source_sha": os.environ.get("PREFETCHGUARD_SOURCE_SHA")
+        or subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
         "p1": [item["name"] for item in PACKAGES[:4]],
         "p2": [item["name"] for item in PACKAGES[4:]],
         "artifact_count": len(all_artifacts),
