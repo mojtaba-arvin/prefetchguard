@@ -60,7 +60,7 @@ class OptionalPyPIPublishWorkflowContractTests(unittest.TestCase):
         self.assertEqual(self.workflow.count("pypa/gh-action-pypi-publish@release/v1"), 2)
         self.assertNotIn("PYPI_API_TOKEN", self.workflow)
         self.assertNotIn("password:", self.workflow)
-        self.assertIn("verify_github_environment", self.helper)
+        self.assertIn("python_publish_guard.verify_environment", self.helper)
 
     def test_publication_is_idempotent_and_requires_exact_hash_readback(self):
         self.assertIn("should_publish", self.helper)
