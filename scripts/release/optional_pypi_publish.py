@@ -5,6 +5,8 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import pathlib
+import python_publish_guard
 import subprocess
 import sys
 import tempfile
@@ -12,15 +14,6 @@ import time
 import urllib.error
 import urllib.request
 import venv
-import pathlib
-
-from python_publish_guard import (
-    expected_artifact_hashes,
-    should_publish,
-    validate_exact_sha,
-    verify_environment as verify_github_environment,
-    verify_published_hashes,
-)
 
 
 def run(command: list[str]) -> None:
@@ -108,7 +101,7 @@ def preflight(arguments: argparse.Namespace) -> None:
 
 def readback(arguments: argparse.Namespace) -> None:
     verify_environment_and_source(arguments)
-    expected = expected_artifact_hashes(arguments.artifact_dir)
+    expected = python_publish_guard.expected_artifact_hashes(arguments.artifact_dir)
     for attempt in range(24):
         published = read_pypi_hashes(arguments.package, arguments.version)
         if published is not None:
