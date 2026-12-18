@@ -117,7 +117,18 @@ def _classify_one(path: str, flags: dict[str, bool]) -> bool:
 
     if path.startswith("packages/python/"):
         flags["python"] = True
-        if path.startswith((CORE_PYTHON, CORE_POLICY, "packages/python/prefetchguard_provenance/", "packages/python/prefetchguard_privacy/", "packages/python/prefetchguard_otel/", "packages/python/prefetchguard_metrics/", "packages/python/prefetchguard_audit/", "packages/python/prefetchguard_alerts/")):
+        if path.startswith(
+            (
+                CORE_PYTHON,
+                CORE_POLICY,
+                "packages/python/prefetchguard_provenance/",
+                "packages/python/prefetchguard_privacy/",
+                "packages/python/prefetchguard_otel/",
+                "packages/python/prefetchguard_metrics/",
+                "packages/python/prefetchguard_audit/",
+                "packages/python/prefetchguard_alerts/",
+            )
+        ):
             flags["python_distribution"] = True
         if path.startswith((CORE_PYTHON, CORE_POLICY)):
             flags["langflow_adapter"] = True
